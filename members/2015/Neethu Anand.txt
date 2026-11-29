@@ -1,0 +1,8 @@
+Name: Dr. Neethu Anand
+Role: PhD
+ID: PHD151023
+Joined: August 2015
+Left: December 2020
+Thesis: Nonadiabatic Excited-State Intramolecular Proton Transfer in Hydroxypyrone Analogs
+Now: Postdoc @ POSTECH, South Korea
+Award: Best poster prize, Frontier Symposium in Chemistry (FS-CHM) 2020, IISER TVM

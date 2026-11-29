@@ -1,0 +1,1031 @@
+# ============================================================================
+#  PUBLICATIONS  —  VSR Research Group, IISER Thiruvananthapuram
+# ============================================================================
+#  How to add a new paper: copy one block below, paste it at the TOP of the
+#  list (newest first), edit the values and save. That's it — the website
+#  renumbers everything and updates the publication counters automatically.
+#
+#  Each paper is a block of "Key: value" lines. Blocks are separated by a
+#  line containing only three dashes:  ---
+#
+#  Keys you can use
+#    Year      year shown in the list (required)
+#    Authors   author list exactly as you want it shown; put * after the
+#              corresponding author(s)  (required)
+#    Title     paper title (required)
+#    Journal   journal abbreviation, e.g. J. Phys. Chem. A (required)
+#    Volume    volume            Issue   issue          Pages  pages or article no.
+#    DOI       e.g. 10.1021/acs.jpca.4c03076  (no https://doi.org/ needed)
+#    Note      short remark, e.g. "Invited article"
+#    Cover     journal cover image, e.g. assets/covers/my-cover.jpg
+#    Image     graphical abstract (TOC) image
+#    Link      extra link:  Label | https://...
+#    Era       "IISER TVM" (default) or "Before IISER TVM"
+#    Type      "Journal article" (default) or "Book chapter"
+#
+#  Lines starting with # are ignored.
+#  Bibliographic details were verified against Crossref (November 2026).
+# ============================================================================
+
+Year: 2026
+Authors: Sharan B, Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: Intersystem crossing <i>via</i> higher triplet states in hypericin
+Journal: Phys. Chem. Chem. Phys.
+Volume: 28
+Issue: 41
+Pages: 25482–25486
+DOI: 10.1039/d6cp02656g
+---
+Year: 2026
+Authors: Sayantan Sarkar, Nibedita Sinha, Pragati Rohila, Anshuman Bera, Koustab Chowdhury, Sivaranjana Reddy Vennapusa, Poulomi Roy and Suman Mukhopadhyay*
+Title: Tuning positive charge density in viologen-based ionic porous organic polymers for efficient electrochemical H₂O₂ production
+Journal: Chem. Commun.
+Volume: 62
+Issue: 78
+Pages: 19598–19601
+DOI: 10.1039/d6cc05622a
+---
+Year: 2026
+Authors: Sharan B, Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: Proton transfer-driven intersystem crossing in apigenin
+Journal: Phys. Chem. Chem. Phys.
+Volume: 28
+Issue: 13
+Pages: 7850–7856
+DOI: 10.1039/d5cp04655f
+Note: Invited article on special topic: Structure and dynamics of chemical systems
+Cover: assets/covers/pccp-2026-cover-new.jpg
+---
+Year: 2026
+Authors: Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: Uncovering the excited-state intramolecular proton transfer and triplet formation pathways of 3-methyl-6-hydroxy-m-phthalic acid
+Journal: J. Chem. Phys.
+Volume: 164
+Issue: 6
+Pages: 064306
+DOI: 10.1063/5.0310249
+Note: Invited article on special topic: Simulation of excited state dynamics in molecular and condensed-matter systems
+---
+Year: 2026
+Authors: Diptiprava Sahoo, Akanksha Sharma, Anshuman Bera, Sivaranjana Reddy Vennapusa and Soumen De*
+Title: Molecular Tuning Nanoarchitectonics of Azobenzene-Based Pliers Directs Chiral Preference and Reversible Helicity Inversion in Coordinated Molecular Rotors
+Journal: Inorg. Chem.
+Volume: 65
+Issue: 12
+Pages: 6722–6734
+DOI: 10.1021/acs.inorgchem.6c00004
+---
+Year: 2026
+Authors: Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: Varying Nonadiabaticity in the Excited-State Intramolecular Proton Transfer Tautomers of Bispyrroleindigo
+Journal: J. Phys. Chem. A
+Volume: 130
+Issue: 1
+Pages: 23–30
+DOI: 10.1021/acs.jpca.5c04645
+Cover: assets/covers/jpcafh-2026-130-issue-1-largecover-2.jpg
+---
+Year: 2025
+Authors: Silpa Elizabeth Peter, Anshuman Bera, Sivaranjana Reddy Vennapusa, P. Vairavel and N. V. Anil Kumar*
+Title: From Computational Screening to Enhanced Adsorption: Optimized Removal of Toxic Congo Red by Nitrogen-rich Triazine Polymers
+Journal: Macromol. Mater. Eng.
+Volume: 311
+Issue: 4
+Pages: e00366
+DOI: 10.1002/mame.202500366
+---
+Year: 2025
+Authors: Ranjana M, Anshuman Bera, Namita N Kashyap, Dhanya Sunil*, Sudhakar Y N, Sivaranjana Reddy Vennapusa, Dinesh Upadhya and Suresh D Kulkarni
+Title: Indole-functionalized naphthalimide: a dual electrochemical and ratiometric fluorescent sensor for detection of hydrogen sulfide
+Journal: Discov. Appl. Sci.
+Volume: 7
+Issue: 12
+Pages: 1424
+DOI: 10.1007/s42452-025-07943-w
+---
+Year: 2025
+Authors: Ranjana M, Namita N Kashyap, Dhanya Sunil*, Anshuman Bera, Prajoy Kumar Mitra, Prakash Peralam Yegneswaran, Sudhakar Y N, Dinesh Upadhya, Suresh D Kulkarni and Sivaranjana Reddy Vennapusa
+Title: A multifunctional probe for optical and electrochemical detection of hydrogen sulfide and real-time selective fungal imaging
+Journal: Analyst
+Volume: 150
+Issue: 23
+Pages: 5245–5261
+DOI: 10.1039/d5an00783f
+---
+Year: 2025
+Authors: Prince Kumar, Sayantan Sarkar, Amardeep Kumar, Shabin Chathangad, Anshuman Bera, Sushabhan Sadhukhan, Sivaranjana Reddy Vennapusa and Suman Mukhopadhyay*
+Title: Designing Bifunctional Ionic Porous Polymers: Impact of Secondary Building Blocks on Wastewater Remediation and Antibacterial Efficiency
+Journal: ACS Appl. Polym. Mater.
+Volume: 7
+Issue: 16
+Pages: 10516–10527
+DOI: 10.1021/acsapm.5c01375
+Cover: assets/covers/aapmcd-2025-7-issue-16-xlargecover.jpg
+---
+Year: 2025
+Authors: Anshuman Bera, Anik Mukhopadhyay, Tejas Thorat and Sivaranjana Reddy Vennapusa*
+Title: Theoretical insights into the excited-state intramolecular proton transfer in diacetyl naphthalenediamine and its derivatives
+Journal: Comput. Theor. Chem.
+Volume: 1252
+Pages: 115331
+DOI: 10.1016/j.comptc.2025.115331
+---
+Year: 2025
+Authors: Ranjana M, Shrilaxmi M S, Anshuman Bera, Dhanya Sunil, Sudhakar Y N, Dinesh Upadhya, Somasish Ghosh Dastidar, Sivaranjana Reddy Vennapusa and Suresh D Kulkarni*
+Title: Fluorene-naphthalimide hybrid: An electrochemical and fluorescent probe for detection and imaging of hydrogen sulfide dynamics in cellular environments
+Journal: Microchem. J.
+Volume: 215
+Pages: 114060
+DOI: 10.1016/j.microc.2025.114060
+---
+Year: 2025
+Authors: Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: Intricate Spin-Vibronic Dynamics and Excited-State Intramolecular Thiol Proton Transfer in Dithiotropolone
+Journal: J. Comput. Chem.
+Volume: 46
+Issue: 8
+Pages: e70094
+DOI: 10.1002/jcc.70094
+Cover: assets/covers/jcc70123-toc-0001-m.jpg
+---
+Year: 2025
+Authors: Vikrant Thaltiri, Richard Staples, Jessica Burch, Anshuman Bera, Sivaranjana Reddy Vennapusa and Jean'ne Shreeve*
+Title: Isomer-driven pyrazole frameworks: structural and zwitterionic insights for advanced energetics
+Journal: J. Mater. Chem. A
+Volume: 13
+Issue: 13
+Pages: 9394–9401
+DOI: 10.1039/d5ta00372e
+---
+Year: 2025
+Authors: Vishal Bharati Jaryal, Diksha Pandey, Sivaranjana Reddy Vennapusa, Ritika Sharma, Dilbag Rana and Neeraj Gupta*
+Title: Theoretical and experimental investigations on the interaction of epinephrine with melamine-modified carbon nanotubes
+Journal: New J. Chem.
+Volume: 49
+Issue: 14
+Pages: 5677–5693
+DOI: 10.1039/d4nj05285d
+Cover: assets/covers/cover-image.jpg
+---
+Year: 2025
+Authors: Amit Pal, Sandip Bag, Sariga Mangalamundackal Vijayan, Anshuman Bera, Sivaranjana Reddy Vennapusa and Basudev Sahoo*
+Title: Unveiling Heavier Dihydropyridine Chalcogenol Esters in Metallaphotoredox Catalyst-Enabled Regioselective Hydrothio(seleno)carbonylation
+Journal: Org. Lett.
+Volume: 27
+Issue: 12
+Pages: 2832–2837
+DOI: 10.1021/acs.orglett.4c04577
+Cover: assets/covers/orlef7-2025-27-issue-12-xlargecover.jpg
+---
+Year: 2025
+Authors: Renitta Benny, Nithish Kumar, Anshuman Bera, Rakshantha Srithar, Susnata Pramanik, Sivaranjana Reddy Vennapusa* and Soumen De*
+Title: Controlling the Chiroptical Properties of Pyrene-Based Tweezers by Conformation Locking
+Journal: ChemPhotoChem
+Volume: 9
+Issue: 5
+Pages: e202400396
+DOI: 10.1002/cptc.202400396
+---
+Year: 2025
+Authors: Diptiprava Sahoo, Anshuman Bera, Sivaranjana Reddy Vennapusa and Soumen De*
+Title: Light-Triggered Reversible Helicity Switching of a Rotor by a Photo-Responsive Plier
+Journal: Chem. Eur. J.
+Volume: 31
+Issue: 23
+Pages: e202404771
+DOI: 10.1002/chem.202404771
+---
+Year: 2025
+Authors: Athira S, Sushma Lakshmi R, Rajendar Goreti, Alex Andrews, Probal Nag, Sharath Kumar Channarayappa, Sivaranjana Reddy Vennapusa, Richard A. Mole, Anil Jain and Deepshikha Jaiswal-Nagar*
+Title: Spinon Excitations in 99.9% Deuterated Single Crystals of Tomonaga–Luttinger Liquid [Cu(μ-C₂O₄)(4-Aminopyridine)₂(H₂O)]<sub><i>n</i></sub>
+Journal: ACS Omega
+Volume: 10
+Issue: 4
+Pages: 3740–3753
+DOI: 10.1021/acsomega.4c08525
+---
+Year: 2025
+Authors: Anshuman Bera, Lekshmi R Nair, Amjatha Siraj and Sivaranjana Reddy Vennapusa*
+Title: Tuning the Triplet Formation Efficiency by Heavy-Atom Substitution in 3-Hydroxythiochromone
+Journal: Int. J. Quantum Chem.
+Volume: 125
+Issue: 1
+Pages: e70001
+DOI: 10.1002/qua.70001
+Cover: assets/covers/qua70062-toc-0001-m.jpg
+---
+Year: 2025
+Authors: Ranjana M, Shrilaxmi M S, Probal Nag, Prajoy Kumar Mitra, Dhanya Sunil*, Somasish Ghosh Dastidar, Sudhakar Y N, Sivaranjana Reddy Vennapusa, Ramesh Raju, Ilkka Tittonen and Dinesh Upadhya*
+Title: A versatile electrochemical, colorimetric, and visible light excitable turn-on fluorescent probe for stress-induced H2S detection
+Journal: Photochem. Photobiol. Sci.
+Volume: 24
+Issue: 6
+Pages: 975–990
+DOI: 10.1007/s43630-025-00739-2
+---
+Year: 2024
+Authors: Ranjana M, Namita N Kashyap, Prajoy Kumar Mitra, Dhanya Sunil*, Sudhakar Y N, Sivaranjana Reddy Vennapusa, Ramesh Raju, Ilkka Tittonen and Dinesh Upadhya
+Title: Chemical synthesis and analytical profiling of NTSH: a versatile probe for hydrogen sulfide sensing and cellular imaging
+Journal: Mater. Res. Express
+Volume: 11
+Issue: 11
+Pages: 115101
+DOI: 10.1088/2053-1591/ad94d3
+---
+Year: 2024
+Authors: Sayantan Sarkar, Argha Chakraborty, Probal Nag, Siddharth Singh, Ritika Munjal, Hem Jha, Sivaranjana Reddy Vennapusa and Suman Mukhopadhyay*
+Title: Role of Charge Density and Surface Area of Tailored Ionic Porous Organic Polymers for Adsorption and Antibacterial Actions
+Journal: ACS Appl. Mater. Interfaces
+Volume: 16
+Issue: 45
+Pages: 62788–62802
+DOI: 10.1021/acsami.4c15935
+---
+Year: 2024
+Authors: Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: A Competition among Three Ultrafast Photoinduced Events in Thiotropolone: Internal Conversion vs Intersystem Crossing vs ESIPT
+Journal: J. Phys. Chem. A
+Volume: 128
+Issue: 34
+Pages: 7084–7089
+DOI: 10.1021/acs.jpca.4c03076
+Cover: assets/covers/jpcafh-2024-128-issue-34-xlargecover-2.jpg
+---
+Year: 2024
+Authors: Diksha Pandey and Sivaranjana Reddy Vennapusa*
+Title: Stepwise Excited-State Intramolecular Double Proton Transfer in 1,8-Dihydroxynaphthalene-2,7-dicarbaldehyde
+Journal: J. Phys. Chem. A
+Volume: 128
+Issue: 28
+Pages: 5533–5540
+DOI: 10.1021/acs.jpca.4c02219
+Cover: assets/covers/jpcafh-2024-128-issue-28-xlargecover-3.jpg
+---
+Year: 2024
+Authors: Priyanshu Nautiyal, Reena Kyarikwal, Ritika Munjal, Probal Nag, Sivaranjana Reddy Vennapusa and Suman Mukhopadhyay*
+Title: Enhancing Gel Strength and Catalytic Performance of a Nanocomposite Catalyst by Incorporating a Reinforcing Hydrogen-Bonding Component
+Journal: ACS Appl. Eng. Mater.
+Volume: 2
+Issue: 6
+Pages: 1503–1514
+DOI: 10.1021/acsaenm.4c00051
+---
+Year: 2024
+Authors: Ritika Munjal, Reena Kyarikwal, Sayantan Sarkar, Probal Nag, Sivaranjana Reddy Vennapusa and Suman Mukhopadhyay*
+Title: A Siderophore Mimicking Gelation Component for Capturing and Self-Separation of Fe(III) from an Aqueous Solution of Mixture of Metal Ions
+Journal: Inorg. Chem.
+Volume: 63
+Issue: 15
+Pages: 7089–7103
+DOI: 10.1021/acs.inorgchem.4c01177
+---
+Year: 2024
+Authors: Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: Multiple ESIPT and triplet formation pathways in photoexcited 2-mercapto-5-methyl-1,3-benzenedicarboxaldehyde
+Journal: Comput. Theor. Chem.
+Volume: 1235
+Pages: 114564
+DOI: 10.1016/j.comptc.2024.114564
+---
+Year: 2024
+Authors: Akhil Chakravarthy Kakarlamudi, Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Size-dependent optical properties of [6]-, [8]- and [10]Cycloparaphenylene dications: the role of degenerate states
+Journal: Theor. Chem. Acc.
+Volume: 143
+Issue: 4
+Pages: 31
+DOI: 10.1007/s00214-024-03106-z
+---
+Year: 2023
+Authors: Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Five-membered vs. six-membered ESIPT in 3,5-dihydroxychromone
+Journal: J. Photochem. Photobiol. A
+Volume: 448
+Pages: 115353
+DOI: 10.1016/j.jphotochem.2023.115353
+---
+Year: 2023
+Authors: Probal Nag, Pragati Rohila and Sivaranjana Reddy Vennapusa*
+Title: ESIPT and anti-Kasha behavior in hydroxy-aza-[n]cycloparaphenylenes
+Journal: J. Photochem. Photobiol. A
+Volume: 448
+Pages: 115296
+DOI: 10.1016/j.jphotochem.2023.115296
+---
+Year: 2023
+Authors: Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: ESIPT and triplet generation dynamics of 5-sulfanylchromen-4-one
+Journal: J. Photochem. Photobiol. A
+Volume: 447
+Pages: 115218
+DOI: 10.1016/j.jphotochem.2023.115218
+---
+Year: 2023
+Authors: A Kalaiselvan, Athira N, Ruth Mariam Ipe, Sai Vamsi Krishna I, Alex Andrews, Sivaranjana Reddy Vennapusa and Sabapathi Gokulnath*
+Title: Stable Inner 2H Tautomer of N-Confused-like Porphyrin Embedded with a Carbazole Subunit: Synthesis, Metal Coordination, and Magnetic and Anion Sensing Studies
+Journal: J. Org. Chem.
+Volume: 88
+Issue: 20
+Pages: 14377–14387
+DOI: 10.1021/acs.joc.3c01255
+---
+Year: 2023
+Authors: S Athira, Saulo L L Silva, Probal Nag, Sushma Lakshmi, Sharath Kumar C, Debendra Prasad Panda, Sayan Das, Sarita Rajput, Andrews P Alex, A Sundaresan, Sivaranjana Reddy Vennapusa, T Maitra and D Jaiswal-Nagar*
+Title: Bipartite entanglement via distance between the states in a one dimensional spin 1/2 dimer copper acetate monohydrate
+Journal: New J. Phys.
+Volume: 25
+Issue: 10
+Pages: 103002
+DOI: 10.1088/1367-2630/acfa1d
+---
+Year: 2023
+Authors: Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Ultrafast ESIPT dynamics of 4-methyl-2,6-diformylphenol
+Journal: Chem. Phys. Impact
+Volume: 7
+Pages: 100301
+DOI: 10.1016/j.chphi.2023.100301
+Note: Invited article
+---
+Year: 2023
+Authors: Probal Nag, Janaarthana Babu PM and Sivaranjana Reddy Vennapusa*
+Title: Significance of Nonadiabatic Effects on Efficient Triplet Generation in Lumazines
+Journal: J. Phys. Chem. A
+Volume: 127
+Issue: 37
+Pages: 7739–7746
+DOI: 10.1021/acs.jpca.3c04121
+Cover: assets/covers/jp3c04121-alt-cover-hires.jpg
+---
+Year: 2023
+Authors: Diksha Pandey, Amol Verma and Sivaranjana Reddy Vennapusa*
+Title: Tunable ESIPT pathways in 3-hydroxychromone derivatives
+Journal: J. Photochem. Photobiol. A
+Volume: 445
+Pages: 115039
+DOI: 10.1016/j.jphotochem.2023.115039
+---
+Year: 2023
+Authors: Reena Kyarikwal, Ritika Munjal, Probal Nag, Sivaranjana Reddy Vennapusa and Suman Mukhopadhyay*
+Title: Design and synthesis of hydrophobic mixed organogels with complementary hydrogen-bond donor–acceptor sites: removal of heavy metal ions Hg²⁺, Cd²⁺ and Pb²⁺ from aqueous solution
+Journal: Mater. Adv.
+Volume: 4
+Issue: 16
+Pages: 3603–3618
+DOI: 10.1039/d3ma00300k
+---
+Year: 2023
+Authors: Akashdeep Nath, Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Unraveling the variation of photoluminescence by pyridine N-addition in thiazolo[5,4-d]thiazole-based fluorophores
+Journal: J. Photochem. Photobiol. A
+Volume: 444
+Pages: 114969
+DOI: 10.1016/j.jphotochem.2023.114969
+---
+Year: 2023
+Authors: Anjana Prasad Nambiar, Probal Nag, Ruth Mariam Ipe, Sivaranjana Reddy Vennapusa and Sabapathi Gokulnath*
+Title: Conformationally Locked Cyclo[<i>2</i>]Dipyrrins Linked with Anthracene Subunits: Synthesis and Chiroptical Properties
+Journal: Angew. Chem. Int. Ed.
+Volume: 62
+Issue: 30
+Pages: e202306566
+DOI: 10.1002/anie.202306566
+---
+Year: 2023
+Authors: Sayantan Sarkar, Tanushree Ghosh, Argha Chakraborty, Jagannath Majhi, Probal Nag, Anasuya Bandyopadhyay, Sivaranjana Reddy Vennapusa, Rajesh Kumar and Suman Mukhopadhyay*
+Title: Exploring a Redox-Active Ionic Porous Organic Polymer in Environmental Remediation and Electrochromic Application
+Journal: ACS Appl. Mater. Interfaces
+Volume: 15
+Issue: 23
+Pages: 28453–28464
+DOI: 10.1021/acsami.3c01800
+Link: India Science Wire feature | https://vigyanprasar.gov.in/isw/Polymer-developed-for-absorbing-hazardous-waste.html
+---
+Year: 2023
+Authors: Ruth Mariam Ipe, Athira Parammal, Probal Nag, Shigeki Mori, Sivaranjana Reddy Vennapusa and Sabapathi Gokulnath*
+Title: Synthetic Model for FRET Constructed from Covalently Linked Porphyrin Dimers through a Pyrene Bridge
+Journal: J. Org. Chem.
+Volume: 88
+Issue: 9
+Pages: 5780–5790
+DOI: 10.1021/acs.joc.3c00229
+---
+Year: 2023
+Authors: Ruth Mariam Ipe, Anjana P. Nambiar, Probal Nag, Sivaranjana Reddy Vennapusa and Sabapathi Gokulnath*
+Title: Unprecedented formation of <i>bis</i>-calix[5]phyrins centrally linked with pyrene subunits
+Journal: J. Porphyrins Phthalocyanines
+Volume: 27
+Issue: 07n10
+Pages: 1203–1211
+DOI: 10.1142/s1088424623500736
+---
+Year: 2023
+Authors: Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: Triplet state generation followed by the excited-state intramolecular proton transfer in 3-sulfanylchromen-4-one
+Journal: J. Photochem. Photobiol. A
+Volume: 441
+Pages: 114700
+DOI: 10.1016/j.jphotochem.2023.114700
+---
+Year: 2023
+Authors: Sai Vamsi Krishna Isukapalli and Sivaranjana Reddy Vennapusa*
+Title: Ultrafast T1 generation in pyrene-4,5-dione and pyrene-4,5,9,10-tetrone
+Journal: J. Photochem. Photobiol. A
+Volume: 441
+Pages: 114695
+DOI: 10.1016/j.jphotochem.2023.114695
+---
+Year: 2023
+Authors: Argha Chakraborty, Sayantan Sarkar, Probal Nag, Rishi Ranjan, Sivaranjana Reddy Vennapusa and Suman Mukhopadhyay*
+Title: Exploring multifunctional applications of a luminescent covalent triazine polymer in acid vapour sensing, CO₂ capture, dye removal, and turn-off fluorescence sensing of dichromate ions
+Journal: Mater. Chem. Front.
+Volume: 7
+Issue: 9
+Pages: 1831–1840
+DOI: 10.1039/d2qm01329k
+---
+Year: 2023
+Authors: Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Theoretical Study of Excited-State Dynamics of Hypercoordinated Carbon Molecule
+Journal: Chemistry
+Volume: 5
+Issue: 1
+Pages: 269–280
+DOI: 10.3390/chemistry5010021
+Note: Invited article
+---
+Year: 2023
+Authors: Prathibha Saini, Krishan Kumar, Mukul Sethi, Surendra Saini, Probal Nag, Mohan Lal Meena, Kuldeep Rathore S, Anshu Dandia, Sivaranjana Reddy Vennapusa, Shawn Lin, Wolfgang Weigand and Vijay Parewa*
+Title: Photosensitized Radical-Anion-Driven Metal-Free Selective Reduction of Aldehydes Using Graphene Oxide as an Electron Relay Mediator under Visible Light
+Journal: ACS Appl. Mater. Interfaces
+Volume: 15
+Issue: 5
+Pages: 6970–6981
+DOI: 10.1021/acsami.2c21235
+---
+Year: 2023
+Authors: Probal Nag, Anshuman Bera, Neethu Anand, Ravi Kumar Kanaparthi and Sivaranjana Reddy Vennapusa*
+Title: Understanding the photodynamics of 3-hydroxypyran-4-one using surface hopping simulations
+Journal: J. Photochem. Photobiol. A
+Volume: 438
+Pages: 114538
+DOI: 10.1016/j.jphotochem.2023.114538
+---
+Year: 2022
+Authors: R. M. Ipe, Probal Nag, S. Mori, Anjana Nambiar, Sivaranjana Reddy Vennapusa and Sabapathi Gokulnath*
+Title: Synthesis, Structure, and Optical Properties of a Bis-Macrocycle Derived from a Highly Emissive 1,3,6,8-Tetra(1<i>H</i>-pyrrol-2-yl)pyrene
+Journal: J. Org. Chem.
+Volume: 87
+Issue: 22
+Pages: 15022–15030
+DOI: 10.1021/acs.joc.2c01362
+---
+Year: 2022
+Authors: Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Variation in nonadiabaticity and dual fluorescence causality by extension with aromatic rings in tropolone
+Journal: J. Photochem. Photobiol. A
+Volume: 435
+Pages: 114337
+DOI: 10.1016/j.jphotochem.2022.114337
+---
+Year: 2022
+Authors: Chithra M J and Sivaranjana Reddy Vennapusa*
+Title: Unraveling the T1 formation in mono-arm styrylbenzene heteroanalogues
+Journal: J. Photochem. Photobiol. A
+Volume: 435
+Pages: 114327
+DOI: 10.1016/j.jphotochem.2022.114327
+---
+Year: 2022
+Authors: Argha Chakraborty, Sayantan Sarkar, Reena Kyarikwal, Probal Nag, Sivaranjana Reddy Vennapusa and Suman Mukhopadhyay*
+Title: Piperazine-Linked Covalent Triazine Polymer as an Efficient Platform for the Removal of Toxic Mercury(II) Ions from Wastewater
+Journal: ACS Appl. Polym. Mater.
+Volume: 4
+Issue: 11
+Pages: 8118–8126
+DOI: 10.1021/acsapm.2c01085
+---
+Year: 2022
+Authors: Sai Vamsi Krishna Isukapalli and Sivaranjana Reddy Vennapusa*
+Title: Core-Twist Reduces the Triplet Formation Efficiency in Brominated Perylene Diimides
+Journal: J. Phys. Chem. A
+Volume: 126
+Issue: 42
+Pages: 7606–7612
+DOI: 10.1021/acs.jpca.2c04281
+---
+Year: 2022
+Authors: Sayantan Sarkar, Argha Chakraborty, Rishi Ranjan, Probal Nag, Sivaranjana Reddy Vennapusa and Suman Mukhopadhyay*
+Title: A bifunctional imidazolium-functionalized ionic porous organic polymer in water remediation
+Journal: Mater. Chem. Front.
+Volume: 6
+Issue: 20
+Pages: 3070–3083
+DOI: 10.1039/d2qm00636g
+---
+Year: 2022
+Authors: Probal Nag, Anshuman Bera and Sivaranjana Reddy Vennapusa*
+Title: Rapid Intersystem Crossing Induced by Ultrafast Excited-State Intramolecular Proton Transfer in 3-Mercaptopyran-4-one
+Journal: J. Phys. Chem. A
+Volume: 126
+Issue: 37
+Pages: 6407–6415
+DOI: 10.1021/acs.jpca.2c04205
+Note: Supplementary cover art, J. Phys. Chem. A (September 2022)
+Cover: assets/covers/jpcafh-2022-126-issue-37-xlargecover-3.jpg
+---
+Year: 2022
+Authors: Amritha Rayaroth, Afna Elikkottil, Chithra M. J., Kalyanakrishnan A. V., Sivaranjana Reddy Vennapusa and Alagiri Kaliyamoorthy*
+Title: Regioselective allenylation and propargylation of various <i>para</i>-quinone methides using alkynyl azaarenes as pronucleophiles
+Journal: Chem. Commun.
+Volume: 58
+Issue: 76
+Pages: 10671–10674
+DOI: 10.1039/d2cc03439e
+---
+Year: 2022
+Authors: Diksha Pandey and Sivaranjana Reddy Vennapusa*
+Title: ESIPT pathways and optical properties of 7-Hydroxy-1-Indanones
+Journal: J. Photochem. Photobiol. A
+Volume: 432
+Pages: 114073
+DOI: 10.1016/j.jphotochem.2022.114073
+---
+Year: 2022
+Authors: Sharath C C, Amal Sebastian, Athira Suresh, Ranjit Singh, Akhil Chakravarthy Kakarlamudi, Alex Andrews, Sivaranjana Reddy Vennapusa and Deepshikha Jaiswal-Nagar*
+Title: One-dimensional magnetism in a facile spin 1/2 Heisenberg antiferromagnet with a low saturation field
+Journal: CrystEngComm
+Volume: 24
+Issue: 27
+Pages: 4910–4920
+DOI: 10.1039/d2ce00331g
+---
+Year: 2022
+Authors: Probal Nag, Sai Vamsi Krishna Isukapalli, Akashdeep Nath and Sivaranjana Reddy Vennapusa*
+Title: Revisiting the Dynamics of Triplet Formation in Anthraquinones
+Journal: J. Phys. Chem. A
+Volume: 126
+Issue: 23
+Pages: 3680–3687
+DOI: 10.1021/acs.jpca.2c01980
+Note: Supplementary cover art, J. Phys. Chem. A (June 2022)
+Cover: assets/covers/jpcafh-2022-126-issue-23-xlargecover-2.jpg
+---
+Year: 2022
+Authors: Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Substitution-independent proton transfer in hydroxychromones
+Journal: J. Photochem. Photobiol. A
+Volume: 431
+Pages: 114024
+DOI: 10.1016/j.jphotochem.2022.114024
+---
+Year: 2022
+Authors: Anshuman Bera, Probal Nag, Diksha Pandey and Sivaranjana Reddy Vennapusa*
+Title: Theoretical approach to modeling the early nonadiabatic events of ESIPT originating from three-state conical intersection in quinophthalone
+Journal: Photochem. Photobiol. Sci.
+Volume: 21
+Issue: 7
+Pages: 1287–1298
+DOI: 10.1007/s43630-022-00220-4
+---
+Year: 2022
+Authors: Sai Vamsi Krishna Isukapalli, Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Optical properties of <i>para</i>-oligophenylenes: A case study of electronic absorption spectrum and relaxation dynamics of terphenyl
+Journal: Int. J. Quantum Chem.
+Volume: 122
+Issue: 13
+Pages: e26912
+DOI: 10.1002/qua.26912
+Note: Front cover art, Int. J. Quantum Chem. (April 2022)
+Cover: assets/covers/cover-image-qua26714-toc-0001-m.jpg
+---
+Year: 2022
+Authors: Akhil Chakravarthy Kakarlamudi, Sai Vamsi Krishna Isukapalli and Sivaranjana Reddy Vennapusa*
+Title: Revealing the vibronic coupling effects in the size-dependent optical properties of cycloparaphenylene dications
+Journal: Mol. Phys.
+Volume: 120
+Issue: 9
+Pages: e2055505
+DOI: 10.1080/00268976.2022.2055505
+---
+Year: 2022
+Authors: Sai Vamsi Krishna Isukapalli, Priyanka Pushparajan and Sivaranjana Reddy Vennapusa*
+Title: Rationalizing the Fluorescence Behavior of Core-Substituted Naphthalene Diimides
+Journal: J. Phys. Chem. A
+Volume: 126
+Issue: 7
+Pages: 1114–1122
+DOI: 10.1021/acs.jpca.1c09699
+Note: Supplementary cover art, J. Phys. Chem. A (February 2022)
+Cover: assets/covers/jpcafh-2022-126-issue-7-xlargecover-2.jpg
+---
+Year: 2022
+Authors: Chithra Mohan Jayakumari, Probal Nag, Sai Vamsi Krishna Isukapalli and Sivaranjana Reddy Vennapusa*
+Title: Exploring the Excited-State Nonadiabatic Effects in the Semisaturated Planar Tetracoordinated Carbon Molecule C₇H₄
+Journal: Atoms
+Volume: 10
+Issue: 1
+Pages: 10
+DOI: 10.3390/atoms10010010
+Note: Invited article, Special Issue “Planar Tetracoordinate Carbon—Fifty Years and Beyond”
+---
+Year: 2022
+Authors: Akashdeep Nath, Gegari Thomas, Shivali Hans, Sivaranjana Reddy Vennapusa and Sukhendu Mandal*
+Title: Crystal Packing-Driven Selective Hg(II) Ion Sensing Using Thiazolothiazole-Based Water-Stable Zinc Metal–Organic Framework
+Journal: Inorg. Chem.
+Volume: 61
+Issue: 4
+Pages: 2227–2233
+DOI: 10.1021/acs.inorgchem.1c03534
+---
+Year: 2022
+Authors: Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Unraveling the sub-100 fs ESIPT in 5-hydroxychromone using surface hopping simulations
+Journal: J. Photochem. Photobiol. A
+Volume: 427
+Pages: 113767
+DOI: 10.1016/j.jphotochem.2021.113767
+---
+Year: 2021
+Authors: Sulfikarali Thondikkal, Behera Govind, Ajay Jayaprakash, Mori Shigeki, Kakarlamudi Akhil Chakravarthy, Vennapusa Sivaranjana Reddy and Gokulnath Sabapathi*
+Title: Disruption of Antiaromaticity in Structurally Related Expanded Porphyrin-like Macrocycles with Benzene Linkers
+Journal: Org. Lett.
+Volume: 24
+Issue: 1
+Pages: 245–249
+DOI: 10.1021/acs.orglett.1c03903
+---
+Year: 2021
+Authors: Parthasarathy Gayathri, Probal Nag, Neethu Anand, Sivaranjana Reddy Vennapusa, Mehboobali Pannipara, Abdullah G. Al-Sehemi, Dohyun Moon* and Savarimuthu Philip Anthony*
+Title: Molecular conformational twist-controlled wide fluorescence tuning and white light emission in a single fluorophore <i>via</i> halochromism
+Journal: New J. Chem.
+Volume: 45
+Issue: 47
+Pages: 22450–22460
+DOI: 10.1039/d1nj04911a
+---
+Year: 2021
+Authors: Diksha, Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Comparative study of the multistate ESIPT in dihydroxyanthraquinones
+Journal: J. Photochem. Photobiol. A
+Volume: 423
+Pages: 113583
+DOI: 10.1016/j.jphotochem.2021.113583
+---
+Year: 2021
+Authors: Parthasarathy Gayathri, Karuppaiah Kanagajothi, Probal Nag, Neethu Anand, Vennapusa Sivaranjana Reddy, Dohyun Moon, Savarimuthu Anthony and Vedichi Madhu*
+Title: Symmetrical and unsymmetrical thiazole-based ESIPT derivatives: the highly selective fluorescence sensing of Cu²⁺ and structure-controlled reversible mechanofluorochromism
+Journal: CrystEngComm
+Volume: 23
+Issue: 38
+Pages: 6769–6777
+DOI: 10.1039/d1ce00927c
+---
+Year: 2021
+Authors: Chithra M. J., Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Surface hopping dynamics reveal ultrafast triplet generation promoted by S₁–T₂–T₁ spin-vibronic coupling in 2-mercaptobenzothiazole
+Journal: Phys. Chem. Chem. Phys.
+Volume: 23
+Issue: 36
+Pages: 20183–20192
+DOI: 10.1039/d1cp02587b
+---
+Year: 2021
+Authors: Probal Nag, Neethu Anand and Sivaranjana Reddy Vennapusa*
+Title: Ultrafast nonadiabatic excited-state intramolecular proton transfer in 3-hydroxychromone: A surface hopping approach
+Journal: J. Chem. Phys.
+Volume: 155
+Issue: 9
+Pages: 094301
+DOI: 10.1063/5.0060934
+---
+Year: 2021
+Authors: Tamilarasu M., Chinraj. S, Chithra M. J., Rajat Singh, Sivaranjana Reddy Vennapusa and Alagiri Kaliyamoorthy*
+Title: Palladium-Catalyzed Direct C2-Biarylation of Indoles
+Journal: J. Org. Chem.
+Volume: 86
+Issue: 15
+Pages: 10838–10851
+DOI: 10.1021/acs.joc.1c01123
+---
+Year: 2021
+Authors: Akhil Chakravarthy Kakarlamudi and Sivaranjana Reddy Vennapusa*
+Title: Intersystem crossing pathways in [5]-, [7]-, and [9]cycloparaphenylenes
+Journal: J. Chem. Phys.
+Volume: 155
+Issue: 4
+Pages: 044301
+DOI: 10.1063/5.0056605
+---
+Year: 2021
+Authors: Debojyoti Mukherjee, Probal Nag, Albert Shteinman, Sivaranjana Reddy Vennapusa, Ujjwal Mandal and Mitra Mainak*
+Title: Catechol oxidation promoted by bridging phenoxo moieties in a bis(μ-phenoxo)-bridged dicopper(II) complex
+Journal: RSC Adv.
+Volume: 11
+Issue: 37
+Pages: 22951–22959
+DOI: 10.1039/d1ra02787e
+---
+Year: 2021
+Authors: Aman Rastogi, Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Tracking the early nonadiabatic events of ESIPT process in 2-acetylindan-1,3-dione by quantum wavepacket dynamics
+Journal: J. Photochem. Photobiol. A
+Volume: 418
+Pages: 113415
+DOI: 10.1016/j.jphotochem.2021.113415
+---
+Year: 2021
+Authors: Lekshmi R. S and Sivaranjana Reddy Vennapusa*
+Title: Formation and decay of intersystem crossing receiver triplet state in terthiophene and quaterthiophene
+Journal: Int. J. Quantum Chem.
+Volume: 121
+Issue: 15
+Pages: e26677
+DOI: 10.1002/qua.26677
+---
+Year: 2021
+Authors: A. Kalaiselvan, A. Spergen, S. V. K. Isukapalli, V. S. Reddy and S. Gokulnath*
+Title: Double intramolecular hydrogen transfer assisted dual emission in a carbazole-embedded porphyrin-like macrocycle
+Journal: Chem. Commun.
+Volume: 57
+Issue: 36
+Pages: 4420–4423
+DOI: 10.1039/d1cc00868d
+---
+Year: 2021
+Authors: Anshu Dandia, Pratibha Saini, M. J. Chithra, Sivaranjana Reddy Vennapusa and Vijay Parewa*
+Title: Catalyst- and acid-free Markovnikov hydration of alkynes in a sustainable H2O/ethyl lactate system
+Journal: J. Mol. Liq.
+Volume: 331
+Pages: 115758
+DOI: 10.1016/j.molliq.2021.115758
+---
+Year: 2021
+Authors: Chithra M. J, Vamsi Krishna Isukapalli and Sivaranjana Reddy Vennapusa*
+Title: Spin-vibronic coupling induced intersystem crossing in tetraphenylporphyrin: Relevance in the photosensitization of prolycopene
+Journal: J. Photochem. Photobiol. A
+Volume: 412
+Pages: 113223
+DOI: 10.1016/j.jphotochem.2021.113223
+---
+Year: 2021
+Authors: Ajay. J, Sulfikarali Thondikkal, Akhil Chakravarthy Kakarlamudi, Sivaranjana Reddy Vennapusa and Gokulnath Sabapathi*
+Title: Hexathianonaphyrin(1.0.0.1.0.0.1.0.0): Synthesis, optical, redox and protonation induced antiaromaticity
+Journal: J. Porphyrins Phthalocyanines
+Volume: 25
+Issue: 05n06
+Pages: 484–492
+DOI: 10.1142/s1088424621500322
+---
+Year: 2020
+Authors: Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Role of Skeletal and O–H Vibrational Motions in the Ultrafast Excited-State Relaxation Dynamics of Alizarin
+Journal: J. Phys. Chem. A
+Volume: 124
+Issue: 52
+Pages: 10989–10996
+DOI: 10.1021/acs.jpca.0c09454
+Image: assets/covers/toc-alizarin-2020.jpg
+---
+Year: 2020
+Authors: Sai Vamsi Krishna Isukapalli, Lekshmi R S, Pralok Kumar Samanta and Sivaranjana Reddy Vennapusa*
+Title: Formation of excited triplet states in naphthalene diimide and perylene diimide derivatives: A detailed theoretical study
+Journal: J. Chem. Phys.
+Volume: 153
+Issue: 12
+Pages: 124301
+DOI: 10.1063/5.0012476
+Image: assets/covers/toc-ndi-pdi-jcp-2020.jpg
+---
+Year: 2020
+Authors: Probal Nag and Sivaranjana Reddy Vennapusa*
+Title: Multiple ESIPT pathways originating from three-state conical intersections in tropolone
+Journal: J. Chem. Phys.
+Volume: 153
+Issue: 8
+Pages: 084306
+DOI: 10.1063/5.0020132
+Image: assets/covers/toc-tropolone-1.jpg
+---
+Year: 2020
+Authors: Arumugam Kalaiselvan, Isukapalli Sai Vamsi Krishna, Anjana Prasad Nambiar, Aathira Edwin, Vennapusa Sivaranjana Reddy and Sabapathi Gokulnath*
+Title: Carbazole-Based Porphyrins: Synthesis, Structure–Photophysical Property Correlations, and Mercury Ion Sensing
+Journal: Org. Lett.
+Volume: 22
+Issue: 11
+Pages: 4494–4499
+DOI: 10.1021/acs.orglett.0c01500
+Image: assets/covers/toc-gokul-2020.jpg
+---
+Year: 2020
+Authors: Neethu Anand, Probal Nag, Ravi kumar Kanaparthi* and Sivaranjana Reddy Vennapusa*
+Title: O–H vibrational motions promote sub-50 fs nonadiabatic dynamics in 3-hydroxypyran-4-one: interplay between internal conversion and ESIPT
+Journal: Phys. Chem. Chem. Phys.
+Volume: 22
+Issue: 16
+Pages: 8745–8756
+DOI: 10.1039/d0cp00741b
+Image: assets/covers/toc-3hox-pccp-2020.jpg
+---
+Year: 2020
+Authors: Lekshmi R. S., Gayathri B Kurup and Sivaranjana Reddy Vennapusa*
+Title: Identification of a receiver triplet state in the ultrafast intersystem crossing of carbonylpyrenes
+Journal: Phys. Chem. Chem. Phys.
+Volume: 22
+Issue: 11
+Pages: 6145–6153
+DOI: 10.1039/c9cp06857k
+Image: assets/covers/toc-pccp-lrs-2020.jpg
+---
+Year: 2020
+Authors: Neethu Anand, Sai Vamsi Krishna Isukapalli and Sivaranjana Reddy Vennapusa*
+Title: Excited-state intramolecular proton transfer driven by conical intersection in hydroxychromones
+Journal: J. Comput. Chem.
+Volume: 41
+Issue: 11
+Pages: 1068–1080
+DOI: 10.1002/jcc.26152
+Image: assets/covers/toc-3hc-5hc-2020.jpg
+---
+Year: 2019
+Authors: Neethu Anand, Kai Welke, Stephan Irle and Sivaranjana Reddy Vennapusa*
+Title: Nonadiabatic excited-state intramolecular proton transfer in 3-hydroxyflavone: S2 state involvement via multi-mode effect
+Journal: J. Chem. Phys.
+Volume: 151
+Issue: 21
+Pages: 214304
+DOI: 10.1063/1.5127271
+Image: assets/covers/toc-3hf-2019.jpg
+---
+Year: 2019
+Authors: Sai Vamsi Krishna Isukapalli and Vennapusa Sivaranjana Reddy*
+Title: Ultrafast intersystem crossing in naphthalene diimides: Involvement of higher triplet states
+Journal: J. Indian Chem. Soc.
+Volume: 96
+Pages: 863–868
+Note: Invited article
+Image: assets/covers/toc-ndi-2019.jpg
+---
+Year: 2017
+Authors: Vennapusa Sivaranjana Reddy* and Stephan Irle
+Title: Indirect Intersystem Crossing (S₁ → T₃/T₂ → T₁) Promoted by the Jahn–Teller Effect in Cycloparaphenylenes
+Journal: J. Chem. Theory Comput.
+Volume: 13
+Issue: 10
+Pages: 4944–4949
+DOI: 10.1021/acs.jctc.7b00166
+---
+Year: 2017
+Authors: Prabu Mani, Anupam Anand Ojha, Vennapusa Sivaranjana Reddy and Sukhendu Mandal*
+Title: “Turn-on” Fluorescence Sensing and Discriminative Detection of Aliphatic Amines Using a 5-Fold-Interpenetrated Coordination Polymer
+Journal: Inorg. Chem.
+Volume: 56
+Issue: 12
+Pages: 6772–6775
+DOI: 10.1021/acs.inorgchem.7b00787
+---
+Year: 2016
+Authors: Shinaj Rajagopal, Vennapusa Sivaranjana Reddy and Mahesh Hariharan*
+Title: Crystallization induced green-yellow-orange emitters based on benzoylpyrenes
+Journal: CrystEngComm
+Volume: 18
+Issue: 27
+Pages: 5089–5094
+DOI: 10.1039/c6ce00610h
+---
+Year: 2016
+Authors: Kalaivanan Nagarajan, Ajith R. Mallia, Vennapusa Sivaranjana Reddy and Mahesh Hariharan*
+Title: Access to Triplet Excited State in Core-Twisted Perylenediimide
+Journal: J. Phys. Chem. C
+Volume: 120
+Issue: 16
+Pages: 8443–8450
+DOI: 10.1021/acs.jpcc.6b00755
+---
+Year: 2015
+Authors: V. Sivaranjana Reddy, S. Nagaprasad Reddy and S. Mahapatra
+Title: Ultrafast dynamics of electronically excited diborane radical cation
+Journal: Theor. Chem. Acc.
+Volume: 134
+Issue: 4
+Pages: 39
+DOI: 10.1007/s00214-015-1632-8
+Era: Before IISER TVM
+---
+Year: 2014
+Authors: V. Sivaranjana Reddy, C. Camacho, J. Xia, R. Jasti and S. Irle
+Title: Quantum Dynamics Simulations Reveal Vibronic Effects on the Optical Properties of [<i>n</i>]Cycloparaphenylenes
+Journal: J. Chem. Theory Comput.
+Volume: 10
+Issue: 9
+Pages: 4025–4036
+DOI: 10.1021/ct500524y
+Era: Before IISER TVM
+---
+Year: 2013
+Authors: E. V. Gromov*, V. Sivaranjana Reddy, F. Gatti and H. Koeppel
+Title: Reaction surface approach to multimode vibronic coupling problems: General framework and application to furan
+Journal: J. Chem. Phys.
+Volume: 139
+Issue: 23
+Pages: 234306
+DOI: 10.1063/1.4845215
+Era: Before IISER TVM
+---
+Year: 2011
+Authors: S. Faraji, M. Vazdar, V. Sivaranjana Reddy, M. Eckert Maksic, H. Lischka and H. Koeppel
+Title: <i>Ab initio</i> quantum dynamical study of the multi-state nonadiabatic photodissociation of pyrrole
+Journal: J. Chem. Phys.
+Volume: 135
+Issue: 15
+Pages: 154310
+DOI: 10.1063/1.3651536
+Era: Before IISER TVM
+---
+Year: 2011
+Authors: S. Ghanta, V. Sivaranjana Reddy and S. Mahapatra
+Title: Theoretical study of the electronically excited radical cations of naphthalene and anthracene as archetypal models for astrophysical observations. Part II. Dynamics consequences
+Journal: Phys. Chem. Chem. Phys.
+Volume: 13
+Issue: 32
+Pages: 14531
+DOI: 10.1039/c1cp21084j
+Era: Before IISER TVM
+---
+Year: 2011
+Authors: S. Ghanta, V. Sivaranjana Reddy and S. Mahapatra
+Title: Theoretical study of electronically excited radical cations of naphthalene and anthracene as archetypal models for astrophysical observations. Part I. Static aspects
+Journal: Phys. Chem. Chem. Phys.
+Volume: 13
+Issue: 32
+Pages: 14523
+DOI: 10.1039/c1cp21083a
+Era: Before IISER TVM
+---
+Year: 2010
+Authors: R. R. Kumar, V. Sivaranjana Reddy and S. Mahapatra
+Title: (B+E⊗b)⊗e Jahn–Teller and pseudo-Jahn–Teller effects in the spiropentane radical cation
+Journal: Chem. Phys.
+Volume: 373
+Issue: 3
+Pages: 228–237
+DOI: 10.1016/j.chemphys.2010.05.015
+Era: Before IISER TVM
+---
+Year: 2010
+Authors: V. Sivaranjana Reddy, S. Ghanta and S. Mahapatra
+Title: First Principles Quantum Dynamical Investigation Provides Evidence for the Role of Polycyclic Aromatic Hydrocarbon Radical Cations in Interstellar Physics
+Journal: Phys. Rev. Lett.
+Volume: 104
+Issue: 11
+Pages: 111102
+DOI: 10.1103/physrevlett.104.111102
+Era: Before IISER TVM
+---
+Year: 2009
+Authors: V. Sivaranjana Reddy and S. Mahapatra
+Title: Electronic nonadiabatic interactions and ultrafast internal conversion in phenylacetylene radical cation
+Journal: J. Chem. Phys.
+Volume: 130
+Issue: 12
+Pages: 124303
+DOI: 10.1063/1.3089870
+Era: Before IISER TVM
+---
+Year: 2008
+Authors: V. Sivaranjana Reddy and S. Mahapatra
+Title: Photostability of electronically excited polyacenes: A case study of vibronic coupling in the naphthalene radical cation
+Journal: J. Chem. Phys.
+Volume: 128
+Issue: 9
+Pages: 091104
+DOI: 10.1063/1.2885727
+Era: Before IISER TVM
+---
+Year: 2007
+Authors: V. Sivaranjana Reddy, T. S. Venkatesan and S. Mahapatra
+Title: Vibronic interactions in the photodetachment spectroscopy of phenide anion
+Journal: J. Chem. Phys.
+Volume: 126
+Issue: 7
+Pages: 074306
+DOI: 10.1063/1.2434978
+Era: Before IISER TVM
+---
+Year: 2010
+Authors: T. S. Venkatesan, R. R. Kumar, V. Sivaranjana Reddy and S. Mahapatra
+Title: Vibronic dynamics of organic hydrocarbons and radicals
+Journal: In: Atomic Structure and Collision Processes (Ed. Man Mohan), Narosa Publishers, New Delhi
+Pages: 189–196
+Era: Before IISER TVM
+Type: Book chapter
+---
+Year: 2009
+Authors: V. Sivaranjana Reddy and S. Mahapatra
+Title: On the Vibronic Interactions in Aromatic Hydrocarbon Radicals and Radical Cations
+Journal: In: The Jahn-Teller Effect: Advances and Perspectives (Eds. H. Köppel, D. R. Yarkony and H. Barentzen), Springer Series in Chemical Physics
+Volume: 97
+Pages: 277–309
+DOI: 10.1007/978-3-642-03432-9_10
+Era: Before IISER TVM
+Type: Book chapter

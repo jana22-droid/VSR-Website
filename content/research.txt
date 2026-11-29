@@ -1,0 +1,40 @@
+# ============================================================================
+#  RESEARCH THEMES  —  one block per theme, separated by ---
+#  Keys: Title, Short (one line for the home page), Text, Image, Caption, Tag
+# ============================================================================
+
+Title: ESIPT and White-light Emission
+Short: Ultrafast excited-state intramolecular proton transfer, mapped mode by mode.
+Text: We focus on the study of ultrafast excited state intramolecular proton transfer (ESIPT) in various organic molecules involving 5-membered and 6-membered proton transfer donor-acceptor cycles. Analysis of spectral features associated with ESIPT enol-keto tautomerization is the first step in our study. As the proton transfer (or tautomerization) occurs on the vibrational motion timescales, potential energy surfaces along each of the O-H vibrational modes are explored using computational techniques. Subsequently, quantum molecular simulations on computed potentials provide us the mechanistic pathways and timescales of proton transfer.
+Image: assets/research/esipt.jpg
+Caption: Sequential ESIPT on coupled excited-state potential energy surfaces.
+Tag: ESIPT
+Tag: Enol–keto tautomerism
+Tag: Quantum dynamics
+---
+Title: Ultrafast Intersystem Crossing in Organic Molecules
+Short: How singlets become triplets — through near-degenerate higher states.
+Text: Our interests are to identify the pathways involved in an indirect intersystem crossing in molecular systems. Naphthalene, perylenediimide and pyrene derivatives are the model systems currently under investigation to explore the role of near-degenerate higher singlet-triplet excited states.
+Image: assets/research/isc-jablonski.png
+Caption: Indirect intersystem crossing via a higher triplet state (Tₙ) followed by internal conversion to T₁.
+Tag: Intersystem crossing
+Tag: Spin–orbit coupling
+Tag: Triplet states
+---
+Title: ESIPT-induced Triplet Formation
+Short: Proton transfer that opens a doorway to the triplet manifold.
+Text: Triplet formation pathways in ESIPT tautomers are explored based on the dynamics simulations on PESs generated "on-the-fly". Molecular systems with O–H···S hydrogen bonds display ESIPT on a sub-50 fs timescale upon photoexcitation. The proton-transferred tautomer would exhibit multiple relaxation pathways: (i) nonradiative decay to its ground state, (ii) ultrafast ISC to a close-lying higher triplet state of the tautomer form, which ultimately decays into T₁, and (iii) reverse ISC. These interesting features of ESIPT are highly relevant for designing efficient molecules for optoelectronics and triplet sensitization.
+Image: assets/research/esipt-triplet.jpg
+Caption: Supplementary cover art, J. Phys. Chem. A 126(37), 2022 — ESIPT-driven intersystem crossing in 3-mercaptopyran-4-one.
+Tag: On-the-fly dynamics
+Tag: Surface hopping
+Tag: Triplet sensitization
+---
+Title: Energy/Electron Transfer in Large π-Conjugated Systems
+Short: Structural relaxation and vibronic effects in phenylene nanohoops and chains.
+Text: Evaluation of structural distortions and associated reorganization energies of photoexcited para-linked phenylenes (linear and cyclic) is carried out by DFT and TDDFT methods. Active vibrational modes responsible for excited-state intramolecular vibrational relaxation are to be identified in these molecular systems to provide an accurate description of energy/electron transfer process.
+Image: assets/research/cpp-optical.jpg
+Caption: Size-dependent optical properties of [n]cycloparaphenylenes.
+Tag: Cycloparaphenylenes
+Tag: DFT / TDDFT
+Tag: Vibronic coupling

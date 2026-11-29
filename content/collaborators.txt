@@ -1,0 +1,49 @@
+# ============================================================================
+#  COLLABORATORS  —  one block per collaborator.
+#  Match: a word that appears in the author lists of joint papers (surname or
+#         a distinctive first name). The website counts the joint papers
+#         automatically using it. Separate alternatives with |
+# ============================================================================
+
+Name: Dr. Gokulnath Sabapathi
+Affiliation: IISER Thiruvananthapuram
+Link: https://www.iisertvm.ac.in/faculty/gokul/personal_information
+Match: Gokulnath
+---
+Name: Dr. Alagiri Kaliyamoorthy
+Affiliation: IISER Thiruvananthapuram
+Link: https://www.iisertvm.ac.in/faculty/alagiri/professional_information
+Match: Kaliyamoorthy
+---
+Name: Dr. Deepshikha Jaiswal-Nagar
+Affiliation: IISER Thiruvananthapuram
+Link: https://www.iisertvm.ac.in/faculty/deepshikha
+Match: Jaiswal
+---
+Name: Dr. Ravi Kumar Kanaparthi
+Affiliation: Central University of Kerala
+Link: http://cukerala.org/index.php?option=com_content&view=article&id=570:dr-ravi-kumar-kanaparthi-assistant-professor&catid=70:faculty-chemestry&lang=en
+Match: Kanaparthi
+---
+Name: Dr. Mainak Mitra
+Affiliation: Burdwan Raj College, West Bengal
+Link: http://mainakmitra.weebly.com/
+Match: Mainak
+---
+Name: Dr. V. Madhu
+Affiliation: Karunya Institute of Technology and Sciences, Coimbatore
+Match: Vedichi Madhu
+---
+Name: Dr. Vijay Parewa
+Affiliation: University of Rajasthan, Jaipur
+Match: Parewa
+---
+Name: Prof. Suman Mukhopadhyay
+Affiliation: Indian Institute of Technology Indore
+Link: https://suman729.wixsite.com/mysite
+Match: Suman Mukhopadhyay
+---
+Name: Prof. Prasun K Mandal
+Affiliation: IISER Kolkata
+Link: https://www.iiserkol.ac.in/~prasunchem/
+Match: Prasun

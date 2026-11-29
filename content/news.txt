@@ -1,0 +1,82 @@
+# ============================================================================
+#  GROUP UPDATES / NEWS  —  newest first, one block per item.
+#  Keys: Date (e.g. April 2026), Title, Text, Image (optional), Link (optional:
+#  Label | https://...), Kind (paper, award, cover, people, event)
+#  Tip: put an image file in assets/images/ and write its path after Image:
+# ============================================================================
+
+Date: April 2026
+Kind: cover
+Title: Our apigenin work features on the cover of PCCP
+Text: Mr. Sharan and Mr. Anshuman's work on "Proton transfer-driven intersystem crossing in apigenin" appears in Phys. Chem. Chem. Phys. with cover art.
+Image: assets/covers/pccp-2026-cover-new.jpg
+Link: Read the paper | https://doi.org/10.1039/d5cp04655f
+---
+Date: 2025
+Kind: award
+Title: Dr. Diksha wins a Marie Skłodowska-Curie Postdoctoral Fellowship
+Text: Dr. Diksha secured the prestigious Marie Skłodowska-Curie Actions (MSCA) Postdoctoral Fellowships 2025 (currently @ Prof. Leticia González group at Universität Wien).
+---
+Date: 2022
+Kind: award
+Title: Anshuman Bera selected for PMRF
+Text: Anshuman Bera, IPhD, got selected for the prestigious Prime Minister's Research Fellowship programme (PMRF 2022).
+---
+Date: September 2022
+Kind: cover
+Title: Supplementary cover in J. Phys. Chem. A
+Text: Mr. Probal's work on understanding the photoinduced processes in 3-mercaptopyran-4-one was accepted as supplementary cover art in J. Phys. Chem. A.
+Image: assets/covers/jpcafh-2022-126-issue-37-xlargecover-3.jpg
+Link: Read the paper | https://doi.org/10.1021/acs.jpca.2c04205
+---
+Date: June 2022
+Kind: cover
+Title: Triplet formation in anthraquinones — cover art
+Text: Mr. Probal and Mr. Sai Vamsi's work on understanding the triplet formation in anthraquinones was accepted as supplementary cover art in J. Phys. Chem. A.
+Image: assets/covers/jpcafh-2022-126-issue-23-xlargecover-2.jpg
+Link: Read the paper | https://doi.org/10.1021/acs.jpca.2c01980
+---
+Date: April 2022
+Kind: cover
+Title: Front cover of the International Journal of Quantum Chemistry
+Text: Mr. Sai Vamsi's work on understanding the optical properties of para-oligophenylenes was accepted as front cover art in Int. J. Quantum Chem.
+Image: assets/covers/cover-image-qua26714-toc-0001-m.jpg
+Link: Read the paper | https://doi.org/10.1002/qua.26912
+---
+Date: February 2022
+Kind: award
+Title: Best poster award for Ms. Diksha
+Text: Ms. Diksha received the best poster award at the NCMMS Conference organized by VIT Bhopal.
+---
+Date: February 2022
+Kind: cover
+Title: Naphthalene diimides on a J. Phys. Chem. A cover
+Text: Mr. Sai Vamsi's work on understanding the photoluminescence in naphthalene diimides was accepted as supplementary cover art in J. Phys. Chem. A.
+Image: assets/covers/jpcafh-2022-126-issue-7-xlargecover-2.jpg
+Link: Read the paper | https://doi.org/10.1021/acs.jpca.1c09699
+---
+Date: May 2021
+Kind: award
+Title: Poster prize at the RSC-IISER Desktop Seminar
+Text: Chithra M J, PhD, secured the poster presentation prize at the RSC-IISER Desktop Seminar with PCCP.
+---
+Date: 2020
+Kind: award
+Title: Probal Nag selected for PMRF
+Text: Probal Nag, IPhD, got selected for the prestigious Prime Minister's Research Fellowship programme (PMRF 2020).
+---
+Date: 2020
+Kind: award
+Title: Best poster award at NSRAC 2020
+Text: Lekshmi R S got the best poster award at the National Symposium on Recent Advances in Chemistry (NSRAC) 2020 held at Pondicherry University.
+---
+Date: 2020
+Kind: award
+Title: Best poster prize at FS-CHM 2020
+Text: Neethu Anand bagged the best poster prize for her presentation at the Frontier Symposium in Chemistry (FS-CHM) 2020, IISER TVM.
+---
+Date: May 2017
+Kind: event
+Title: Lab inauguration at the Vithura campus
+Text: The group's new laboratory was inaugurated at the permanent campus of IISER Thiruvananthapuram in Vithura.
+Image: gallery/2017-05 Lab inauguration 1.jpg

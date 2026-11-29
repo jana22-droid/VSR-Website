@@ -1,0 +1,42 @@
+# ============================================================================
+#  FUNDING, FACILITIES & SOFTWARE
+#  Kind: Project   -> Year, Title, Agency, Budget, File, Status
+#  Kind: Facility  -> Title, Text, Image
+#  Kind: Software  -> Category, Item (repeat Item for each program)
+# ============================================================================
+
+Kind: Project
+Year: 2023
+Title: Theoretical Investigation on the Triplet Formation Pathways in Natural Photosensitizers
+Agency: CSIR-HRDG (EMR Scheme)
+Budget: INR 8,25,000 (Eight lakhs and twenty-five thousand only)
+File: 01/3109/23/EMR-II
+Status: Completed 31-07-2026
+---
+Kind: Project
+Year: 2016
+Title: Theoretical Investigation on Relaxation Dynamics of Ultrafast Generated Molecular Triplet States
+Agency: Science and Engineering Research Board (SERB)
+Budget: INR 23,26,000 (Twenty-three lakh twenty-six thousand only)
+File: ECR/2016/000226
+Status: Completed in 2019
+---
+Kind: Facility
+Title: High Performance Computing Facility
+Text: We have a state-of-the-art Linux cluster available for the group's computations. High Performance Computing Facility funded by SERB, DST, Govt. of India.
+Image: assets/images/hpc-cluster.jpg
+---
+Kind: Software
+Category: Electronic structure
+Item: GAUSSIAN 09
+Item: TURBOMOLE 7.4
+Item: ORCA
+---
+Kind: Software
+Category: Excited-state & quantum dynamics
+Item: SHARC
+Item: MCTDH | http://mctdh.uni-hd.de/
+---
+Kind: Software
+Category: Reaction-path exploration
+Item: GRRM
