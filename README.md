@@ -95,8 +95,8 @@ if something in a text file looks wrong — the site is still built.
 * Pictures load as you scroll; side-scrolling cover strips load the covers near view first.
 * Fonts keep only the letters the site uses (162 kB → 50 kB on the home page) and have size-matched
   stand-ins, so text does not jump when they arrive. CSS and JavaScript are minified.
-* On an emulated 64 kbit/s phone connection the home page is complete in ~13 s instead of ~110 s
-  (92 kB instead of 844 kB) and responds to taps after ~8 s instead of ~38 s.
+* On an emulated 64 kbit/s phone connection the home page is complete in ~14 s instead of ~110 s
+  (100 kB instead of 844 kB) and responds to taps after ~8 s instead of ~38 s.
 * The offline copy reuses files the browser already has instead of downloading them again.
 
 ### Stays within GitHub's free limits
