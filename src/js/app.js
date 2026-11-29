@@ -619,6 +619,33 @@ function maybeLoadHome() {
 window.addEventListener('vsr:route', maybeLoadHome);
 
 // ---------------------------------------------------------------------------
+//  Self-repair: browsers can remember an old "moved permanently" answer for the
+//  main address (e.g. after a custom domain was set and removed again) and keep
+//  redirecting to a dead address. Re-fetching the main address with
+//  cache:'reload' replaces that stored answer with the real page.
+// ---------------------------------------------------------------------------
+function healStoredRedirects() {
+  const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (!secure || !window.fetch) return;
+  const cameViaOtherAddress = location.pathname !== BASE.pathname;
+  if (/\/index\.html$/i.test(location.pathname)) {
+    const clean = new URL(location.href);
+    clean.pathname = clean.pathname.replace(/index\.html$/i, '');
+    history.replaceState(history.state, '', clean);
+  }
+  // Visitors who opened the main address directly obviously have no stale answer for it.
+  if (!cameViaOtherAddress) return;
+  let done = false;
+  try { done = sessionStorage.getItem('vsr-heal') === '1'; } catch { /* private mode */ }
+  if (done) return;
+  const run = async () => {
+    try { await fetch(BASE.href, { cache: 'reload', credentials: 'same-origin', redirect: 'manual' }); } catch { /* offline */ }
+    try { sessionStorage.setItem('vsr-heal', '1'); } catch { /* private mode */ }
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(() => run(), { timeout: 3000 }); else setTimeout(run, 1200);
+}
+
+// ---------------------------------------------------------------------------
 //  Service worker (offline + instant repeat visits)
 // ---------------------------------------------------------------------------
 function registerSW() {
@@ -631,6 +658,16 @@ function registerSW() {
 //  Start
 // ---------------------------------------------------------------------------
 function start() {
+  // the address bar decides which page is shown (also when an offline copy of another page was served)
+  const fromUrl = routeOf(location.href);
+  if (fromUrl && fromUrl.key !== current && pages[fromUrl.key]) {
+    pages[current].hidden = true;
+    pages[current].removeAttribute('data-active');
+    current = fromUrl.key;
+    root.dataset.route = current;
+    pages[current].setAttribute('data-active', '');
+    if (pages[current].dataset.docTitle) document.title = pages[current].dataset.docTitle;
+  }
   pages[current].hidden = false;
   updateNav();
   watchTitle();
@@ -643,6 +680,7 @@ function start() {
   initNetwork();
   maybeLoadHome();
   if (location.hash) requestAnimationFrame(() => scrollToHash(location.hash, false));
+  healStoredRedirects();
   registerSW();
 }
 start();

@@ -20,7 +20,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter((k) => k.startsWith('vsr-static-') && k !== STATIC).map((k) => caches.delete(k)));
-    if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.enable(); } catch (e) { /* ignore */ } }
+    // Navigation preload would reuse whatever the browser has stored (including stale
+    // "moved permanently" answers), so it is switched off; pages are fetched fresh below.
+    if (self.registration.navigationPreload) { try { await self.registration.navigationPreload.disable(); } catch (e) { /* ignore */ } }
     await self.clients.claim();
   })());
 });
@@ -39,17 +41,29 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const preload = await event.preloadResponse;
-        if (preload) return preload;
-        const res = await fetch(req);
+        // Always ask the server (revalidate), never trust a stored redirect for a page.
+        const withMode = (mode) => { try { return new Request(req, { cache: mode }); } catch (e) { return req; } };
+        let res = await fetch(withMode('no-cache'));
+        // A redirect could still come from the browser's memory: confirm it with the server.
+        if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) res = await fetch(withMode('reload'));
         if (res && res.ok) {
           const c = await caches.open(STATIC);
           c.put(req, res.clone());
         }
         return res;
       } catch (e) {
-        const hit = (await caches.match(req, { ignoreSearch: true })) || (await caches.match(new URL('./', self.registration.scope).href));
-        return hit || new Response('<h1>Offline</h1><p>Please check your connection.</p>', { headers: { 'Content-Type': 'text/html' } });
+        const hit = await caches.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+        // Offline and this page was never visited: every page file contains the whole site,
+        // so serve the home copy with its <base> adjusted to this page's folder depth.
+        const home = await caches.match(new URL('./', self.registration.scope).href);
+        if (home) {
+          const rest = new URL(req.url).pathname.slice(new URL(self.registration.scope).pathname.length);
+          const depth = (rest.match(/\//g) || []).length;
+          const html = (await home.text()).replace('<base href="./">', `<base href="${depth ? '../'.repeat(depth) : './'}">`);
+          return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+        }
+        return new Response('<h1>Offline</h1><p>Please check your connection.</p>', { headers: { 'Content-Type': 'text/html' } });
       }
     })());
     return;

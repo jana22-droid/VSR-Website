@@ -479,7 +479,8 @@ async function main() {
   }
 
   // service worker (needs to know the version + core files)
-  const core = ['./', ...Object.values(ROUTES).filter((r) => r.path !== './').map((r) => r.path), assets.css, assets.js,
+  // Every page file contains the whole site, so caching the home page is enough for offline use.
+  const core = ['./', assets.css, assets.js,
     ...jsFiles.filter((f) => f !== 'app.js').map((f) => `js/${f}?v=${jsHash[f]}`),
     'fonts/inter-latin-wght-normal.woff2', 'fonts/space-grotesk-latin-wght-normal.woff2', 'manifest.webmanifest', 'icons/icon.svg'];
   const sw = fs.readFileSync(path.join(ROOT, 'src/sw.js'), 'utf8')
