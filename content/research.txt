@@ -2,7 +2,8 @@
 #  RESEARCH THEMES  —  one block per theme, separated by ---
 #  Keys: Title, Short (one line for the home page), Text, Image, Caption, Tag
 #  Figure: shows one of the built-in animated diagrams instead of a picture:
-#          esipt (ESIPT & white light), isc (intersystem crossing), cpp (nanohoops)
+#          esipt (ESIPT & white light), isc (intersystem crossing),
+#          triplet (ESIPT-induced triplet formation), cpp (nanohoops)
 #          To use a picture again, delete the Figure: line and write Image: path
 # ============================================================================
 
@@ -27,8 +28,8 @@ Tag: Triplet states
 Title: ESIPT-induced Triplet Formation
 Short: Proton transfer that opens a doorway to the triplet manifold.
 Text: Triplet formation pathways in ESIPT tautomers are explored based on the dynamics simulations on PESs generated "on-the-fly". Molecular systems with O–H···S hydrogen bonds display ESIPT on a sub-50 fs timescale upon photoexcitation. The proton-transferred tautomer would exhibit multiple relaxation pathways: (i) nonradiative decay to its ground state, (ii) ultrafast ISC to a close-lying higher triplet state of the tautomer form, which ultimately decays into T₁, and (iii) reverse ISC. These interesting features of ESIPT are highly relevant for designing efficient molecules for optoelectronics and triplet sensitization.
-Image: assets/research/esipt-triplet.jpg
-Caption: Supplementary cover art, J. Phys. Chem. A 126(37), 2022 — ESIPT-driven intersystem crossing in 3-mercaptopyran-4-one.
+Figure: triplet
+Caption: ESIPT-driven intersystem crossing in 3-mercaptopyran-4-one (J. Phys. Chem. A 126(37), 2022, supplementary cover): the proton-transferred tautomer (i) decays to its ground state, (ii) crosses to a close-lying higher triplet and relaxes to T₁, or (iii) crosses back.
 Tag: On-the-fly dynamics
 Tag: Surface hopping
 Tag: Triplet sensitization

@@ -9,7 +9,7 @@ Everything written on the website lives in these plain-text files. Edit a file o
 | `pi.txt` + `pi.jpg` | Principal Investigator page (bio, positions, education, awards, teaching) — replace `pi.jpg` to change the photo |
 | `publications.txt` | All publications. **New papers are added automatically** from the PI's IISER TVM publication page (cover art too). By hand: add a new paper **at the top** (copy any block); numbering and counts update automatically |
 | `news.txt` | Group updates / awards (newest first) |
-| `research.txt` | Research themes (text, figure, tags). `Figure: esipt`, `isc` or `cpp` shows a built-in animated diagram; `Image: path` shows a picture instead |
+| `research.txt` | Research themes (text, figure, tags). `Figure: esipt`, `isc`, `triplet` or `cpp` shows a built-in animated diagram; `Image: path` shows a picture instead |
 | `funding.txt` | Projects, computing facility, software |
 | `collaborators.txt` | Collaborators (joint papers are counted automatically) |
 | `past-members.txt` | Past project and visiting students (one line each) |
