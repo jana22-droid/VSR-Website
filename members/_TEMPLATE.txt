@@ -1,0 +1,15 @@
+# Copy this file into your batch folder (e.g. members/2026/) and rename it to
+# your name, e.g. "Anu Raj.txt". Upload your photo with the same name: "Anu Raj.jpg".
+# Delete the lines you don't need. Lines starting with # are ignored.
+
+Name: Anu Raj
+Role: MSc Project Student
+ID: MSC26001
+Joined: August 2026
+From: Kerala
+About: One or two sentences about what you work on.
+Email: anu@iisertvm.ac.in
+
+# When you leave the group, add these lines:
+# Left: April 2027
+# Now: PhD student @ Some University

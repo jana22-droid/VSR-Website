@@ -1,0 +1,513 @@
+#!/usr/bin/env node
+// ---------------------------------------------------------------------------
+//  Builds the website into _site/ from the content folders:
+//    content/      text files (lab details, publications, news, ...)
+//    members/      one photo + one .txt per person, in folders per batch year
+//    gallery/      photos (+ optional .txt captions)
+//    assets/       journal covers, research figures, misc images
+//    src/          design: CSS, JavaScript, fonts
+//  Run:  npm run build      (or: node scripts/build.mjs)
+// ---------------------------------------------------------------------------
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { parseRecords, get, all, aliases, parseMonthYear, isPresent } from './lib/parse.mjs';
+import { initImages, processImage, IMAGE_EXT, makeIcons } from './lib/images.mjs';
+import { ROUTES, layout, pages, plain } from './lib/render.mjs';
+import { APP_ICON_SVG } from './lib/icons.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SITE = path.join(ROOT, '_site');
+const CACHE = path.join(ROOT, '.cache', 'img');
+const t0 = Date.now();
+const warnings = [];
+const warn = (m) => { warnings.push(m); console.warn('  ! ' + m); };
+const rel = (abs) => path.relative(ROOT, abs).split(path.sep).join('/');
+
+function readText(r, required = true) {
+  try { return fs.readFileSync(path.join(ROOT, r), 'utf8'); } catch {
+    if (required) warn(`missing file ${r}`);
+    return '';
+  }
+}
+
+function resolveFile(p, context, baseDir = ROOT) {
+  if (!p) return null;
+  const clean = String(p).trim().replace(/^\.?[\\/]/, '');
+  const abs = path.resolve(baseDir, clean);
+  if (!abs.startsWith(ROOT + path.sep)) { warn(`${context}: path outside the repository ignored: ${clean}`); return null; }
+  if (!fs.existsSync(abs)) {
+    // try relative to repo root as a fallback
+    const alt = path.resolve(ROOT, clean);
+    if (alt !== abs && alt.startsWith(ROOT + path.sep) && fs.existsSync(alt)) return alt;
+    warn(`${context}: file not found: ${clean}`);
+    return null;
+  }
+  return abs;
+}
+
+function walk(dir) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (e.name.startsWith('.') || e.name.startsWith('_')) continue; // hidden files and _TEMPLATE files
+    const abs = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...walk(abs));
+    else out.push(abs);
+  }
+  return out;
+}
+
+const hash = (s) => crypto.createHash('sha1').update(String(s)).digest('hex');
+function slug(s) {
+  return String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'x';
+}
+const splitPipe = (s) => String(s || '').split('|').map((x) => x.trim());
+const isEmail = (s) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(String(s || '').trim());
+const isHttp = (s) => /^https?:\/\/\S+$/i.test(String(s || '').trim());
+function parseLink(s) {
+  if (!s) return null;
+  const [a, b] = splitPipe(s);
+  const url = isHttp(b) ? b : isHttp(a) ? a : null;
+  if (!url) return null;
+  return { label: isHttp(a) ? 'Link' : a, url };
+}
+function nameKey(n) { return String(n).toLowerCase().replace(/^(dr|prof)\.?\s+/, '').replace(/[^a-z0-9]/g, ''); }
+function initials(name) {
+  const w = String(name).replace(/^(dr|prof|mr|ms|mrs)\.?\s+/i, '').split(/\s+/).filter((x) => /[A-Za-z]/.test(x));
+  if (!w.length) return '?';
+  const first = w[0][0];
+  const last = w.length > 1 ? w[w.length - 1][0] : (w[0][1] || '');
+  return (first + last).toUpperCase();
+}
+const hue = (s) => 190 + (parseInt(hash(s).slice(0, 6), 16) % 140);
+
+// ---------------------------------------------------------------------------
+async function main() {
+  console.log('Building VSR lab website…');
+  const sharpOK = await initImages();
+  console.log(sharpOK ? '  image optimisation: on (sharp)' : '  image optimisation: OFF (sharp not installed) — originals will be used');
+  fs.rmSync(SITE, { recursive: true, force: true });
+  fs.mkdirSync(SITE, { recursive: true });
+  const img = (abs, group, preset, name, extra = {}) => abs ? processImage(abs, { site: SITE, cache: CACHE, group, preset, name, ...extra }) : null;
+
+  // ---- lab -----------------------------------------------------------------
+  const labRec = parseRecords(readText('content/lab.txt'))[0] || new Map();
+  const L = (k, d = '') => get(labRec, k) || d;
+  const lab = {
+    name: L('name', 'VSR Research Group'), short: L('short', 'VSR Lab'), group: L('group', 'Theoretical Chemistry Group'),
+    institute: L('institute', 'IISER Thiruvananthapuram'), instituteFull: L('institutefull', L('institute')),
+    school: L('school', 'School of Chemistry'), founded: L('founded', '2015'),
+    headline: L('headline', 'Watching molecules in the first femtoseconds after light.'), intro: L('intro'),
+    researchIntro: L('researchintro'),
+    address: L('address'), office: L('office'), phone: L('phone'), email: L('email'),
+    mapLink: L('maplink'), instituteLink: L('institutelink', 'https://www.iisertvm.ac.in'), facultyPage: L('facultypage'),
+    join: L('join'), siteURL: isHttp(L('siteurl')) ? L('siteurl') : '',
+  };
+
+  // ---- PI -------------------------------------------------------------------
+  const piRec = parseRecords(readText('content/pi.txt'), {
+    known: aliases({
+      name: [], short: [], title: ['designation'], department: ['dept'], email: [], phone: [], office: [], orcid: [],
+      bio: ['biography', 'about'], interest: ['interests', 'research interest'], position: ['experience', 'job'],
+      education: ['degree'], award: ['awards', 'achievement', 'achievements'], teaching: ['course', 'courses'], photo: ['image'], focus: ['crop'],
+    }),
+  })[0] || new Map();
+  const tri = (s) => { const [period, title, place] = splitPipe(s); return { period: period || '', title: title || '', place: place || '' }; };
+  const piPhotoAbs = get(piRec, 'photo')
+    ? resolveFile(get(piRec, 'photo'), 'pi.txt')
+    : ['content/pi.jpg', 'content/pi.jpeg', 'content/pi.png', 'content/pi.webp'].map((p) => path.join(ROOT, p)).find((p) => fs.existsSync(p)) || null;
+  const pi = {
+    name: get(piRec, 'name'), short: get(piRec, 'short') || get(piRec, 'name'), title: get(piRec, 'title'),
+    department: get(piRec, 'department'), email: isEmail(get(piRec, 'email')) ? get(piRec, 'email') : lab.email,
+    phone: get(piRec, 'phone'), office: get(piRec, 'office'), orcid: get(piRec, 'orcid').replace(/^https?:\/\/orcid\.org\//, ''),
+    bio: get(piRec, 'bio'), interests: all(piRec, 'interest'), positions: all(piRec, 'position').map(tri),
+    education: all(piRec, 'education').map(tri), awards: all(piRec, 'award'), teaching: all(piRec, 'teaching'),
+    photo: await img(piPhotoAbs, 'pi', 'pi', 'pi', { focus: get(piRec, 'focus') || '50% 45%' }),
+  };
+  if (!pi.photo) warn('PI photo missing (content/pi.jpg)');
+
+  // ---- research ----------------------------------------------------------------
+  const research = [];
+  for (const r of parseRecords(readText('content/research.txt'), {
+    known: aliases({ title: [], short: ['summary'], text: ['description', 'body'], image: ['figure', 'picture'], caption: [], tag: ['tags', 'keyword'] }),
+  })) {
+    if (!get(r, 'title')) continue;
+    research.push({
+      title: get(r, 'title'), short: get(r, 'short'), text: get(r, 'text'), caption: get(r, 'caption'),
+      tags: all(r, 'tag').flatMap((t) => t.split(/\s*;\s*/)),
+      image: await img(resolveFile(get(r, 'image'), `research "${get(r, 'title')}"`), 'research', 'figure', get(r, 'title'), { keepPng: true }),
+    });
+  }
+
+  // ---- funding -------------------------------------------------------------------
+  const funding = { projects: [], facilities: [], software: [] };
+  for (const r of parseRecords(readText('content/funding.txt'), {
+    known: aliases({ kind: ['type'], year: [], title: [], agency: ['funding agency'], budget: ['amount'], file: ['file number', 'file no'], status: [], text: ['description'], image: [], category: [], item: ['items', 'software'] }),
+  })) {
+    const kind = get(r, 'kind').toLowerCase();
+    if (kind.startsWith('proj')) funding.projects.push({ year: get(r, 'year'), title: get(r, 'title'), agency: get(r, 'agency'), budget: get(r, 'budget'), file: get(r, 'file'), status: get(r, 'status') });
+    else if (kind.startsWith('fac')) funding.facilities.push({ title: get(r, 'title'), text: get(r, 'text'), image: await img(resolveFile(get(r, 'image'), 'funding facility'), 'facility', 'figure', get(r, 'title')) });
+    else if (kind.startsWith('soft')) funding.software.push({ category: get(r, 'category'), items: all(r, 'item').flatMap((x) => x.split(/\s*,\s*(?![^|]*\|)/)).map((x) => { const [n, u] = splitPipe(x); return { name: n, url: isHttp(u) ? u : '' }; }) });
+  }
+
+  // ---- publications ----------------------------------------------------------------
+  const pubRecs = parseRecords(readText('content/publications.txt'), {
+    known: aliases({
+      year: [], authors: ['author'], title: [], journal: ['venue', 'book'], volume: ['vol'], issue: ['number', 'no'],
+      pages: ['page', 'article', 'article number'], doi: [], note: ['notes', 'remark'], cover: ['cover image'],
+      image: ['toc', 'graphical abstract', 'abstract image'], link: ['url'], era: [], type: [],
+    }),
+  });
+  const pubs = [];
+  for (const [i, r] of pubRecs.entries()) {
+    const title = get(r, 'title');
+    if (!title) { warn(`publications.txt: block ${i + 1} has no Title — skipped`); continue; }
+    const yearRaw = get(r, 'year');
+    const year = (yearRaw.match(/(19|20)\d{2}/) || [''])[0];
+    if (!year) warn(`publications.txt: "${title.slice(0, 50)}…" has no valid Year`);
+    if (!get(r, 'authors')) warn(`publications.txt: "${title.slice(0, 50)}…" has no Authors`);
+    const doi = get(r, 'doi').replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '').trim();
+    const era = /before|prior|previous|phd|postdoc/i.test(get(r, 'era')) ? 'Before IISER TVM' : 'IISER TVM';
+    const type = /chapter|book/i.test(get(r, 'type')) ? 'Book chapter' : 'Journal article';
+    pubs.push({
+      year: year || 'n.d.', authors: get(r, 'authors'), title, journal: get(r, 'journal'), volume: get(r, 'volume'),
+      issue: get(r, 'issue'), pages: get(r, 'pages'), doi, note: get(r, 'note'), era, type, link: parseLink(get(r, 'link')),
+      coverPath: get(r, 'cover'), imagePath: get(r, 'image'),
+    });
+  }
+  for (const era of ['IISER TVM', 'Before IISER TVM']) {
+    const list = pubs.filter((p) => p.era === era);
+    list.forEach((p, k) => { p.num = list.length - k; p.id = (era === 'IISER TVM' ? 't' : 'b') + p.num; });
+  }
+  for (const p of pubs) {
+    p.cover = await img(resolveFile(p.coverPath, `publication ${p.id} cover`), 'covers', 'cover', `cover-${p.id}`);
+    p.image = await img(resolveFile(p.imagePath, `publication ${p.id} image`), 'covers', 'toc', `toc-${p.id}`);
+  }
+  const yearsAll = pubs.map((p) => Number(p.year)).filter(Boolean);
+  const minY = Math.min(...yearsAll), maxY = Math.max(...yearsAll);
+  const pubStats = {
+    total: pubs.length,
+    iiser: pubs.filter((p) => p.era === 'IISER TVM').length,
+    before: pubs.filter((p) => p.era !== 'IISER TVM').length,
+    chapters: pubs.filter((p) => p.type === 'Book chapter').length,
+    covers: pubs.filter((p) => p.cover).length,
+    iiserFirstYear: Math.min(...pubs.filter((p) => p.era === 'IISER TVM').map((p) => Number(p.year)).filter(Boolean)),
+    years: [],
+  };
+  for (let y = minY; y <= maxY; y++) pubStats.years.push({ year: y, count: pubs.filter((p) => Number(p.year) === y).length });
+
+  // ---- members ------------------------------------------------------------------
+  const MEMBER_KEYS = aliases({
+    name: ['full name', 'fullname'],
+    role: ['position', 'designation', 'program', 'programme', 'title', 'lab role', 'course'],
+    id: ['roll', 'roll no', 'rollno', 'roll number', 'registration', 'reg no', 'registration number', 'student id', 'id no', 'id number'],
+    joined: ['since', 'start', 'started', 'joining', 'joining date', 'date of joining', 'year joined', 'joined on', 'join date', 'batch'],
+    left: ['until', 'till', 'end', 'ended', 'graduated', 'completed', 'leaving', 'left on', 'end date'],
+    about: ['bio', 'description', 'research', 'work', 'info', 'details', 'research interest', 'research interests', 'interests', 'project', 'working on'],
+    from: ['hometown', 'native', 'place', 'home', 'state', 'native place'],
+    email: ['mail', 'e-mail', 'email id'],
+    thesis: ['thesis title'],
+    now: ['current position', 'currently', 'now at', 'present position', 'current'],
+    award: ['awards', 'achievement', 'achievements', 'honour', 'honor', 'fellowship', 'honours'],
+    photo: ['image', 'picture', 'pic'],
+    group: ['category', 'section'],
+    status: [],
+    website: ['web', 'homepage', 'link', 'linkedin', 'scholar', 'google scholar', 'orcid', 'url'],
+    alias: ['aliases', 'also known as', 'publishes as'],
+    focus: ['crop', 'photo focus', 'face'],
+  });
+  const memberDir = path.join(ROOT, 'members');
+  const byDir = new Map();
+  for (const f of walk(memberDir)) {
+    const d = path.dirname(f);
+    if (!byDir.has(d)) byDir.set(d, []);
+    byDir.get(d).push(f);
+  }
+  const people = [];
+  const keyOf = (f) => path.parse(f).name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const [dir, files] of byDir) {
+    const txts = files.filter((f) => /\.(txt|md|text)$/i.test(f) && !/^readme/i.test(path.basename(f)));
+    const imgs = files.filter((f) => IMAGE_EXT.test(f));
+    const used = new Set();
+    const pairs = [];
+    for (const t of txts) {
+      const m = imgs.find((i) => !used.has(i) && keyOf(i) === keyOf(t));
+      if (m) used.add(m);
+      pairs.push([t, m || null]);
+    }
+    // fuzzy pairing: "janardhan.jpg" ↔ "Kota Janardhana Sai.txt" (also checks the Name: inside the file)
+    const nameKeyOf = (t) => {
+      const m = fs.readFileSync(t, 'utf8').match(/^\s*(?:full\s*)?name\s*[:=]\s*(.+)$/im);
+      return m ? m[1].toLowerCase().replace(/^(dr|prof)\.?\s+/, '').replace(/[^a-z0-9]/g, '') : '';
+    };
+    for (const im of imgs.filter((i) => !used.has(i))) {
+      const k = keyOf(im).replace(/(photo|pic|image|img|dsc|portrait)$/,'');
+      if (k.length < 4) continue;
+      const cands = pairs.filter(([t, i]) => t && !i && [keyOf(t), nameKeyOf(t)].some((x) => x && (x.includes(k) || k.includes(x))));
+      if (cands.length === 1) { cands[0][1] = im; used.add(im); }
+    }
+    const loneT = pairs.filter(([, i]) => !i);
+    const loneI = imgs.filter((i) => !used.has(i));
+    if (loneT.length === 1 && loneI.length === 1) { loneT[0][1] = loneI[0]; used.add(loneI[0]); }
+    for (const i of imgs) if (!used.has(i)) pairs.push([null, i]);
+    for (const [t, i] of pairs) people.push({ txt: t, img: i, dir });
+  }
+
+  const members = [];
+  for (const p of people) {
+    const where = rel(p.txt || p.img);
+    let rec = new Map();
+    if (p.txt) rec = parseRecords(fs.readFileSync(p.txt, 'utf8'), { known: MEMBER_KEYS })[0] || new Map();
+    let name = get(rec, 'name'), role = get(rec, 'role'), about = get(rec, 'about');
+    if (!name && rec.has('_text')) {
+      // plain text file: line 1 = name, line 2 = role, rest = about
+      const lines = rec.get('_text');
+      name = lines[0] || ''; role = role || lines[1] || ''; about = about || lines.slice(2).join(' ');
+    }
+    if (!name) {
+      const base = path.parse(p.txt || p.img).name;
+      name = /^(info|details|about|profile|bio)$/i.test(base) ? path.basename(p.dir) : base.replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (p.txt) warn(`${where}: no "Name:" line — using "${name}"`);
+    }
+    if (!role) { role = 'Member'; warn(`${where}: no "Role:" line — showing "Member"`); }
+    let photoAbs = p.img;
+    if (get(rec, 'photo')) photoAbs = resolveFile(get(rec, 'photo'), where, path.dirname(p.txt)) || photoAbs;
+    const relParts = path.relative(memberDir, p.dir).split(path.sep).filter(Boolean);
+    const batch = relParts.find((x) => /^(19|20)\d{2}$/.test(x)) || ((get(rec, 'joined').match(/(19|20)\d{2}/) || [''])[0]);
+    const left = get(rec, 'left');
+    const status = get(rec, 'status').toLowerCase();
+    const alumni = (left && !isPresent(left)) || /alum|former|past/.test(status) || relParts.some((x) => /^(alumni|past|former)/i.test(x));
+    const r = role.toLowerCase();
+    const forced = get(rec, 'group').toLowerCase();
+    let category = 'other';
+    if (/princip|^pi$/.test(forced || r)) category = 'pi';
+    else if (/post-?doc/.test(forced || r)) category = 'postdoc';
+    else if (/visit|intern|summer|winter/.test(forced || r)) category = 'visiting';
+    else if (/project|bs-?ms|m\.?sc|ims|minor|major|undergrad|b\.?sc/.test(forced || r)) category = 'project';
+    else if (/ph\.?\s?d|doctoral|research scholar|jrf|srf/.test(forced || r)) category = 'phd';
+    else if (/staff|assistant|engineer|technician|scientist/.test(forced || r)) category = 'other';
+    const email = all(rec, 'email').find(isEmail) || '';
+    const website = all(rec, 'website').find(isHttp) || '';
+    if (all(rec, 'email').length && !email) warn(`${where}: email address looks invalid — not shown`);
+    const id = `${slug(name)}-${hash(where).slice(0, 5)}`;
+    members.push({
+      id, name, role, category, idno: get(rec, 'id'), joined: get(rec, 'joined'), left: alumni ? (left || '') : '',
+      joinedKey: parseMonthYear(get(rec, 'joined')) || (batch ? Number(batch) * 100 : 999999),
+      leftKey: parseMonthYear(left) || 0,
+      from: get(rec, 'from'), about, email, thesis: get(rec, 'thesis'), now: get(rec, 'now'),
+      awards: all(rec, 'award'), website, aliases: all(rec, 'alias').flatMap((a) => a.split(/\s*;\s*/)),
+      batch, alumni, initials: initials(name), hue: hue(name),
+      photo: photoAbs ? await img(photoAbs, 'members', 'portrait', name, { focus: get(rec, 'focus') }) : null,
+    });
+  }
+  const RANK = { pi: 0, postdoc: 1, phd: 2, project: 3, visiting: 4, other: 5 };
+  const current = members.filter((m) => !m.alumni && m.category !== 'pi')
+    .sort((a, b) => RANK[a.category] - RANK[b.category] || a.joinedKey - b.joinedKey || a.name.localeCompare(b.name));
+  const alumniAll = members.filter((m) => m.alumni).sort((a, b) => b.leftKey - a.leftKey || a.name.localeCompare(b.name));
+  const membersData = {
+    current,
+    phdAlumni: alumniAll.filter((m) => m.category === 'phd'),
+    otherAlumni: alumniAll.filter((m) => m.category !== 'phd'),
+    alumniWithProfile: alumniAll,
+    batches: [...new Set(current.map((m) => m.batch).filter(Boolean))].sort((a, b) => b.localeCompare(a)),
+  };
+  for (const m of current) if (!m.photo) console.log(`  · no photo yet for ${m.name} (an avatar with initials is shown)`);
+
+  // ---- past members ------------------------------------------------------------------
+  const past = [];
+  for (const line of readText('content/past-members.txt').replace(/\r\n?/g, '\n').split('\n')) {
+    const t = line.trim();
+    if (!t || (t.startsWith('#') && !t.startsWith('##'))) continue;
+    if (t.startsWith('##')) { past.push({ heading: t.replace(/^#+\s*/, ''), lines: [] }); continue; }
+    if (!past.length) past.push({ heading: 'Past members', lines: [] });
+    past[past.length - 1].lines.push(t);
+  }
+
+  // group author names for highlighting in publications
+  const nameSet = new Set();
+  for (const m of members) {
+    nameSet.add(m.name.replace(/^(dr|prof)\.?\s+/i, ''));
+    for (const a of m.aliases) nameSet.add(a);
+  }
+  for (const s of past) {
+    if (/visit/i.test(s.heading)) continue;
+    for (const l of s.lines) { const n = l.split(/\s*[(,]/)[0].trim(); if (n.length > 3) nameSet.add(n); }
+  }
+  const groupAuthorNames = [...nameSet].filter((n) => n.length > 3).sort((a, b) => b.length - a.length);
+
+  // ---- collaborators -------------------------------------------------------------------
+  const collaborators = [];
+  for (const r of parseRecords(readText('content/collaborators.txt'), {
+    known: aliases({ name: [], affiliation: ['institute', 'institution', 'university'], link: ['website', 'url'], match: ['matches', 'search'] }),
+  })) {
+    const name = get(r, 'name');
+    if (!name) continue;
+    const alts = splitPipe(get(r, 'match') || name.split(/\s+/).pop()).filter(Boolean)
+      .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const re = new RegExp(`(${alts.join('|')})`, 'i');
+    const papers = pubs.filter((p) => re.test(p.authors));
+    const clean = name.replace(/^(dr|prof)\.?\s+/i, '');
+    const words = clean.split(/\s+/);
+    collaborators.push({
+      name, affiliation: get(r, 'affiliation'), link: isHttp(get(r, 'link')) ? get(r, 'link') : '',
+      count: papers.length, papers, initials: initials(clean), short: words[words.length - 1],
+    });
+  }
+
+  // ---- news ------------------------------------------------------------------------------
+  const news = [];
+  for (const r of parseRecords(readText('content/news.txt'), {
+    known: aliases({ date: ['when'], kind: ['type', 'category'], title: ['headline'], text: ['body', 'description'], image: ['photo', 'picture'], link: ['url'] }),
+  })) {
+    if (!get(r, 'title')) continue;
+    news.push({
+      date: get(r, 'date'), kind: get(r, 'kind').toLowerCase(), title: get(r, 'title'), text: get(r, 'text'),
+      link: parseLink(get(r, 'link')),
+      image: await img(resolveFile(get(r, 'image'), `news "${get(r, 'title')}"`), 'news', 'cover', get(r, 'title')),
+    });
+  }
+
+  // ---- gallery -------------------------------------------------------------------------------
+  const gallery = [];
+  const galDir = path.join(ROOT, 'gallery');
+  const galFiles = walk(galDir);
+  for (const f of galFiles.filter((x) => IMAGE_EXT.test(x))) {
+    const base = path.parse(f).name;
+    const txt = galFiles.find((x) => /\.(txt|md)$/i.test(x) && path.dirname(x) === path.dirname(f) && keyOf(x) === keyOf(f));
+    const rec = txt ? (parseRecords(fs.readFileSync(txt, 'utf8'), { known: aliases({ title: [], date: ['when'], caption: ['description', 'text', 'people'] }) })[0] || new Map()) : new Map();
+    const prefix = base.match(/^((?:19|20)\d{2})(?:[-_ .](\d{1,2}))?/);
+    const date = get(rec, 'date') || (prefix ? (prefix[2] ? new Date(Number(prefix[1]), Number(prefix[2]) - 1, 1).toLocaleString('en-GB', { month: 'long', year: 'numeric' }) : prefix[1]) : '');
+    const title = get(rec, 'title') || base.replace(/^((?:19|20)\d{2})([-_ .]\d{1,2})?[-_ .]*/, '').replace(/[_-]+/g, ' ').trim() || 'Photo';
+    const im = await img(f, 'gallery', 'photo', base);
+    if (!im) continue;
+    const year = ((date + ' ' + base).match(/(19|20)\d{2}/) || [''])[0];
+    gallery.push({ title, date, caption: get(rec, 'caption'), img: im, year, sort: parseMonthYear(date) || (prefix ? Number(prefix[1]) * 100 : 0), base });
+  }
+  gallery.sort((a, b) => b.sort - a.sort || a.base.localeCompare(b.base, undefined, { numeric: true }));
+
+  const campusAbs = path.join(ROOT, 'assets/images/campus.jpg');
+  const campus = fs.existsSync(campusAbs) ? await img(campusAbs, 'misc', 'figure', 'campus') : null;
+
+  // ---- assemble -----------------------------------------------------------------------------------
+  const now = new Date();
+  const d = {
+    lab, pi, research, funding, pubs, pubStats, members: membersData, past, collaborators, news, gallery, campus,
+    groupAuthorNames, year: now.getFullYear(),
+    buildDate: now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+    descriptions: {
+      home: lab.intro,
+      research: lab.researchIntro || 'We explore the early events taking place in photoexcited molecules using computational studies.',
+      funding: 'Research projects, computing facilities and software used by the VSR group.',
+      people: `Current members of the ${lab.name} at ${lab.institute}.`,
+      pi: `${pi.name}, ${pi.title}, ${pi.department}.`,
+      alumni: `PhD alumni, project students and visitors of the ${lab.name}.`,
+      publications: `${pubStats.total} publications of the ${lab.name}, ${lab.institute}.`,
+      collaborators: `Collaborators of the ${lab.name}.`,
+      gallery: `Photos of the ${lab.name} over the years.`,
+      news: `News, awards and cover articles from the ${lab.name}.`,
+      contact: `Contact the ${lab.name}: ${lab.address}`,
+    },
+  };
+
+  // ---- static assets ---------------------------------------------------------------------------------
+  const copyDir = (from, to, filter = () => true) => {
+    if (!fs.existsSync(from)) return;
+    for (const f of walk(from)) {
+      if (!filter(f)) continue;
+      const out = path.join(to, path.relative(from, f));
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.copyFileSync(f, out);
+    }
+  };
+  copyDir(path.join(ROOT, 'src/fonts'), path.join(SITE, 'fonts'));
+  copyDir(path.join(ROOT, 'assets/images'), path.join(SITE, 'assets/images'), (f) => /iiser-logo/i.test(f));
+
+  // JS modules: add ?v=hash to imports for cache busting
+  const jsDir = path.join(ROOT, 'src/js');
+  const jsFiles = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js'));
+  const jsHash = {};
+  for (const f of jsFiles) jsHash[f] = hash(fs.readFileSync(path.join(jsDir, f))).slice(0, 8);
+  fs.mkdirSync(path.join(SITE, 'js'), { recursive: true });
+  for (const f of jsFiles) {
+    let code = fs.readFileSync(path.join(jsDir, f), 'utf8');
+    code = code.replace(/(from\s+|import\()(['"])\.\/([\w-]+\.js)\2/g, (m, a, q, file) => `${a}${q}./${file}?v=${jsHash[file] || '0'}${q}`);
+    fs.writeFileSync(path.join(SITE, 'js', f), code);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'src/css/style.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*\n+/g, '\n');
+  fs.mkdirSync(path.join(SITE, 'css'), { recursive: true });
+  fs.writeFileSync(path.join(SITE, 'css/style.css'), css);
+  const version = hash(css + Object.values(jsHash).join() + JSON.stringify(d.pubStats) + now.toISOString().slice(0, 13)).slice(0, 10);
+  const assets = { css: `css/style.css?v=${hash(css).slice(0, 8)}`, js: `js/app.js?v=${jsHash['app.js']}` };
+
+  // icons + manifest + social image
+  const iconsOK = await makeIcons(APP_ICON_SVG, SITE);
+  if (!iconsOK) warn('app icons were not generated as PNG (sharp missing) — SVG icon only');
+  try {
+    if (sharpOK && gallery[0]) {
+      const { default: sharp } = await import('sharp');
+      const src = path.join(SITE, gallery[0].img.src);
+      await sharp(src).resize(1200, 630, { fit: 'cover', position: 'attention' }).jpeg({ quality: 80 }).toFile(path.join(SITE, 'icons/og.jpg'));
+    }
+  } catch (e) { warn('could not create social preview image: ' + e.message); }
+  fs.writeFileSync(path.join(SITE, 'manifest.webmanifest'), JSON.stringify({
+    name: `${lab.name} · ${lab.institute}`, short_name: lab.short, description: plain(lab.intro).slice(0, 200),
+    start_url: './', scope: './', display: 'standalone', orientation: 'any',
+    background_color: '#070a1a', theme_color: '#070a1a',
+    icons: [
+      { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+      ...(iconsOK ? [
+        { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ] : []),
+    ],
+  }, null, 2));
+
+  // ---- HTML --------------------------------------------------------------------------------------------
+  const body = pages(d);
+  for (const [key, r] of Object.entries(ROUTES)) {
+    let html = layout(d, key, body, assets);
+    // activate this route's page in the static HTML (so it works without JavaScript too)
+    html = html.replace(`data-page="${key}" aria-label="${r.title.replace(/&/g, '&amp;')}" hidden`, `data-page="${key}" aria-label="${r.title.replace(/&/g, '&amp;')}" data-active`);
+    const out = key === 'home' ? path.join(SITE, 'index.html') : path.join(SITE, r.path, 'index.html');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, html);
+  }
+
+  // service worker (needs to know the version + core files)
+  const core = ['./', ...Object.values(ROUTES).filter((r) => r.path !== './').map((r) => r.path), assets.css, assets.js,
+    ...jsFiles.filter((f) => f !== 'app.js').map((f) => `js/${f}?v=${jsHash[f]}`),
+    'fonts/inter-latin-wght-normal.woff2', 'fonts/space-grotesk-latin-wght-normal.woff2', 'manifest.webmanifest', 'icons/icon.svg'];
+  const sw = fs.readFileSync(path.join(ROOT, 'src/sw.js'), 'utf8')
+    .split('__VERSION__').join(version).split('__CORE__').join(JSON.stringify(core));
+  fs.writeFileSync(path.join(SITE, 'sw.js'), sw);
+
+  fs.writeFileSync(path.join(SITE, '404.html'), notFound(lab));
+  fs.writeFileSync(path.join(SITE, '.nojekyll'), '');
+  fs.writeFileSync(path.join(SITE, 'robots.txt'), 'User-agent: *\nAllow: /\n');
+
+  // ---- report ---------------------------------------------------------------------------------------------
+  const size = walk(SITE).reduce((a, f) => a + fs.statSync(f).size, 0);
+  console.log(`\nDone in ${((Date.now() - t0) / 1000).toFixed(1)} s → _site/ (${(size / 1048576).toFixed(1)} MB)`);
+  console.log(`  ${pubs.length} publications (${pubStats.covers} with covers) · ${current.length} current members · ${alumniAll.length} alumni profiles · ${gallery.length} gallery photos · ${news.length} news items`);
+  if (warnings.length) {
+    console.log(`\n${warnings.length} note(s) about the content (the site was still built):`);
+    for (const w of warnings) console.log('  - ' + w);
+  }
+}
+
+function notFound(lab) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found · ${lab.name.replace(/[<>&"]/g, '')}</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070a1a;color:#eef1ff;font:16px/1.6 system-ui,sans-serif;text-align:center;padding:24px}a{color:#67e8f9}h1{font-size:clamp(2rem,6vw,3.5rem);margin:.2em 0;background:linear-gradient(120deg,#a78bfa,#22d3ee,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}</style>
+<script>
+(function(){var p=location.pathname.split('/').filter(Boolean);var base=/github\\.io$/.test(location.hostname)&&p.length?'/'+p[0]+'/':'/';
+document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('home');a.href=base;setTimeout(function(){location.replace(base)},4000);});})();
+</script></head><body><main><p>404</p><h1>Lost in an excited state</h1><p>This page relaxed back to the ground state. Taking you home…</p><p><a id="home" href="/">Go to the home page</a></p></main></body></html>`;
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,60 @@
+# Builds the website and publishes it on GitHub Pages.
+# Runs automatically every time something is pushed/uploaded to the main branch
+# (for example a new member photo + .txt file), and can also be started by hand
+# from the "Actions" tab → "Build & deploy website" → "Run workflow".
+name: Build & deploy website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install image optimiser
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      - name: Re-use optimised images from earlier builds
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: img-${{ hashFiles('members/**', 'gallery/**', 'assets/**', 'content/*.jpg', 'content/*.png') }}
+          restore-keys: img-
+
+      - name: Build site
+        run: npm run build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,32 @@
+# ============================================================================
+#  LAB DETAILS  —  shown on the home page, header, footer and contact page.
+#  Edit the text after the colon. Lines starting with # are ignored.
+# ============================================================================
+
+Name: VSR Research Group
+Short: VSR Lab
+Group: Theoretical Chemistry Group
+Institute: IISER Thiruvananthapuram
+InstituteFull: Indian Institute of Science Education and Research Thiruvananthapuram
+School: School of Chemistry
+Founded: 2015
+
+# Big headline on the home page (keep it short). Words between *stars* glow.
+Headline: Watching molecules in the first *femtoseconds* after light.
+# Paragraph under the headline
+Intro: We are the Theoretical Chemistry Group at IISER Thiruvananthapuram. Research in our lab aims at elucidating the ultrafast excited-state dynamics of molecules — how a photoexcited molecule transfers a proton, crosses into a triplet state or relaxes back, often within a few hundred femtoseconds.
+
+Address: School of Chemistry, IISER Thiruvananthapuram, Maruthamala P.O., Vithura, Thiruvananthapuram – 695551, Kerala, India
+Office: Room 4214, Chemical Sciences Building (CSB)
+Phone: 0471 - 2778057
+Email: siva@iisertvm.ac.in
+MapLink: https://www.google.com/maps/search/?api=1&query=IISER+Thiruvananthapuram+Vithura
+InstituteLink: https://www.iisertvm.ac.in
+FacultyPage: https://www.iisertvm.ac.in/faculty/siva
+
+# Shown in the "Join us" boxes
+Join: Students interested in working with Dr. Siva can drop a mail to discuss regarding any potential opportunities.
+
+# Optional: the final public address of the site (used for link previews),
+# e.g. https://jana22-droid.github.io/VSR-Website/  — leave empty if unsure.
+SiteURL: https://jana22-droid.github.io/VSR-Website/

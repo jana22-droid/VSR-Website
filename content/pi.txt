@@ -1,0 +1,45 @@
+# ============================================================================
+#  PRINCIPAL INVESTIGATOR  —  the photo is content/pi.jpg (replace it to change)
+#  Repeated keys (Education, Position, Award, Teaching) make lists.
+#  For Education and Position use:  period | title | place
+# ============================================================================
+
+Name: Dr. Vennapusa Sivaranjana Reddy
+Short: Dr. Siva
+Title: Associate Professor
+Department: School of Chemistry, IISER Thiruvananthapuram
+Email: siva@iisertvm.ac.in
+Phone: 0471 - 2778057
+Office: Room 4214, Chemical Sciences Building (CSB)
+ORCID: 0000-0002-8252-9586
+
+Bio: Dr. Siva completed his PhD at the University of Hyderabad under Prof. Susanta Mahapatra. He then received the Alexander von Humboldt Postdoctoral Fellowship and moved to Germany to work with Prof. Horst Köppel at Heidelberg University. After that he worked at Nagoya University with Prof. Stephan Irle as a CREST Postdoctoral Fellow and later as an ITbM Postdoctoral Fellow. Following a successful postdoctoral experience, Dr. Siva joined the School of Chemistry, Indian Institute of Science Education and Research Thiruvananthapuram, as Assistant Professor in May 2015. In December 2022 he became Associate Professor at the School of Chemistry, IISER Thiruvananthapuram.
+
+Interest: Ultrafast excited-state dynamics
+Interest: Excited-state intramolecular proton transfer (ESIPT)
+Interest: Intersystem crossing and triplet formation
+Interest: Vibronic and spin-vibronic coupling
+Interest: Nonadiabatic quantum dynamics
+
+Position: December 2022 – present | Associate Professor | IISER Thiruvananthapuram
+Position: May 2015 – December 2022 | Assistant Professor | IISER Thiruvananthapuram
+Position: April 2013 – April 2015 | ITbM Postdoctoral Fellow (Mentor: Prof. Stephan Irle) | Nagoya University, Nagoya, Japan
+Position: December 2012 – March 2013 | CREST Postdoctoral Fellow (Mentor: Prof. Stephan Irle) | Department of Chemistry, Nagoya University, Japan
+Position: May 2011 – October 2012 | Alexander von Humboldt Postdoctoral Fellow (Mentor: Prof. Horst Köppel) | Heidelberg University, Heidelberg, Germany
+
+Education: 2005 – 2010 | Ph.D. (Supervisor: Prof. Susanta Mahapatra) | University of Hyderabad, Hyderabad
+Education: 2003 – 2005 | M.Sc. | University of Hyderabad, Hyderabad
+Education: 2000 – 2003 | B.Sc. | Government Arts College, Kadapa (S. V. University, Tirupati)
+Education: 1999 | Class XII | Jawahar Navodaya Vidyalaya, Lepakshi, Anantapur Dist., Andhra Pradesh
+
+Award: Early Career Research Award (2016) from SERB
+Award: Alexander von Humboldt Postdoctoral Fellow
+Award: Qualified in GATE-2005 (Chemistry) with an All India Rank 6 (99.83 percentile)
+Award: Qualified in UGC-CSIR exam-2005, and appeared for Shyama Prasad Mukherjee Fellowship exam
+Award: Awarded merit-scholarship for being in top 5 in the class during M. Sc. at University of Hyderabad
+
+Teaching: CHY111 — Atomic Structure and Chemical Bonding
+Teaching: IDC221 — Principles of Physical Chemistry
+Teaching: CHY/MSC313 — Quantum Chemistry
+Teaching: CHY/MSC324/624 — Theoretical Spectroscopy
+Teaching: CHY5203 — Computational Chemistry (Elective)

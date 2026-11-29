@@ -1,0 +1,88 @@
+# ============================================================================
+#  PAST MEMBERS — project students and visitors (shown on the Alumni page)
+#  PhD alumni have their own profile files in the members/ folder instead.
+#
+#  Lines starting with "## " are section headings. Every other line is one
+#  person, shown exactly as written. Add new lines at the top of a section.
+# ============================================================================
+
+## Project Students (MSc)
+Hibathu Rahma (MSC24212), August 2025 - April 2026
+Pooja Ravindra Mohod (MSC23212), January 2025 - April 2025
+Pragati Rohila (MSC21211), August 2022 - May 2023
+
+## Project Students (IPhD)
+Sanjana Sabat (IPHD23036), January 2025 - April 2026
+Bhagyasree M (IPHD23012), January 2025 - April 2026
+Rishi S (IPHD24017), IPhD Minor project
+Anshuman Bera (IPHD19017), August 2021 - April 2022
+Diksha (IPHD18007), January 2020 - July 2020
+
+## Project Students (BS-MS Chemistry Major)
+Anand Babu M (IMS20047), August 2025 - April 2026
+Janavath Swarna Latha Bai (IMS21086), August 2025 - April 2026
+Sree Lakshmi Kishor (IMS20271), January 2025 - April 2025
+Vishnu Gopala T (IMS20295), August 2024 - April 2025
+Tejas Thorat (IMS20286), August 2024 - April 2025
+Anik Mukhopadhyay (MS20048), August 2024 - April 2025
+Abhishek K (IMS18004), July 2023 - April 2024
+Amjatha Siraj (IMS19033), July 2023 - July 2024
+Janaarthana Babu P M (IMS18068), August 2022 - May 2023
+Ganga A (IMS18054), August 2022 - May 2023
+Keerthi J. Babu (IMS17131), August 2022 - May 2023
+Ashish Kumar Meena (IMS17080), August 2021 - April 2022
+Gowtham Nirmal (IMS16083), August 2020 - April 2021
+Aman Rastogi (IMS16027), August 2020 - April 2021
+Amitha A Jayan (IMS16029), August 2020 - April 2021
+Phulung Basumatary (IMS16143), August 2020 - April 2021
+Priyanka P Rajan (IMS15108), August 2019 - July 2020
+Gayathri B Kurup (IMS14052), August 2018 - April 2019
+Mohammed Siddhique P K (IMS14097), August 2018 - April 2019
+Rohit Anand (IMS14117), August 2018 - April 2019
+Athira Anil (IMS13040), June 2017 - April 2018
+Deependra Meena (IMS13051), June 2017 - April 2018
+Ashik Hemanth (IMS12035), August 2016 - April 2017
+Fredy Joy (IMS12047), August 2016 - April 2017
+
+## Project Students (BS-MS Minor)
+Niruban M S (IMS22186), January 2026 - April 2026
+Krushna Govind Shete (IMS21170), January 2025 - April 2025
+Visweshwaran R (IMS20296), January 2024 - April 2024
+Srineeharika S (IMS20274), January 2024 - April 2024
+Amol Verma (IMS18208), January 2021 - July 2021
+Anjali Kumari (IMS17062), March 2021 - May 2021
+Sreyas Sreekumar (IMS17216), March 2021 - May 2021
+Anshuman Bera (IPHD19017), March 2021 - May 2021
+Arun (IMS14027), January 2019 - April 2019
+Tarini (IMS15146), January 2019 - April 2019
+Sreerag (IMS15139), January 2019 - April 2019
+Anoop (IMS15032), January 2019 - April 2019
+Aswathy V N (IMS14030), January 2018 - April 2018
+Immaculate E M (IMS14061), January 2018 - April 2018
+Immanuel Thekkooden (IMS14062), January 2018 - April 2018
+Kedar Sharma (IMS14073), January 2018 - April 2018
+Nawaf Abdul Majeed (IMS14103), January 2018 - April 2018
+Priyanka Daimary (IMS14110), January 2018 - April 2018
+Vivek Vijayan (IMS14146), January 2018 - April 2018
+S Mahesh Chandran (IMS13117), January 2017 - April 2017
+Bejoys Jacob (IMS13043), January 2017 - April 2017
+Dixeena Lopez (IMS13056), January 2017 - April 2017
+S Surya Kiran (IMS13128), January 2017 - April 2017
+Indrani Das (IMS13068), January 2017 - April 2017
+Gautam Mitra (IMS12048), January 2016 - April 2016
+
+## Visiting Students (Summer / Winter)
+Lekshmi R (April 2023 - December 2024), M.Sc., University of Kerala
+Ritu Raj (June 2023 - July 2023), Int. M.Sc., NISER Bhubaneswar
+Shubham Kumar Ranjan (June 2023 - July 2023), M.Sc. Chemistry, University of Hyderabad
+Akhil Shajan (June 2019 - July 2019), M.Sc. Computational Chemistry, Central University of Punjab, Bathinda
+Anjana Rajan (April 2019 - May 2019), M.Sc. Chemistry, Christ College, Irinjalakuda, Thrissur
+Lisna Jose (April 2019 - May 2019), M.Sc. Chemistry, Christ College, Irinjalakuda, Thrissur
+Arya M P (December 2018), Int. M.Sc. Chemistry, NIT Surat, Gujarat
+Priyanka P Rajan (December 2018), BS-MS, IISER TVM
+Isukapalli Sai Vamsi Krishna (July 2017 - July 2018), BITS Pilani, Rajasthan
+Surya E (May 2017 - June 2017), M.Sc. Chemistry, NIT Surathkal, Karnataka
+K P Akshay Kumar (May 2017 - June 2017), M.Sc. Chemistry, CUSAT, Cochin, Kerala
+Syama Lenus (March 2017 - May 2017), M.Sc. Physics, St. Albert's College, Ernakulam
+Smera P Johnson (May 2016 - June 2016), B.Sc. Chemistry, St. Thomas' College, Thrissur
+Ranjana M (June 2016 - July 2016), B.Sc. Chemistry, Amrita University, Coimbatore, Tamil Nadu

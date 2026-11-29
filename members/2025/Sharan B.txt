@@ -1,0 +1,6 @@
+Name: Sharan B
+Role: PhD Scholar
+ID: PHD25007
+Joined: January 2025
+From: Kerala
+About: Working on triplet generation in photoexcited molecules.
