@@ -137,7 +137,7 @@ async function main() {
   })) {
     if (!get(r, 'title')) continue;
     const figure = get(r, 'figure');
-    if (figure && !diagram(figure)) warn(`research "${get(r, 'title')}": unknown Figure "${figure}" (use esipt, isc or cpp)`);
+    if (figure && !diagram(figure)) warn(`research "${get(r, 'title')}": unknown Figure "${figure}" (use esipt, isc, triplet or cpp)`);
     research.push({
       title: get(r, 'title'), short: get(r, 'short'), text: get(r, 'text'), caption: get(r, 'caption'),
       tags: all(r, 'tag').flatMap((t) => t.split(/\s*;\s*/)),

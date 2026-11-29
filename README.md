@@ -7,7 +7,7 @@ School of Chemistry, IISER Thiruvananthapuram.
 
 * Instant page switching (all pages are pre-loaded; no waiting between pages)
 * Animated 3D nanohoop molecule with photon excitation, interactive Jablonski (excitation-level) diagram, timescale explorer
-* Animated research diagrams (ESIPT & white light, intersystem crossing, nanohoops) drawn in code — a few kB each, sharp on every screen
+* Animated research diagrams (ESIPT & white light, intersystem crossing, ESIPT-induced triplets, nanohoops) drawn in code — a few kB each, sharp on every screen
 * App-style layout on phones and tablets (bottom tab bar, swipeable sheets and photo viewer); works offline and can be added to the home screen
 * 109 publications verified against Crossref, instant search and filters, one-click citation copy
 * **Publications update themselves** from the PI's IISER TVM publication page, cover art included (checked 4× a day)

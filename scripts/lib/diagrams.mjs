@@ -5,13 +5,22 @@
 //  opacity/transform, pause when the figure is off screen (app.js) and are
 //  replaced by a complete still picture for "reduce motion" users.
 //
-//  Use in content/research.txt:   Figure: esipt   |   Figure: isc   |   Figure: cpp
+//  Use in content/research.txt:   Figure: esipt | isc | triplet | cpp
 //  (No url(#id) references: they would break with the page's <base>.)
 // ---------------------------------------------------------------------------
 
 const f1 = (n) => Number(n.toFixed(1));
 const pts = (arr) => arr.map(([x, y]) => `${f1(x)},${f1(y)}`).join(' ');
-const pathOf = (arr) => 'M' + arr.map(([x, y]) => `${f1(x)} ${f1(y)}`).join(' L');
+// Path data in relative steps ("l dx dy"): the same shape in far fewer characters. Steps are taken
+// between the already-rounded points, so rounding never adds up along a long curve.
+const r10 = (n) => Math.round(n * 10);
+const num = (t) => { const s = String(t / 10); return s.startsWith('0.') ? s.slice(1) : s.startsWith('-0.') ? '-' + s.slice(2) : s; };
+const pathOf = (arr) => {
+  const q = arr.map(([x, y]) => [r10(x), r10(y)]);
+  let d = `M${num(q[0][0])} ${num(q[0][1])}`;
+  if (q.length > 1) d += 'l' + q.slice(1).map(([x, y], i) => { const dx = num(x - q[i][0]), dy = num(y - q[i][1]); return dy.startsWith('-') ? `${dx}${dy}` : `${dx} ${dy}`; }).join(' ').replace(/ -/g, '-');
+  return d;
+};
 const g = (x, mu, s) => Math.exp(-(((x - mu) / s) ** 2));
 const sig = (x) => 1 / (1 + Math.exp(-x));
 
@@ -418,15 +427,122 @@ export const DIAGRAM_CSS = `
 .dia-hoop .dia-halo{fill-opacity:.12}
 .dia-spec{fill:currentColor;fill-opacity:.2;stroke:none}
 .dia-specline{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
+.dia-t{color:#2dd4bf}:root[data-theme="light"] .dia-t{color:#0d9488}
+.dia-holes{fill:var(--border-2)}
+.dia-frame{fill:var(--bg-2);stroke:var(--border-2);stroke-width:1}
+.dia-fhl{fill:currentColor;fill-opacity:.1;stroke:currentColor;stroke-width:2.2;opacity:0}
+.dia-tglow{fill:currentColor;opacity:.14}
+.dia-mol-s line{stroke-width:2}
+.dia-cdot{fill:var(--text-2)}
+.dia-sul{fill:#facc15}:root[data-theme="light"] .dia-sul{fill:#eab308}
+.dia-spin-s{stroke-width:2}
+.dia-bar{fill:none;stroke:var(--text-2);stroke-width:3;stroke-linecap:round;opacity:.75}
+.dia-bar.dia-p{stroke:currentColor}
+.dia-ch{opacity:.8}
 .dia-wp,.dia-pk{transform-box:view-box}
 .dia-band,.dia-white{transform-box:view-box}
 figure.is-paused .dia *,.dia-paused *{animation-play-state:paused!important}
 @media (prefers-reduced-motion: reduce){.dia *{animation:none!important}}
 `;
 
-export const DIAGRAMS = { esipt, isc, cpp };
+// ============================================================================
+//  3. ESIPT-induced triplet formation (3-mercaptopyran-4-one)
+//     Top: a film strip like the 2022 J. Phys. Chem. A cover — normal form at
+//     0 fs, tautomer at ~50 fs, triplet at ~100 fs. Bottom: the pathways of the
+//     proton-transferred tautomer: (i) decay to its ground state, (ii) ISC to a
+//     close-lying higher triplet and on to T1, (iii) reverse ISC.
+// ============================================================================
+function triplet() {
+  const T = 11;
+  // --- film strip -----------------------------------------------------------
+  const holes = [];
+  for (let x = 30; x <= 562; x += 22) holes.push(`M${x} 21h12v6h-12zM${x} 173h12v6h-12z`);
+  const frames = [[34, '0 fs', 'normal', 'v', false, false], [216, '≈ 50 fs', 'tautomer', 't', true, false], [398, '≈ 100 fs', 'triplet', 'p', true, true]];
+  // 3-mercaptopyran-4-one as ball-and-stick (like the cover art): ring O at the top,
+  // C=O at the bottom, S–H beside it; ESIPT moves the proton from S to O.
+  const mol = (cx, cy, moved) => {
+    const r = 22, c = Math.cos(Math.PI / 6) * r, k = r / 19;
+    const V = [[0, -r], [c, -r / 2], [c, r / 2], [0, r], [-c, r / 2], [-c, -r / 2]].map(([x, y]) => [cx + x, cy + y]);
+    const S = [V[4][0] - 20.8 * k, V[4][1] + 12 * k], O = [V[3][0], V[3][1] + 17 * k];
+    const at = (f) => [S[0] + (O[0] - S[0]) * f, S[1] + (O[1] - S[1]) * f + 5];
+    const H = moved ? at(0.68) : at(0.36);
+    const ln = (a, b, cls = '') => `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"${cls ? ` class="${cls}"` : ''}/>`;
+    return `<g class="dia-mol dia-mol-s">${V.map((v, i) => ln(v, V[(i + 1) % 6])).join('')}${ln(V[4], S)}${ln(V[3], O)}${moved ? ln(O, H) + ln(S, H, 'dia-hb') : ln(S, H) + ln(H, O, 'dia-hb')}${V.slice(1).map((v) => `<circle cx="${f1(v[0])}" cy="${f1(v[1])}" r="3.4" class="dia-cdot"/>`).join('')}<circle cx="${f1(V[0][0])}" cy="${f1(V[0][1])}" r="5.6" class="dia-oxy"/><circle cx="${f1(O[0])}" cy="${f1(O[1])}" r="6" class="dia-oxy"/><circle cx="${f1(S[0])}" cy="${f1(S[1])}" r="7" class="dia-sul"/><circle cx="${f1(H[0])}" cy="${f1(H[1])}" r="4.2" class="dia-h"/></g>`;
+  };
+  const spinPair = (x, y, up2) => `<path d="M${x - 6} ${y + 8}V${y - 8}M${x - 10} ${y - 3}L${x - 6} ${y - 8}L${x - 2} ${y - 3}${up2 ? `M${x + 6} ${y + 8}V${y - 8}M${x + 2} ${y - 3}L${x + 6} ${y - 8}L${x + 10} ${y - 3}` : `M${x + 6} ${y - 8}V${y + 8}M${x + 2} ${y + 3}L${x + 6} ${y + 8}L${x + 10} ${y + 3}`}" class="dia-spin-a dia-spin-s"/>`;
+  const strip = `<rect x="16" y="14" width="568" height="172" rx="14" class="dia-panel"/><path d="${holes.join('')}" class="dia-holes"/>
+${frames.map(([x, time, state, col, moved, trip], i) => `<g class="dia-${col}">${trip ? `<circle cx="${x + 92}" cy="${36 + 58}" r="40" class="dia-tglow"/>` : ''}<rect x="${x}" y="36" width="168" height="128" rx="10" class="dia-frame"/><rect x="${x}" y="36" width="168" height="128" rx="10" class="dia-fhl dia4-f${i + 1}"/>
+<text x="${x + 10}" y="56" class="dia-s dia-strong">${time}</text>${mol(x + 100, 36 + 50, moved)}<text x="${x + 10}" y="154" class="dia-s">${state}</text>${spinPair(x + 148, 36 + 104, trip)}</g>`).join('\n')}`;
+
+  // --- pathways -------------------------------------------------------------
+  const bar = (x1, x2, y) => `<path d="M${x1} ${y}H${x2}" class="dia-bar"/>`;
+  const head = (p, q, size = 10) => `<polygon points="${arrowHead(q[0], q[1], Math.atan2(q[1] - p[1], q[0] - p[0]), size)}" class="dia-fill"/>`;
+  const quad = (a, c, b, n = 28) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [(1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]]; });
+  const pS0 = [110, 458], pE = [110, 254], pK = [305, 294], pT2 = [490, 302], pT1 = [490, 392];
+  const photonIn = wavy(24, 494, 104, 472, 5, 3, 30);
+  const esiptArc = quad([186, 258], [226, 232], [262, 294]);
+  const iscArc = quad([334, 294], [385, 258], [430, 298]);
+  const risc = quad([434, 322], [392, 352], [348, 318]);
+  const icI = wavy(300, 312, 300, 418, 5, 3, 36);
+  const icT = wavy(500, 318, 500, 394, 5, 3, 30);
+  const back = [[248, 432], [186, 462]];
+  const pk = [
+    [0, ...pS0, 0], [4, ...pS0, 0], [5, ...pS0, 1], ...along([pS0, pE], 5, 12).slice(1), [20, ...pE, 1],
+    ...along([pE, [180, 256], ...esiptArc, pK], 20, 32).slice(1), [40, ...pK, 1],
+    ...along([pK, ...iscArc, pT2], 40, 52).slice(1), [58, ...pT2, 1],
+    ...along([pT2, ...icT.map(([x, y]) => [x - 10, y]), pT1], 58, 68).slice(1), [88, ...pT1, 1], [93, ...pT1, 0], [100, ...pS0, 0],
+  ];
+  const absLen = f1(pS0[1] - pE[1] - 10);
+  const chan = (name, t0, t1, lo = 0.3) => `@keyframes ${name}{0%,${t0}%{opacity:${lo}}${t0 + 3}%,${t1}%{opacity:1}${t1 + 5}%,100%{opacity:${lo}}}`;
+  const css = `
+.dia-trip{--T:${T}s}
+.dia-trip .dia-pk{transform:translate(${pT1[0]}px,${pT1[1]}px);animation:dia4-pk var(--T) linear infinite}
+${moveKeyframes('dia4-pk', pk)}
+.dia-trip .dia-photon{stroke-dasharray:${f1(len(photonIn))};animation:dia4-ph var(--T) linear infinite}
+@keyframes dia4-ph{0%{stroke-dashoffset:${f1(len(photonIn))};opacity:1}4%{stroke-dashoffset:0;opacity:1}8%,100%{stroke-dashoffset:0;opacity:0}}
+.dia-trip .dia-abs .dia-arrow{stroke-dasharray:${absLen};animation:dia4-abs var(--T) linear infinite}
+.dia-trip .dia-abs polygon{animation:dia4-absh var(--T) linear infinite}
+@keyframes dia4-abs{0%,4%{stroke-dashoffset:${absLen};opacity:1}12%{stroke-dashoffset:0;opacity:1}24%,100%{stroke-dashoffset:0;opacity:.3}}
+@keyframes dia4-absh{0%,11%{opacity:0}12%{opacity:1}24%,100%{opacity:.3}}
+.dia-trip .dia4-esipt{animation:dia4-esipt var(--T) linear infinite}${chan('dia4-esipt', 18, 34)}
+.dia-trip .dia4-i{animation:dia4-i var(--T) linear infinite}${chan('dia4-i', 33, 44)}
+.dia-trip .dia4-back{animation:dia4-back var(--T) linear infinite}${chan('dia4-back', 42, 52, 0.25)}
+.dia-trip .dia4-isc{animation:dia4-isc var(--T) linear infinite}${chan('dia4-isc', 38, 54)}
+.dia-trip .dia4-risc{animation:dia4-risc var(--T) linear infinite}${chan('dia4-risc', 52, 60)}
+.dia-trip .dia4-ic{animation:dia4-ic var(--T) linear infinite}${chan('dia4-ic', 57, 70)}
+.dia-trip .dia4-f1{animation:dia4-f1 var(--T) linear infinite}.dia-trip .dia4-f2{animation:dia4-f2 var(--T) linear infinite}.dia-trip .dia4-f3{animation:dia4-f3 var(--T) linear infinite}
+@keyframes dia4-f1{0%,4%{opacity:0}7%,26%{opacity:1}30%,100%{opacity:0}}
+@keyframes dia4-f2{0%,26%{opacity:0}30%,46%{opacity:1}50%,100%{opacity:0}}
+@keyframes dia4-f3{0%,46%{opacity:0}50%,90%{opacity:1}95%,100%{opacity:0}}
+.dia-trip .dia4-t1{animation:dia4-t1 var(--T) linear infinite}
+@keyframes dia4-t1{0%,64%{opacity:.6}70%,88%{opacity:1;stroke-width:5}94%,100%{opacity:.6}}
+`;
+  return `<svg viewBox="0 0 600 500" class="dia dia-trip" role="img" aria-label="Animated diagram of ESIPT-induced triplet formation in 3-mercaptopyran-4-one. A film strip shows the normal form at 0 femtoseconds, the proton-transferred tautomer at about 50 femtoseconds and the triplet at about 100 femtoseconds. Below, light excites the normal form; ESIPT within 50 femtoseconds gives the tautomer, which can (i) decay to its ground state, (ii) cross to a close-lying higher triplet T2 and relax to T1, or (iii) cross back.">
+<style>${css}</style>
+${strip}
+<text x="125" y="214" class="dia-xs dia-muted" text-anchor="middle">normal</text>
+<text x="305" y="214" class="dia-xs dia-muted" text-anchor="middle">tautomer</text>
+<text x="475" y="214" class="dia-xs dia-muted" text-anchor="middle">triplets</text>
+${bar(70, 180, 262)}${bar(70, 180, 468)}${bar(250, 360, 304)}${bar(250, 360, 426)}${bar(420, 530, 312)}<path d="M420 402H530" class="dia-bar dia-p dia4-t1"/>
+${label(62, 267, 'S_1', 'dia-L', 'end')}${label(62, 473, 'S_0', 'dia-L', 'end')}${label(366, 309, 'S_1', 'dia-L')}${label(366, 431, 'S_0', 'dia-L')}${label(538, 317, 'T_2', 'dia-L')}${label(538, 407, 'T_1', 'dia-L')}
+<path d="${pathOf(photonIn)}" class="dia-photon dia-v"/>
+<g class="dia-abs dia-v"><path d="M110 462V${pE[1] + 14}" class="dia-arrow"/><polygon points="${arrowHead(110, pE[1] + 13, -Math.PI / 2)}" class="dia-fill"/></g>
+<g class="dia4-esipt dia-t dia-ch"><path d="${pathOf(esiptArc)}" class="dia-arrow"/>${head(esiptArc.at(-3), esiptArc.at(-1))}<text x="222" y="230" class="dia-s dia-strong" text-anchor="middle">ESIPT <tspan class="dia-xs">&lt; 50 fs</tspan></text></g>
+<g class="dia4-i dia-lb dia-ch"><path d="${pathOf(icI)}" class="dia-arrow dia-thinarrow"/>${head(icI.at(-4), icI.at(-1), 9)}<text x="290" y="372" class="dia-s" text-anchor="end">(i)</text></g>
+<g class="dia4-back dia-ch"><path d="${pathOf(back)}" class="dia-dash"/>${head(back[0], back[1], 8).replace('dia-fill', 'dia-fill-muted')}</g>
+<g class="dia4-isc dia-y dia-ch"><path d="${pathOf(iscArc)}" class="dia-arrow"/>${head(iscArc.at(-3), iscArc.at(-1))}<text x="384" y="258" class="dia-s dia-strong" text-anchor="middle">(ii) ISC</text></g>
+<g class="dia4-risc dia-y dia-ch"><path d="${pathOf(risc)}" class="dia-arrow dia-thinarrow" stroke-dasharray="5 5"/>${head(risc.at(-3), risc.at(-1), 9)}<text x="392" y="366" class="dia-s" text-anchor="middle">(iii) reverse ISC</text></g>
+<g class="dia4-ic dia-lb dia-ch"><path d="${pathOf(icT)}" class="dia-arrow dia-thinarrow"/>${head(icT.at(-4), icT.at(-1), 9)}<text x="510" y="360" class="dia-s">IC</text></g>
+${blob('dia-pk', 12)}
+</svg>`;
+}
+
+export const DIAGRAMS = { esipt, isc, cpp, triplet };
 export function diagram(name) {
   const k = String(name || '').toLowerCase().replace(/[^a-z]/g, '');
-  const key = k.startsWith('esipt') || k.includes('white') ? 'esipt' : k.startsWith('isc') || k.includes('intersystem') ? 'isc' : k.startsWith('cpp') || k.includes('cyclo') || k.includes('hoop') ? 'cpp' : '';
+  const key = k.includes('triplet') ? 'triplet'
+    : k.startsWith('esipt') || k.includes('white') ? 'esipt'
+      : k.startsWith('isc') || k.includes('intersystem') ? 'isc'
+        : k.startsWith('cpp') || k.includes('cyclo') || k.includes('hoop') ? 'cpp' : '';
   return key ? DIAGRAMS[key]() : '';
 }
