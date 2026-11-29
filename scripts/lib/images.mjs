@@ -25,6 +25,11 @@ export async function initImages() {
 
 export const IMAGE_EXT = /\.(jpe?g|png|webp|avif|gif|tiff?|heic|heif)$/i;
 
+// Every image gets AVIF (smallest), WebP and JPEG versions at the same sizes; the
+// browser takes the best format it supports and the smallest size that is still
+// sharp on its screen. AVIF quality 54 measured equal-or-better than WebP 78 (PSNR)
+// while being 8–35 % smaller.
+const AVIF = { quality: 54, effort: 4 };
 const PRESETS = {
   // member cards: 4:5 smart crop + full uncropped version for the profile sheet
   portrait: { crop: [4, 5], widths: [320, 560], jpg: 560, full: 1400 },
@@ -32,12 +37,12 @@ const PRESETS = {
   pi: { crop: [4, 5], widths: [480, 800], jpg: 800, full: 1600 },
   // gallery / group photos: keep full frame
   photo: { widths: [640, 1280, 2000], jpg: 1280 },
-  // journal covers
-  cover: { widths: [360, 720], jpg: 720 },
+  // journal covers (in-between sizes: phones get exactly what their screen needs)
+  cover: { widths: [360, 480, 600, 720], jpg: 720 },
   // research figures / misc images
   figure: { widths: [700, 1400], jpg: 1400 },
   // tiny graphical abstracts
-  toc: { widths: [302], jpg: 302 },
+  toc: { widths: [302], jpg: 302, noAvif: true },
 };
 
 export function parseFocus(s) {
@@ -114,7 +119,7 @@ function readSize(buf) {
  */
 export async function processImage(srcAbs, o) {
   const preset = PRESETS[o.preset] || PRESETS.figure;
-  const key = hashFile(srcAbs, `${o.preset}:v4:${o.focus || ''}`);
+  const key = hashFile(srcAbs, `${o.preset}:v5:${o.focus || ''}`);
   const base = `${slugify(o.name || path.parse(srcAbs).name)}-${key}`;
   const relDir = `img/${o.group}`;
   const outDir = path.join(o.site, relDir);
@@ -156,6 +161,7 @@ export async function processImage(srcAbs, o) {
     const out = async (pipeline, fname, fmt) => {
       const target = path.join(cacheDir, fname);
       if (fmt === 'webp') await pipeline.webp({ quality: 78, effort: 4 }).toFile(target);
+      else if (fmt === 'avif') await pipeline.avif(AVIF).toFile(target);
       else if (fmt === 'png') await pipeline.png({ compressionLevel: 9 }).toFile(target);
       else await pipeline.flatten({ background: '#ffffff' }).jpeg({ quality: 80, progressive: true, mozjpeg: true }).toFile(target);
       files.push(fname);
@@ -171,13 +177,19 @@ export async function processImage(srcAbs, o) {
       // or "Focus: 50% 30%" in their .txt file.
       const [fx, fy] = parseFocus(o.focus);
       const box = cropBox(W, H, ratio, fx, fy);
-      const srcset = [];
-      for (const w of preset.widths) {
-        const ww = Math.min(w, box.width), hh = Math.round(ww * ratio);
+      const srcset = [], avif = [];
+      for (const w of [...new Set(preset.widths.map((x) => Math.min(x, box.width)))]) {
+        const ww = w, hh = Math.round(ww * ratio);
         const f = `${base}-${w}.webp`;
         await out(sharp(srcAbs, { failOn: 'none' }).rotate().extract(box).resize(ww, hh, { fit: 'fill' }), f, 'webp');
         srcset.push(`${relDir}/${f} ${ww}w`);
+        if (!preset.noAvif) {
+          const fa = `${base}-${w}.avif`;
+          await out(sharp(srcAbs, { failOn: 'none' }).rotate().extract(box).resize(ww, hh, { fit: 'fill' }), fa, 'avif');
+          avif.push(`${relDir}/${fa} ${ww}w`);
+        }
       }
+      if (avif.length) result.avif = avif.join(', ');
       const jw = Math.min(preset.jpg, box.width), jh = Math.round(jw * ratio);
       const jf = `${base}-${preset.jpg}.jpg`;
       await out(sharp(srcAbs, { failOn: 'none' }).rotate().extract(box).resize(jw, jh, { fit: 'fill' }), jf, 'jpg');
@@ -185,19 +197,26 @@ export async function processImage(srcAbs, o) {
       if (preset.full) {
         const fw = Math.min(preset.full, W, Math.round(preset.full * W / Math.max(W, H)));
         const fh = Math.round(fw * H / W);
-        const ff = `${base}-full.webp`, fj = `${base}-full.jpg`;
+        const ff = `${base}-full.webp`, fj = `${base}-full.jpg`, fa = `${base}-full.avif`;
         await out(sharp(srcAbs, { failOn: 'none' }).rotate().resize(fw, fh, { fit: 'inside' }), ff, 'webp');
         await out(sharp(srcAbs, { failOn: 'none' }).rotate().resize(fw, fh, { fit: 'inside' }), fj, 'jpg');
-        result.full = { webp: `${relDir}/${ff}`, src: `${relDir}/${fj}`, width: fw, height: fh };
+        await out(sharp(srcAbs, { failOn: 'none' }).rotate().resize(fw, fh, { fit: 'inside' }), fa, 'avif');
+        result.full = { webp: `${relDir}/${ff}`, avif: `${relDir}/${fa}`, src: `${relDir}/${fj}`, width: fw, height: fh };
       }
     } else {
-      const srcset = [];
+      const srcset = [], avif = [];
       const ws = [...new Set(preset.widths.map((w) => Math.min(w, W)))];
       for (const w of ws) {
         const f = `${base}-${w}.webp`;
         await out(sharp(srcAbs, { failOn: 'none' }).rotate().resize({ width: w }), f, 'webp');
         srcset.push(`${relDir}/${f} ${w}w`);
+        if (!preset.noAvif && !o.keepPng) {
+          const fa = `${base}-${w}.avif`;
+          await out(sharp(srcAbs, { failOn: 'none' }).rotate().resize({ width: w }), fa, 'avif');
+          avif.push(`${relDir}/${fa} ${w}w`);
+        }
       }
+      if (avif.length) result.avif = avif.join(', ');
       const jw = Math.min(preset.jpg, W);
       const isPng = /\.png$/i.test(srcAbs) && o.keepPng;
       const jf = `${base}-${jw}.${isPng ? 'png' : 'jpg'}`;

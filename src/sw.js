@@ -4,6 +4,7 @@
    The build script fills in VERSION and CORE below. */
 const VERSION = '__VERSION__';
 const CORE = __CORE__;
+const PARTS = __PARTS__; // the content of every page, kept for offline use
 const STATIC = `vsr-static-${VERSION}`;
 const RUNTIME = 'vsr-runtime-v1';
 const MAX_RUNTIME = 220;
@@ -11,7 +12,13 @@ const MAX_RUNTIME = 220;
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(STATIC);
-    await Promise.all(CORE.map((u) => cache.add(new Request(u, { cache: 'reload' })).catch(() => null)));
+    // Files with ?v= in their address never change, so a copy the browser already has is reused
+    // (no second download); the page itself is checked with the server.
+    // Slow or data-saver connections only keep the essentials; pages are then kept as they are visited.
+    const net = self.navigator && self.navigator.connection;
+    const slow = net && (net.saveData || /2g$/.test(net.effectiveType || '') || (net.downlink > 0 && net.downlink < 0.3));
+    const list = slow ? CORE : CORE.concat(PARTS);
+    await Promise.all(list.map((u) => cache.add(new Request(u, { cache: /[?&]v=/.test(u) ? 'default' : 'no-cache' })).catch(() => null)));
     await self.skipWaiting();
   })());
 });
@@ -54,8 +61,8 @@ self.addEventListener('fetch', (event) => {
       } catch (e) {
         const hit = await caches.match(req, { ignoreSearch: true });
         if (hit) return hit;
-        // Offline and this page was never visited: every page file contains the whole site,
-        // so serve the home copy with its <base> adjusted to this page's folder depth.
+        // Offline and this page was never opened: serve the home copy with its <base> adjusted to
+        // this page's folder depth; the page script then shows the right page from the saved parts.
         const home = await caches.match(new URL('./', self.registration.scope).href);
         if (home) {
           const rest = new URL(req.url).pathname.slice(new URL(self.registration.scope).pathname.length);

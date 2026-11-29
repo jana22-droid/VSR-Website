@@ -1,13 +1,22 @@
 # Builds the website and publishes it on GitHub Pages.
-# Runs automatically every time something is pushed/uploaded to the main branch
-# (for example a new member photo + .txt file), and can also be started by hand
-# from the "Actions" tab → "Build & deploy website" → "Run workflow".
+#
+# Runs automatically
+#   - every time something is pushed/uploaded to the main branch
+#     (for example a new member photo + .txt file),
+#   - four times a day to look for new papers on the PI's IISER TVM
+#     publication page (https://www.iisertvm.ac.in/faculty/siva/publications).
+#     New papers (and their cover art) are added to content/publications.txt
+#     and the site is rebuilt; if nothing is new, nothing happens.
+# Can also be started by hand: "Actions" tab → "Build & deploy website" → "Run workflow"
+# (this also checks IISER for new papers first).
 name: Build & deploy website
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'   # 00:17, 06:17, 12:17, 18:17 UTC (05:47, 11:47, 17:47, 23:47 IST)
 
 permissions:
   contents: read
@@ -16,14 +25,67 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  build:
+  publications:
+    name: Check IISER for new publications
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write   # to save new papers into the repository
+      actions: write    # to keep this schedule switched on
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install image tools
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      - name: Look for new papers and cover art
+        id: update
+        run: node scripts/update-publications.mjs
+
+      - name: Save the new papers
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content/publications.txt assets/covers
+          git commit -m "Add new publications from the IISER TVM profile"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 15
+          done
+          exit 1
+
+      # GitHub pauses scheduled workflows in repositories without activity for 60 days.
+      - name: Keep the automatic check switched on
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"
+
+  build:
+    needs: publications
+    # pushes and manual runs always build; the timed check only when it found something new
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.publications.outputs.changed == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
 
       - uses: actions/setup-node@v4
         with:

@@ -7,12 +7,15 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
-    "start": "node scripts/build.mjs && node scripts/serve.mjs"
+    "start": "node scripts/build.mjs && node scripts/serve.mjs",
+    "update-publications": "node scripts/update-publications.mjs"
   },
   "engines": {
     "node": ">=18"
   },
   "optionalDependencies": {
-    "sharp": "0.33.5"
+    "sharp": "0.33.5",
+    "esbuild": "0.28.2",
+    "subset-font": "2.9.0"
   }
 }

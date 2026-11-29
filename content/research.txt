@@ -1,13 +1,16 @@
 # ============================================================================
 #  RESEARCH THEMES  —  one block per theme, separated by ---
 #  Keys: Title, Short (one line for the home page), Text, Image, Caption, Tag
+#  Figure: shows one of the built-in animated diagrams instead of a picture:
+#          esipt (ESIPT & white light), isc (intersystem crossing), cpp (nanohoops)
+#          To use a picture again, delete the Figure: line and write Image: path
 # ============================================================================
 
 Title: ESIPT and White-light Emission
 Short: Ultrafast excited-state intramolecular proton transfer, mapped mode by mode.
 Text: We focus on the study of ultrafast excited state intramolecular proton transfer (ESIPT) in various organic molecules involving 5-membered and 6-membered proton transfer donor-acceptor cycles. Analysis of spectral features associated with ESIPT enol-keto tautomerization is the first step in our study. As the proton transfer (or tautomerization) occurs on the vibrational motion timescales, potential energy surfaces along each of the O-H vibrational modes are explored using computational techniques. Subsequently, quantum molecular simulations on computed potentials provide us the mechanistic pathways and timescales of proton transfer.
-Image: assets/research/esipt.jpg
-Caption: Sequential ESIPT on coupled excited-state potential energy surfaces.
+Figure: esipt
+Caption: Sequential ESIPT on coupled excited-state potential energy surfaces: each proton jump opens a new emission colour, and together they give white light.
 Tag: ESIPT
 Tag: Enol–keto tautomerism
 Tag: Quantum dynamics
@@ -15,8 +18,8 @@ Tag: Quantum dynamics
 Title: Ultrafast Intersystem Crossing in Organic Molecules
 Short: How singlets become triplets — through near-degenerate higher states.
 Text: Our interests are to identify the pathways involved in an indirect intersystem crossing in molecular systems. Naphthalene, perylenediimide and pyrene derivatives are the model systems currently under investigation to explore the role of near-degenerate higher singlet-triplet excited states.
-Image: assets/research/isc-jablonski.png
-Caption: Indirect intersystem crossing via a higher triplet state (Tₙ) followed by internal conversion to T₁.
+Figure: isc
+Caption: Indirect intersystem crossing via a near-degenerate higher triplet state (Tₙ), followed by internal conversion to T₁.
 Tag: Intersystem crossing
 Tag: Spin–orbit coupling
 Tag: Triplet states
@@ -33,8 +36,8 @@ Tag: Triplet sensitization
 Title: Energy/Electron Transfer in Large π-Conjugated Systems
 Short: Structural relaxation and vibronic effects in phenylene nanohoops and chains.
 Text: Evaluation of structural distortions and associated reorganization energies of photoexcited para-linked phenylenes (linear and cyclic) is carried out by DFT and TDDFT methods. Active vibrational modes responsible for excited-state intramolecular vibrational relaxation are to be identified in these molecular systems to provide an accurate description of energy/electron transfer process.
-Image: assets/research/cpp-optical.jpg
-Caption: Size-dependent optical properties of [n]cycloparaphenylenes.
+Figure: cpp
+Caption: Size-dependent optical properties of [n]cycloparaphenylenes: the excitation travels around the hoop, and smaller hoops emit redder light.
 Tag: Cycloparaphenylenes
 Tag: DFT / TDDFT
 Tag: Vibronic coupling

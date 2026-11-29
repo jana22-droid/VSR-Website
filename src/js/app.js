@@ -1,8 +1,11 @@
 // ===========================================================================
 //  VSR lab website — app shell
-//  All pages live in one document, so switching pages is instant (no network
-//  round trip). URLs still change normally, and every page also exists as its
-//  own HTML file so links, bookmarks and search engines work.
+//  Switching pages happens inside one document, so it is instant (no full
+//  page reload). Each page file carries its own content; the other pages are
+//  small "parts" fetched quietly in the background after the first page has
+//  loaded (on slow or data-saver connections: only when a link is pointed at
+//  or opened). URLs change normally and every page is also a real HTML file,
+//  so links, bookmarks, search engines and browsers without JavaScript work.
 // ===========================================================================
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -23,6 +26,77 @@ const SEG = Object.fromEntries(Object.entries(ROUTES).filter(([, p]) => p).map((
 const pages = Object.fromEntries($$('[data-page]').map((el) => [el.dataset.page, el]));
 let current = root.dataset.route in pages ? root.dataset.route : 'home';
 const emit = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
+// slow: data saver on, a 2G connection, or measured speed below ~300 kbit/s
+function isSlow() {
+  const c = navigator.connection || {};
+  return !!(c.saveData || /2g$/.test(c.effectiveType || '') || (c.downlink > 0 && c.downlink < 0.3));
+}
+const idle = (fn, delay = 0) => setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2500 }) : fn()), delay);
+
+// ---------------------------------------------------------------------------
+//  Page parts: content of the pages that are not in this HTML file
+// ---------------------------------------------------------------------------
+const partText = {};
+const isLoaded = (key) => !pages[key].hasAttribute('data-part');
+
+function fetchPart(key, low = false) {
+  if (isLoaded(key)) return Promise.resolve('');
+  if (!partText[key]) {
+    const opts = { credentials: 'same-origin' };
+    if (low) opts.priority = 'low';
+    const p = fetch(new URL(pages[key].dataset.part, BASE), opts)
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .catch(() => { if (partText[key] === p) delete partText[key]; return null; });
+    partText[key] = p;
+  }
+  return partText[key];
+}
+
+/** Makes sure a page's content is in the document. Resolves true when it is. */
+async function ensure(key) {
+  if (isLoaded(key)) return true;
+  const html = await fetchPart(key);
+  if (html === null) return false;
+  if (!isLoaded(key)) {
+    const el = pages[key];
+    // Pictures further down wait until the visitor scrolls towards them, so the ones on screen come
+    // first (a <template> does not load anything while we prepare it).
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    for (const img of tpl.content.querySelectorAll('picture > img[loading="lazy"][src]')) {
+      const pic = img.parentElement;
+      pic.setAttribute('data-defer', '');
+      for (const s of pic.querySelectorAll('source[srcset]')) { s.dataset.srcset = s.getAttribute('srcset'); s.removeAttribute('srcset'); }
+      img.dataset.src = img.getAttribute('src');
+      img.removeAttribute('src');
+    }
+    el.replaceChildren(tpl.content);
+    el.removeAttribute('data-part');
+    el.removeAttribute('data-failed');
+    hydrate(key);
+  }
+  return true;
+}
+
+// thin progress line, shown only if a page takes a moment to arrive
+const progressEl = document.createElement('div');
+progressEl.className = 'route-progress';
+progressEl.setAttribute('aria-hidden', 'true');
+document.body.appendChild(progressEl);
+let progressTimer = 0;
+function progress(on) {
+  clearTimeout(progressTimer);
+  if (on) progressTimer = setTimeout(() => progressEl.classList.add('is-on'), 120);
+  else progressEl.classList.remove('is-on');
+}
+
+function showFailed(key) {
+  const el = pages[key];
+  if (isLoaded(key) || el.hasAttribute('data-failed')) return;
+  el.setAttribute('data-failed', '');
+  el.innerHTML = '<div class="container"><p class="empty" style="padding:40vh 0 0">This page could not be loaded — please check your internet connection. It will appear as soon as you are back online.</p></div>';
+}
+window.addEventListener('online', () => { if (!isLoaded(current)) go(current, { push: false, hash: location.hash }); });
 
 // ---------------------------------------------------------------------------
 //  Routing
@@ -61,7 +135,8 @@ function activate(key) {
   emit('vsr:route', { key });
 }
 
-function go(key, { hash = '', push = true, y = null } = {}) {
+let navToken = 0;
+async function go(key, { hash = '', push = true, y = null } = {}) {
   if (!pages[key]) return;
   closeSheet(true);
   if (push) {
@@ -70,7 +145,17 @@ function go(key, { hash = '', push = true, y = null } = {}) {
     url.hash = hash || '';
     history.pushState({ key, y: 0 }, '', url);
   }
+  const token = ++navToken;
+  if (!isLoaded(key)) {
+    progress(true);
+    const ok = await ensure(key);
+    progress(false);
+    if (token !== navToken) return; // the visitor has gone somewhere else meanwhile
+    if (!ok) showFailed(key);
+  }
   if (key === current) {
+    updateNav();
+    watchTitle();
     if (!scrollToHash(hash, true)) window.scrollTo({ top: y ?? 0, behavior: reduced.matches || y !== null ? 'auto' : 'smooth' });
     return;
   }
@@ -106,8 +191,7 @@ document.addEventListener('click', (e) => {
   const r = routeOf(a.href);
   if (!r) return;
   e.preventDefault();
-  go(r.key, { hash: r.hash });
-  if (a.dataset.scrollTo) flash(a.dataset.scrollTo);
+  go(r.key, { hash: r.hash }).then(() => { if (a.dataset.scrollTo) flash(a.dataset.scrollTo); });
 });
 
 window.addEventListener('popstate', (e) => {
@@ -193,11 +277,16 @@ $$('[data-theme-toggle]').forEach((b) => b.addEventListener('click', () => setTh
 if (themeMeta) themeMeta.content = root.dataset.theme === 'light' ? '#f5f6fd' : '#070a1a';
 
 // ---------------------------------------------------------------------------
-//  Reveal on scroll + counters
+//  Reveal on scroll · counters · pictures that wait until they are needed
 // ---------------------------------------------------------------------------
-function initReveal() {
-  const els = $$('.reveal');
-  if (!('IntersectionObserver' in window) || reduced.matches) { els.forEach((e) => e.classList.add('is-in')); return; }
+const hasIO = 'IntersectionObserver' in window;
+const revealIO = hasIO && !reduced.matches ? new IntersectionObserver((entries) => {
+  for (const en of entries) if (en.isIntersecting) { en.target.classList.add('is-in'); revealIO.unobserve(en.target); }
+}, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 }) : null;
+
+function revealSetup(scope) {
+  const els = $$('.reveal', scope);
+  if (!revealIO) { els.forEach((e) => e.classList.add('is-in')); return; }
   const vh = window.innerHeight;
   // things already on screen appear immediately (no flash), the rest animate in
   els.forEach((e) => {
@@ -207,42 +296,69 @@ function initReveal() {
     }
   });
   root.classList.add('reveal-on');
-  const io = new IntersectionObserver((entries) => {
-    for (const en of entries) {
-      if (en.isIntersecting) { en.target.classList.add('is-in'); io.unobserve(en.target); }
-    }
-  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
-  els.forEach((e) => { if (!e.classList.contains('is-in')) io.observe(e); });
+  els.forEach((e) => { if (!e.classList.contains('is-in')) revealIO.observe(e); });
 }
 
-function initCounters() {
-  const nums = $$('[data-count]');
-  if (!nums.length || !('IntersectionObserver' in window) || reduced.matches) return;
+const countIO = hasIO && !reduced.matches ? new IntersectionObserver((entries) => {
+  for (const en of entries) {
+    if (!en.isIntersecting) continue;
+    countIO.unobserve(en.target);
+    const el = en.target, to = Number(el.dataset.count) || 0, t0 = performance.now(), dur = 1300;
+    const step = (t) => {
+      const p = Math.min(1, (t - t0) / dur);
+      el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    el.textContent = '0';
+    requestAnimationFrame(step);
+  }
+}, { threshold: 0.5 }) : null;
+function countersSetup(scope) { if (countIO) $$('[data-count]', scope).forEach((n) => countIO.observe(n)); }
+
+// <picture data-defer>: the files are requested only when the picture comes near the screen.
+// In side-scrolling strips (cover carousel, cover strip) only the covers near the visible part load;
+// the rest follow as the strip moves or is swiped.
+function loadPicture(pic) {
+  if (!pic.hasAttribute('data-defer')) return;
+  pic.removeAttribute('data-defer');
+  for (const s of $$('source[data-srcset]', pic)) { s.srcset = s.dataset.srcset; s.removeAttribute('data-srcset'); }
+  const img = $('img[data-src]', pic);
+  if (img) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
+}
+function stripSetup(strip) {
   const io = new IntersectionObserver((entries) => {
-    for (const en of entries) {
-      if (!en.isIntersecting) continue;
-      io.unobserve(en.target);
-      const el = en.target, to = Number(el.dataset.count) || 0, t0 = performance.now(), dur = 1300;
-      const step = (t) => {
-        const p = Math.min(1, (t - t0) / dur);
-        el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3)));
-        if (p < 1) requestAnimationFrame(step);
-      };
-      el.textContent = '0';
-      requestAnimationFrame(step);
-    }
-  }, { threshold: 0.5 });
-  nums.forEach((n) => io.observe(n));
+    for (const en of entries) if (en.isIntersecting) { io.unobserve(en.target); loadPicture(en.target); }
+  }, { root: strip, rootMargin: '0px 480px' });
+  $$('picture[data-defer]', strip).forEach((p) => io.observe(p));
+}
+const deferIO = hasIO ? new IntersectionObserver((entries) => {
+  for (const en of entries) {
+    if (!en.isIntersecting) continue;
+    deferIO.unobserve(en.target);
+    if (en.target.matches('picture')) loadPicture(en.target); else stripSetup(en.target);
+  }
+}, { rootMargin: isSlow() ? '500px 0px' : '1250px 0px' }) : null;
+function deferSetup(scope) {
+  const pics = $$('picture[data-defer]', scope);
+  if (!deferIO) { pics.forEach(loadPicture); return; }
+  const targets = new Set(pics.map((p) => p.closest('[data-hscroll]') || p));
+  targets.forEach((t) => deferIO.observe(t));
 }
 
-// spotlight effect that follows the pointer on cards
+// spotlight effect that follows the pointer on cards (at most once per frame)
 if (hoverable.matches) {
+  let last = null, raf = 0;
   document.addEventListener('pointermove', (e) => {
-    const c = e.target.closest && e.target.closest('.spot');
-    if (!c) return;
-    const r = c.getBoundingClientRect();
-    c.style.setProperty('--mx', `${e.clientX - r.left}px`);
-    c.style.setProperty('--my', `${e.clientY - r.top}px`);
+    last = e;
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const c = last.target.closest && last.target.closest('.spot');
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      c.style.setProperty('--mx', `${last.clientX - r.left}px`);
+      c.style.setProperty('--my', `${last.clientY - r.top}px`);
+    });
   }, { passive: true });
 }
 
@@ -268,10 +384,17 @@ async function copy(text) {
     return ok;
   }
 }
+/** "Authors, Title. Journal Vol(Issue), Pages (Year). https://doi.org/…" from what the list shows */
+function citationOf(li) {
+  const t = (sel) => ($(sel, li)?.textContent || '').replace(/\s+/g, ' ').trim();
+  const doi = li.dataset.doi;
+  return `${t('.pub-authors').replace(/\*/g, '')}, ${t('.pub-title')}. ${t('.pub-venue')}.${doi ? ` https://doi.org/${doi}` : ''}`;
+}
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-cite]');
   if (!b) return;
-  const ok = await copy(b.dataset.cite);
+  const li = b.closest('.pub');
+  const ok = await copy(b.dataset.cite || (li ? citationOf(li) : ''));
   toast(ok ? 'Citation copied to clipboard' : 'Could not copy — please select the text manually');
 });
 
@@ -357,16 +480,20 @@ sheet.addEventListener('click', (e) => {
   });
 })();
 
-// member profile
-document.addEventListener('click', (e) => {
-  const card = e.target.closest('[data-member]');
-  if (!card) return;
+// member profile (the profiles live with the People page)
+function openProfile(card) {
   const tpl = document.getElementById(`tpl-${card.dataset.member}`);
-  if (!tpl) return;
+  if (!tpl) return false;
   const body = $('[data-profile-body]', profile);
   body.replaceChildren(tpl.content.cloneNode(true));
   $('[data-profile-panel]', profile).scrollTop = 0;
   openModal(profile, '.profile-close');
+  return true;
+}
+document.addEventListener('click', (e) => {
+  const card = e.target.closest('[data-member]');
+  if (!card) return;
+  if (!openProfile(card)) ensure('people').then((ok) => ok && openProfile(card));
 });
 profile.addEventListener('click', (e) => { if (e.target.closest('[data-close-profile]')) requestClose(); });
 
@@ -383,14 +510,39 @@ const lbStage = $('[data-lb-stage]', lightbox);
 const lbCaption = $('[data-lb-caption]', lightbox);
 let lbItems = [], lbIndex = 0, lbZoom = false;
 
+// AVIF is used for the big picture when the browser already shows AVIF pictures on the page
+function avifSupported() {
+  for (const img of $$('picture > img')) {
+    const src = img.currentSrc;
+    if (!src || !img.parentElement.querySelector('source[type="image/avif"][srcset]')) continue;
+    return /\.avif(\?|$)/i.test(src);
+  }
+  return false;
+}
+
 function lbRender(dir = 0) {
   const it = lbItems[lbIndex];
+  const big = (it.avif && avifSupported() ? it.avif : it.src);
   const img = new Image();
   img.decoding = 'async';
   img.alt = it.caption || '';
   if (it.w && it.h) { img.width = it.w; img.height = it.h; }
-  img.onerror = () => { if (img.src !== new URL(it.fallback, BASE).href) img.src = it.fallback; };
-  img.src = it.src;
+  const fallback = () => { if (img.src !== new URL(it.fallback, BASE).href) img.src = it.fallback; };
+  if (it.thumb && new URL(it.thumb, BASE).href !== new URL(big, BASE).href) {
+    // show the picture that is already on screen at once, then swap in the big one when it is ready
+    img.src = it.thumb;
+    const full = new Image();
+    full.decoding = 'async';
+    full.onload = () => {
+      const show = () => { if (img.isConnected && lbItems[lbIndex] === it) img.src = full.src; };
+      (full.decode ? full.decode() : Promise.resolve()).then(show, show);
+    };
+    full.onerror = () => { if (full.src !== new URL(it.fallback, BASE).href) full.src = it.fallback; };
+    full.src = big;
+  } else {
+    img.onerror = fallback;
+    img.src = big;
+  }
   if (dir && !reduced.matches) { img.style.opacity = '0'; img.style.transform = `translateX(${dir * 40}px)`; }
   lbStage.replaceChildren(img);
   if (dir && !reduced.matches) requestAnimationFrame(() => requestAnimationFrame(() => { img.style.opacity = ''; img.style.transform = ''; }));
@@ -398,7 +550,7 @@ function lbRender(dir = 0) {
   lightbox.classList.toggle('is-single', lbItems.length < 2);
   lbZoom = false;
   // preload neighbours
-  [1, -1].forEach((k) => { const n = lbItems[(lbIndex + k + lbItems.length) % lbItems.length]; if (n && n !== it) { const p = new Image(); p.src = n.src; } });
+  [1, -1].forEach((k) => { const n = lbItems[(lbIndex + k + lbItems.length) % lbItems.length]; if (n && n !== it) { const p = new Image(); p.src = n.avif && avifSupported() ? n.avif : n.src; } });
 }
 function lbStep(k) {
   if (lbItems.length < 2) return;
@@ -414,7 +566,10 @@ document.addEventListener('click', (e) => {
   const seen = new Set();
   lbItems = (group ? $$(`[data-lightbox][data-group="${CSS.escape(group)}"]`, scope) : [t])
     .filter((x) => { if (seen.has(x.dataset.lightbox)) return false; seen.add(x.dataset.lightbox); return true; })
-    .map((x) => ({ src: x.dataset.lightbox, fallback: x.dataset.fallback || x.dataset.lightbox, caption: x.dataset.caption, w: +x.dataset.w || 0, h: +x.dataset.h || 0 }));
+    .map((x) => {
+      const shown = $('img', x);
+      return { src: x.dataset.lightbox, avif: x.dataset.avif || '', fallback: x.dataset.fallback || x.dataset.lightbox, caption: x.dataset.caption, w: +x.dataset.w || 0, h: +x.dataset.h || 0, thumb: shown && shown.complete && shown.naturalWidth ? shown.currentSrc : '' };
+    });
   lbIndex = Math.max(0, lbItems.findIndex((x) => x.src === t.dataset.lightbox));
   lbRender();
   openModal(lightbox, '[data-lb-close]');
@@ -461,11 +616,11 @@ lightbox.addEventListener('click', (e) => {
 // ---------------------------------------------------------------------------
 //  Publications: search, filters, year chart
 // ---------------------------------------------------------------------------
-function initPublications() {
-  const page = pages.publications;
-  if (!page) return;
+const norm = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+function initPublications(page) {
   const input = $('[data-pub-search]', page);
   const items = $$('.pub', page);
+  if (!input || !items.length) return;
   const years = $$('[data-year-block]', page);
   const eras = $$('[data-era-block]', page);
   const count = $('[data-pub-count]', page);
@@ -473,7 +628,8 @@ function initPublications() {
   const bars = $$('.bar', page);
   const chips = $$('[data-filter]', page);
   let filter = 'all', year = null, timer;
-  const norm = (s) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+  // what each paper can be found by: title, authors, journal, volume/pages, year, notes, DOI
+  const index = new Map(items.map((el) => [el, norm(['.pub-title', '.pub-authors', '.pub-venue', '.pub-tags'].map((s) => $(s, el)?.textContent || '').join(' ') + ' ' + (el.dataset.doi || '')).replace(/\*/g, '')]));
 
   function apply() {
     const terms = norm(input.value.trim()).split(/\s+/).filter(Boolean);
@@ -487,7 +643,7 @@ function initPublications() {
       else if (filter === 'corresponding') ok = 'corr' in d;
       else if (filter === 'chapter') ok = d.type === 'chapter';
       if (ok && year) ok = d.year === year;
-      if (ok && terms.length) ok = terms.every((t) => d.s.includes(t));
+      if (ok && terms.length) { const s = index.get(el); ok = terms.every((t) => s.includes(t)); }
       el.classList.toggle('is-hidden', !ok);
       if (ok) shown++;
     }
@@ -516,6 +672,7 @@ function initPublications() {
     const top = tb.getBoundingClientRect().top + window.scrollY - topbar.offsetHeight - 8;
     if (window.scrollY < top || year) window.scrollTo({ top, behavior: reduced.matches ? 'auto' : 'smooth' });
   }));
+  if (input.value) apply(); // text typed before the page was ready
 }
 
 // ---------------------------------------------------------------------------
@@ -532,44 +689,48 @@ function chipFilter(container, attr, targets, groups) {
   }));
 }
 
-function initPeople() {
-  const page = pages.people;
-  if (page) chipFilter($('[data-batch-filter]', page), 'batch', () => $$('.member', page), () => $$('[data-member-group]', page));
-  const g = pages.gallery;
-  if (g) chipFilter($('[data-gallery-filter]', g), 'year', () => $$('.g-item', g));
-  const al = pages.alumni;
-  const input = al && $('[data-past-search]', al);
-  if (input) {
-    const groupsEls = $$('[data-past-group]', al);
-    const empty = $('[data-past-empty]', al);
-    input.addEventListener('input', () => {
-      const q = input.value.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').trim();
-      let any = false;
-      for (const grp of groupsEls) {
-        let n = 0;
-        for (const li of $$('[data-past-item]', grp)) {
-          const ok = !q || li.textContent.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').includes(q);
-          li.hidden = !ok;
-          if (ok) n++;
-        }
-        grp.hidden = n === 0;
-        if (n) any = true;
+function initAlumni(al) {
+  const input = $('[data-past-search]', al);
+  if (!input) return;
+  const groupsEls = $$('[data-past-group]', al);
+  const empty = $('[data-past-empty]', al);
+  input.addEventListener('input', () => {
+    const q = norm(input.value).trim();
+    let any = false;
+    for (const grp of groupsEls) {
+      let n = 0;
+      for (const li of $$('[data-past-item]', grp)) {
+        const ok = !q || norm(li.textContent).includes(q);
+        li.hidden = !ok;
+        if (ok) n++;
       }
-      empty.hidden = any;
-    });
-  }
+      grp.hidden = n === 0;
+      if (n) any = true;
+    }
+    empty.hidden = any;
+  });
 }
 
 // ---------------------------------------------------------------------------
-//  Research: timescale bands · Collaborators: network
+//  Research: timescale bands + diagrams · Collaborators: network
 // ---------------------------------------------------------------------------
-function initTimescale() {
-  const ts = $('[data-timescale]');
+function initTimescale(scope) {
+  const ts = $('[data-timescale]', scope);
   if (!ts) return;
   const info = $('[data-ts-info]', ts);
   const bands = $$('.ts-band', ts);
   const pick = (b) => { bands.forEach((x) => x.classList.toggle('is-active', x === b)); info.textContent = b.dataset.text; };
   bands.forEach((b) => { b.addEventListener('click', () => pick(b)); b.addEventListener('pointerenter', () => hoverable.matches && pick(b)); });
+}
+
+// research diagrams: animate only while they are on screen
+function initDiagrams(scope) {
+  const figs = $$('[data-dia]', scope);
+  if (!figs.length || !hasIO) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) en.target.classList.toggle('is-paused', !en.isIntersecting);
+  }, { rootMargin: '80px 0px' });
+  figs.forEach((f) => io.observe(f));
 }
 
 function flash(id) {
@@ -579,11 +740,11 @@ function flash(id) {
   setTimeout(() => el.classList.remove('is-flash'), 1600);
 }
 
-function initNetwork() {
-  const net = $('[data-net]');
+function initNetwork(scope) {
+  const net = $('[data-net]', scope);
   if (!net) return;
   const info = $('[data-net-info]', net);
-  const tpl = $('[data-net-templates]');
+  const tpl = $('[data-net-templates]', scope);
   const nodes = $$('[data-net-node]', net);
   let auto = null, idx = -1;
   const show = (i) => {
@@ -600,7 +761,7 @@ function initNetwork() {
   };
   show(0);
   window.addEventListener('vsr:route', (e) => (e.detail.key === 'collaborators' ? start() : stop()));
-  if (current === 'collaborators') start();
+  if (current === 'collaborators' && !pages.collaborators.hidden) start();
   net.addEventListener('pointerdown', stop, { once: true });
 }
 
@@ -609,7 +770,7 @@ function initNetwork() {
 // ---------------------------------------------------------------------------
 let heroLoaded = false;
 function maybeLoadHome() {
-  if (current !== 'home' || heroLoaded) return;
+  if (current !== 'home' || heroLoaded || !isLoaded('home')) return;
   heroLoaded = true;
   const canvas = $('[data-hero-canvas]');
   if (canvas) import('./hero.js').then((m) => m.initHero(canvas)).catch((err) => console.warn('hero', err));
@@ -617,6 +778,46 @@ function maybeLoadHome() {
   if (jab) import('./jablonski.js').then((m) => m.initJablonski(jab)).catch((err) => console.warn('jablonski', err));
 }
 window.addEventListener('vsr:route', maybeLoadHome);
+
+// ---------------------------------------------------------------------------
+//  Per-page set-up, run once when a page's content is in the document
+// ---------------------------------------------------------------------------
+const INIT = {
+  research: (el) => { initTimescale(el); initDiagrams(el); },
+  people: (el) => chipFilter($('[data-batch-filter]', el), 'batch', () => $$('.member', el), () => $$('[data-member-group]', el)),
+  alumni: initAlumni,
+  gallery: (el) => chipFilter($('[data-gallery-filter]', el), 'year', () => $$('.g-item', el)),
+  publications: initPublications,
+  collaborators: initNetwork,
+};
+const hydrated = new Set();
+function hydrate(key) {
+  if (hydrated.has(key)) return;
+  hydrated.add(key);
+  const el = pages[key];
+  revealSetup(el);
+  countersSetup(el);
+  deferSetup(el);
+  if (INIT[key]) INIT[key](el);
+}
+
+// Fetch the other pages quietly once this one has loaded, so they open instantly.
+// On slow or data-saver connections only the page a visitor points at / touches is fetched.
+function preparePages() {
+  const intent = (e) => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    const r = a && routeOf(a.href);
+    if (r && !isLoaded(r.key)) fetchPart(r.key);
+  };
+  document.addEventListener('pointerover', intent, { passive: true });
+  document.addEventListener('touchstart', intent, { passive: true });
+  document.addEventListener('focusin', intent);
+  if (isSlow()) return;
+  const queue = ['research', 'people', 'publications', 'pi', 'alumni', 'collaborators', 'gallery', 'news', 'contact', 'funding', 'home'].filter((k) => pages[k] && !isLoaded(k));
+  const next = () => { const k = queue.shift(); if (k) fetchPart(k, true).then(() => idle(next)); };
+  const begin = () => idle(next, 600);
+  if (document.readyState === 'complete') begin(); else window.addEventListener('load', begin, { once: true });
+}
 
 // ---------------------------------------------------------------------------
 //  Self-repair: browsers can remember an old "moved permanently" answer for the
@@ -651,7 +852,8 @@ function healStoredRedirects() {
 function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg, { once: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -672,15 +874,15 @@ function start() {
   updateNav();
   watchTitle();
   onScroll();
-  initReveal();
-  initCounters();
-  initPublications();
-  initPeople();
-  initTimescale();
-  initNetwork();
-  maybeLoadHome();
-  if (location.hash) requestAnimationFrame(() => scrollToHash(location.hash, false));
+  for (const key of Object.keys(pages)) if (isLoaded(key)) hydrate(key);
+  if (isLoaded(current)) {
+    maybeLoadHome();
+    if (location.hash) requestAnimationFrame(() => scrollToHash(location.hash, false));
+  } else {
+    go(current, { push: false, hash: location.hash }).then(maybeLoadHome);
+  }
   healStoredRedirects();
   registerSW();
+  preparePages();
 }
 start();
