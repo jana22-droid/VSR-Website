@@ -31,7 +31,7 @@ Link: Read the paper | https://doi.org/10.1021/acs.jpca.2c04205
 ---
 Date: June 2022
 Kind: cover
-Title: Triplet formation in anthraquinones — cover art
+Title: Triplet formation in anthraquinones on a journal cover
 Text: Mr. Probal and Mr. Sai Vamsi's work on understanding the triplet formation in anthraquinones was accepted as supplementary cover art in J. Phys. Chem. A.
 Image: assets/covers/jpcafh-2022-126-issue-23-xlargecover-2.jpg
 Link: Read the paper | https://doi.org/10.1021/acs.jpca.2c01980

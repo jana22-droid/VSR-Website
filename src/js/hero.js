@@ -10,9 +10,9 @@
 
 const TAU = Math.PI * 2;
 const ELEM = {
-  C: { r: 0.36, dark: ['#dfe5ff', '#7b8cff', '#3a44b8', '#151a52'], light: ['#eef1ff', '#6b7cf2', '#3340a8', '#1b2266'] },
-  H: { r: 0.22, dark: ['#ffffff', '#e8ecf8', '#a9b3d3', '#5b6488'], light: ['#ffffff', '#e5e9f5', '#9aa4c4', '#4b5478'] },
-  O: { r: 0.34, dark: ['#ffe4ea', '#fb7185', '#be123c', '#4c0519'], light: ['#ffe4ea', '#f43f5e', '#be123c', '#4c0519'] },
+  C: { r: 0.36, dark: ['#e3ecef', '#8fb0c0', '#3f6576', '#16262e'], light: ['#f0f4f5', '#7fa4b4', '#335c6c', '#16303a'] },
+  H: { r: 0.22, dark: ['#ffffff', '#eceae4', '#b7bdbd', '#5e6869'], light: ['#ffffff', '#e8e6e0', '#a7afb0', '#4f5a5c'] },
+  O: { r: 0.34, dark: ['#fbe5de', '#d98a74', '#a24e3a', '#4a1d13'], light: ['#fbe5de', '#cf7b67', '#9b4634', '#4a1d13'] },
 };
 
 // ---------------------------------------------------------------- geometry --
@@ -101,7 +101,7 @@ function sphereSprite(colors, size) {
   g.fillStyle = grd;
   g.beginPath(); g.arc(r, r, r * 0.98, 0, TAU); g.fill();
   const rim = g.createRadialGradient(r * 1.25, r * 1.35, r * 0.2, r, r, r);
-  rim.addColorStop(0.7, 'rgba(103,232,249,0)'); rim.addColorStop(1, 'rgba(103,232,249,0.35)');
+  rim.addColorStop(0.7, 'rgba(169,208,217,0)'); rim.addColorStop(1, 'rgba(169,208,217,0.3)');
   g.fillStyle = rim;
   g.beginPath(); g.arc(r, r, r * 0.98, 0, TAU); g.fill();
   const sp = g.createRadialGradient(r * 0.62, r * 0.55, 0, r * 0.62, r * 0.55, r * 0.38);
@@ -170,9 +170,9 @@ export function initHero(canvas) {
     const size = Math.round(64 * dpr);
     sprites = {};
     for (const [k, v] of Object.entries(ELEM)) sprites[k] = sphereSprite(theme === 'light' ? v.light : v.dark, size);
-    glowC = glowSprite(theme === 'light' ? '8,145,178' : '34,211,238', size);
-    glowP = glowSprite(theme === 'light' ? '219,39,119' : '244,114,182', size);
-    glowV = glowSprite(theme === 'light' ? '109,40,217' : '167,139,250', size);
+    glowC = glowSprite(theme === 'light' ? '31,107,125' : '121,182,196', size);
+    glowP = glowSprite(theme === 'light' ? '150,98,26' : '217,168,94', size);
+    glowV = glowSprite(theme === 'light' ? '92,102,179' : '150,160,220', size);
   }
 
   // state
@@ -187,12 +187,17 @@ export function initHero(canvas) {
   for (const b of hoop.bonds) items.push({ z: 0, b });
   for (let i = 0; i < hoop.atoms.length; i++) items.push({ z: 0, i });
 
+  let sized = '';
   function layout() {
     const r = canvas.getBoundingClientRect();
-    W = Math.max(1, r.width); H = Math.max(1, r.height);
+    if (r.width < 2 || r.height < 2) return; // hidden (another page is shown): keep everything as it is
+    W = r.width; H = r.height;
     dpr = Math.min(window.devicePixelRatio || 1, quality > 1 ? 2 : 1.5);
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+    // returning to the same size (e.g. coming back to the home page): nothing needs rebuilding
+    const key = `${Math.round(W)}x${Math.round(H)}@${dpr}:${theme}:${quality}`;
+    const same = key === sized;
+    sized = key;
+    if (!same) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
     wide = W >= 900;
     const topH = (parseFloat(getComputedStyle(root).getPropertyValue('--topbar-h')) || 60) + 8;
     const cb = copy ? copy.getBoundingClientRect() : null;
@@ -209,8 +214,7 @@ export function initHero(canvas) {
       radiusPx = Math.max(40, Math.min(W * 0.4, (bottom - topH) / 2 * 0.92));
     }
     scale = radiusPx / hoop.radius;
-    buildSprites();
-    makeDust();
+    if (!same) { buildSprites(); makeDust(); }
   }
   const T = (dark, light) => (theme === 'light' ? light : dark);
 
@@ -288,7 +292,7 @@ export function initHero(canvas) {
     pts.forEach((p, i) => list.push({ z: p.z, i }));
     list.sort((a, b) => b.z - a.z);
     const alpha = T(0.3 + 0.4 * sm.z, 0.22 + 0.3 * sm.z);
-    const dk = T('#1d2466', '#aab4e8'), lt = T('#8ea0ff', '#4f5fd6');
+    const dk = T('#1f343d', '#b7c7cc'), lt = T('#8fb6c3', '#3f6c7c');
     for (const it of list) {
       if (it.b) {
         const p = pts[it.b[0]], q = pts[it.b[1]];
@@ -303,13 +307,14 @@ export function initHero(canvas) {
   }
 
   function frame(dt) {
+    if (!sized) return; // not laid out yet (canvas not visible)
     time += dt;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.lineCap = 'round';
 
     // dust
-    const dustCol = T('199,210,254', '79,70,229');
+    const dustCol = T('200,214,218', '47,91,104');
     for (const d of dust) {
       d.x = (d.x + d.vx * dt + 1) % 1; d.y = (d.y + d.vy * dt + 1) % 1;
       const a = (0.25 + 0.55 * d.z) * (0.6 + 0.4 * Math.sin(time * 1.3 + d.tw)) * T(0.8, 0.35);
@@ -342,7 +347,7 @@ export function initHero(canvas) {
     for (const it of items) it.z = it.b ? (proj[it.b[0]].z + proj[it.b[1]].z) / 2 + 0.02 : proj[it.i].z;
     items.sort((a, b) => b.z - a.z);
     const zr = hoop.radius;
-    const dk = T('#1b2160', '#a7b1e6'), lt = T('#93a4ff', '#4c5bd4');
+    const dk = T('#1c3039', '#b3c5cb'), lt = T('#93bccb', '#3b6879');
     for (const it of items) {
       const depth = 0.5 + 0.5 * (1 - (it.z + zr) / (2 * zr));
       if (it.b) {
@@ -376,7 +381,7 @@ export function initHero(canvas) {
         const tgt = proj[hoop.rings[ph.ring].ids[0]];
         const f = Math.min(1, ph.t), e = f * f * (3 - 2 * f), tl = Math.max(0, e - 0.35);
         const hx = ph.x0 + (tgt.x - ph.x0) * e, hy = ph.y0 + (tgt.y - ph.y0) * e;
-        drawWave(ph.x0 + (tgt.x - ph.x0) * tl, ph.y0 + (tgt.y - ph.y0) * tl, hx, hy, T('#c4b5fd', '#7c3aed'), 0.95, 7, ph.phase - time * 18, 2.2);
+        drawWave(ph.x0 + (tgt.x - ph.x0) * tl, ph.y0 + (tgt.y - ph.y0) * tl, hx, hy, T('#aab2e6', '#5c66b3'), 0.95, 7, ph.phase - time * 18, 2.2);
         glow(glowV, hx, hy, 16, 0.9);
         if (ph.t >= 1) {
           excite[ph.ring] = Math.min(2.2, excite[ph.ring] + 1.6);
@@ -389,7 +394,7 @@ export function initHero(canvas) {
         const hx = ph.x0 + ph.dx * L * f, hy = ph.y0 + ph.dy * L * f;
         const tf = Math.max(0, f - 0.25);
         const fade = 1 - f;
-        drawWave(ph.x0 + ph.dx * L * tf, ph.y0 + ph.dy * L * tf, hx, hy, ph.kind === 'fl' ? T('#67e8f9', '#0891b2') : T('#f9a8d4', '#db2777'), fade, 6, ph.phase - time * 16, 2);
+        drawWave(ph.x0 + ph.dx * L * tf, ph.y0 + ph.dy * L * tf, hx, hy, ph.kind === 'fl' ? T('#8cc8d4', '#1f6b7d') : T('#e2b27a', '#96621a'), fade, 6, ph.phase - time * 16, 2);
         glow(ph.kind === 'fl' ? glowC : glowP, hx, hy, 14, fade);
         if (ph.t >= 1) photons.splice(i, 1);
       }
@@ -476,4 +481,5 @@ export function initHero(canvas) {
   layout();
   frame(0);
   if (reduced) { excite[0] = 1.2; excite[1] = 0.6; excite[n - 1] = 0.6; frame(0.016); } else start();
+  requestAnimationFrame(() => canvas.classList.add('is-on')); // fade in once the first picture is drawn
 }

@@ -117,4 +117,4 @@ for example #56 (*ACS Appl. Mater. Interfaces* 15(23), 28453–28464, it had #49
 #22 (*J. Org. Chem.* vol 86), #26 (article 113583), #86 (vol 1252), #85 (co-author Dhanya Sunil added),
 and about a dozen DOI links that pointed to other papers.
 
-Fonts: Inter and Space Grotesk (SIL Open Font License, see `src/fonts/`).
+Fonts: Source Serif 4 (headings) and Source Sans 3 (text) by Adobe, SIL Open Font License, see `src/fonts/`.

@@ -119,7 +119,7 @@ export function layout(d, route, body, assets) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(plain(desc)).slice(0, 300)}">
-<meta name="theme-color" content="#070a1a">
+<meta name="theme-color" content="#0f1518">
 <meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -140,7 +140,7 @@ ${assets.preload.map((f) => `<link rel="preload" href="${f}" as="font" type="fon
 <a class="skip-link" href="${r.path}#main" data-skip>Skip to content</a>
 <div class="backdrop" aria-hidden="true"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div><div class="grid-lines"></div></div>
 <header class="topbar" data-topbar>
-  <a class="brand" ${link('home')} aria-label="${esc(d.lab.name)} — home">
+  <a class="brand" ${link('home')} aria-label="${esc(d.lab.name)}, home">
     ${logoMark()}
     <span class="brand-text"><b>${esc(d.lab.short)}</b><small>${esc(d.lab.institute)}</small></span>
   </a>
@@ -256,7 +256,17 @@ function section(id, inner, cls = '') {
 // HOME ------------------------------------------------------------------------
 function pageHome(d) {
   const L = d.lab;
-  const headline = rich(L.headline).replace(/\*(.+?)\*/g, '<span class="grad-text">$1</span>');
+  // every word in its own masked box so the words can rise into place one after another;
+  // words between *stars* are shown in the accent colour
+  let accent = false;
+  const headline = String(L.headline).trim().split(/\s+/).map((w, i) => {
+    const start = w.startsWith('*'), end = /\*[.,!?;:]*$/.test(w);
+    if (start) accent = true;
+    const word = rich(w.replace(/\*/g, ''));
+    const html = accent ? `<span class="grad-text">${word}</span>` : word;
+    if (end) accent = false;
+    return `<span class="hw" style="--w:${i}"><span>${html}</span></span>`;
+  }).join(' ');
   const stats = [
     [d.pubStats.total, 'Publications', 'book', 'publications'],
     [d.pubStats.covers, 'Journal covers', 'sparkles', 'publications'],
@@ -271,7 +281,7 @@ function pageHome(d) {
   <div class="hero-glow" aria-hidden="true"></div>
   <div class="container hero-inner">
     <div class="hero-copy">
-      <p class="eyebrow hero-eyebrow"><span class="pulse-dot" aria-hidden="true"></span>${esc(L.group)} · ${esc(L.institute)}</p>
+      <p class="eyebrow hero-eyebrow">${esc(L.group)}, ${esc(L.institute)}</p>
       <h1 class="hero-title">${headline}</h1>
       <p class="hero-lead">${rich(L.intro)}</p>
       <div class="hero-cta">
@@ -329,7 +339,7 @@ function pageHome(d) {
         <span class="jab-text">${s.text}</span>
       </button></li>`).join('\n      ')}
     </ol>
-    <p class="jab-note">Typical timescales — actual values depend on the molecule and its surroundings.</p>
+    <p class="jab-note">Typical timescales. The actual values depend on the molecule and its surroundings.</p>
   </div>
 </section>
 
@@ -341,7 +351,7 @@ ${covers.length ? `<section class="block covers-block" aria-labelledby="h-covers
   </div></div>
   <div class="marquee" data-marquee data-hscroll>
     <div class="marquee-track">
-      ${[...covers, ...covers].map((p, i) => `<button type="button" class="cover-card"${i >= covers.length ? ' aria-hidden="true" tabindex="-1"' : ''}${lightboxAttrs(p.cover, `${plain(p.journal)} ${p.volume || ''}${p.issue ? '(' + p.issue + ')' : ''} — ${plain(p.title)}`)} data-group="covers-home">
+      ${[...covers, ...covers].map((p, i) => `<button type="button" class="cover-card"${i >= covers.length ? ' aria-hidden="true" tabindex="-1"' : ''}${lightboxAttrs(p.cover, `${plain(p.journal)} ${p.volume || ''}${p.issue ? '(' + p.issue + ')' : ''}: ${plain(p.title)}`)} data-group="covers-home">
         ${pic(p.cover, { alt: `Journal cover: ${plain(p.journal)}`, sizes: '220px', defer: true })}${i < covers.length ? `<noscript>${pic(p.cover, { alt: `Journal cover: ${plain(p.journal)}`, sizes: '220px' })}</noscript>` : ''}
         <span class="cover-meta"><b>${esc(p.journal)}</b> ${esc(p.year)}</span>
       </button>`).join('\n      ')}
@@ -425,12 +435,12 @@ function joinCard(d) {
 }
 
 export const JAB_STEPS = [
-  { key: 'abs', name: 'Absorption', time: '~10⁻¹⁵ s', color: '#a78bfa', text: 'A photon lifts the molecule from its ground state S₀ to an excited singlet state (S₁ or S₂).' },
-  { key: 'ic', name: 'Internal conversion', time: '10⁻¹⁴ – 10⁻¹¹ s', color: '#93c5fd', text: 'Radiationless relaxation between states of the same spin, for example S₂ → S₁, often through conical intersections.' },
-  { key: 'esipt', name: 'ESIPT', time: '10⁻¹⁴ – 10⁻¹³ s', color: '#2dd4bf', text: 'Excited-state intramolecular proton transfer: a proton hops across a hydrogen bond, turning the enol (E*) into the keto tautomer (K*).' },
-  { key: 'isc', name: 'Intersystem crossing', time: '10⁻¹² – 10⁻⁸ s', color: '#fbbf24', text: 'Spin–orbit coupling flips an electron spin and the molecule crosses into the triplet manifold, often via a higher Tₙ state.' },
-  { key: 'fl', name: 'Fluorescence', time: '10⁻⁹ – 10⁻⁷ s', color: '#22d3ee', text: 'Light emitted from the lowest excited singlet; emission from both E* and K* gives dual fluorescence.' },
-  { key: 'ph', name: 'Phosphorescence', time: '10⁻⁶ – 10² s', color: '#f472b6', text: 'Slow, spin-forbidden emission from the lowest triplet state T₁.' },
+  { key: 'abs', name: 'Absorption', time: '~10⁻¹⁵ s', color: '#8b95d6', text: 'A photon lifts the molecule from its ground state S₀ to an excited singlet state (S₁ or S₂).' },
+  { key: 'ic', name: 'Internal conversion', time: '10⁻¹⁴ – 10⁻¹¹ s', color: '#7fa3bd', text: 'Radiationless relaxation between states of the same spin, for example S₂ → S₁, often through conical intersections.' },
+  { key: 'esipt', name: 'ESIPT', time: '10⁻¹⁴ – 10⁻¹³ s', color: '#5ba99c', text: 'Excited-state intramolecular proton transfer: a proton hops across a hydrogen bond, turning the enol (E*) into the keto tautomer (K*).' },
+  { key: 'isc', name: 'Intersystem crossing', time: '10⁻¹² – 10⁻⁸ s', color: '#c9974b', text: 'Spin–orbit coupling flips an electron spin and the molecule crosses into the triplet manifold, often via a higher Tₙ state.' },
+  { key: 'fl', name: 'Fluorescence', time: '10⁻⁹ – 10⁻⁷ s', color: '#57a9bb', text: 'Light emitted from the lowest excited singlet; emission from both E* and K* gives dual fluorescence.' },
+  { key: 'ph', name: 'Phosphorescence', time: '10⁻⁶ – 10² s', color: '#c97c64', text: 'Slow, spin-forbidden emission from the lowest triplet state T₁.' },
 ];
 
 function newsCard(n, i, mini = false) {
@@ -554,7 +564,7 @@ function pageFunding(d) {
 
 // PEOPLE ---------------------------------------------------------------------
 function memberCard(m, i) {
-  return `<button type="button" class="member reveal" style="--i:${i % 8}" data-member="${esc(m.id)}" data-batch="${esc(m.batch)}" aria-label="${esc(m.name)}, ${esc(m.role)} — open profile">
+  return `<button type="button" class="member reveal" style="--i:${i % 8}" data-member="${esc(m.id)}" data-batch="${esc(m.batch)}" aria-label="${esc(m.name)}, ${esc(m.role)}, open profile">
   <span class="member-photo" style="--ph:${m.photo ? m.photo.color : 'transparent'}">${m.photo ? pic(m.photo, { alt: '', sizes: '(min-width: 1100px) 240px, (min-width: 700px) 30vw, 45vw' }) : avatar(m)}</span>
   <span class="member-body">
     <span class="member-name">${esc(m.name)}</span>
@@ -682,7 +692,7 @@ function pageAlumni(d) {
   const pastCount = d.past.reduce((a, s) => a + s.lines.length, 0);
   return section('alumni', `
 <div class="container">
-  ${pageHead('People', 'Alumni', `Where our people go next — ${M.phdAlumni.length} PhD graduates and ${pastCount} project and visiting students since ${esc(d.lab.founded)}.`)}
+  ${pageHead('People', 'Alumni', `Where our people went next: ${M.phdAlumni.length} PhD graduates and ${pastCount} project and visiting students since ${esc(d.lab.founded)}.`)}
   ${subnav(PEOPLE_TABS, 'alumni')}
   <section class="block-tight" aria-labelledby="h-phd-al">
     <h2 id="h-phd-al" class="section-h reveal">${icon('cap')} PhD alumni <span class="count">${M.phdAlumni.length}</span></h2>
@@ -758,7 +768,7 @@ function pagePublications(d) {
     ${S.years.map((y) => `<button type="button" class="bar" data-year="${y.year}" style="--v:${(y.count / maxY).toFixed(3)}" aria-label="${y.year}: ${y.count} publications" title="${y.year}: ${y.count}"><span class="bar-fill"></span><span class="bar-n">${y.count}</span><span class="bar-y">${String(y.year).slice(2)}</span></button>`).join('')}
   </div>
   ${covers.length ? `<div class="cover-strip reveal" aria-label="Journal covers" data-hscroll>
-    ${covers.map((p) => `<button type="button" class="cover-card cover-card-sm"${lightboxAttrs(p.cover, `${plain(p.journal)} — ${plain(p.title)}`)} data-group="covers-pubs">
+    ${covers.map((p) => `<button type="button" class="cover-card cover-card-sm"${lightboxAttrs(p.cover, `${plain(p.journal)}: ${plain(p.title)}`)} data-group="covers-pubs">
       ${pic(p.cover, { alt: `Cover: ${plain(p.journal)}`, sizes: '150px', defer: true })}<noscript>${pic(p.cover, { alt: `Cover: ${plain(p.journal)}`, sizes: '150px' })}</noscript>
       <span class="cover-meta"><b>${esc(p.journal)}</b> ${esc(p.year)}</span>
     </button>`).join('\n    ')}
@@ -849,7 +859,7 @@ function pageGallery(d) {
   </div>` : ''}
   <div class="masonry">
     ${d.gallery.map((g, i) => `<figure class="g-item reveal" style="--i:${i % 6};--ar:${g.img.width && g.img.height ? (g.img.width / g.img.height).toFixed(3) : '1.5'}" data-year="${esc(g.year)}">
-      <button type="button" class="g-btn"${lightboxAttrs(g.img, [g.title, g.date, g.caption].filter(Boolean).join(' — '))} data-group="gallery" style="--ph:${g.img.color};aspect-ratio:${g.img.width || 4} / ${g.img.height || 3}">
+      <button type="button" class="g-btn"${lightboxAttrs(g.img, [g.title, g.date].filter(Boolean).join(', ') + (g.caption ? `. ${g.caption}` : ''))} data-group="gallery" style="--ph:${g.img.color};aspect-ratio:${g.img.width || 4} / ${g.img.height || 3}">
         ${pic(g.img, { alt: g.title, sizes: '(min-width: 1100px) 360px, (min-width: 700px) 46vw, 92vw' })}
       </button>
       <figcaption><b>${esc(g.title)}</b>${g.date ? ` <span class="muted">${esc(g.date)}</span>` : ''}${g.caption ? `<span class="g-cap">${esc(g.caption)}</span>` : ''}</figcaption>
@@ -874,7 +884,7 @@ function pageContact(d) {
   const L = d.lab;
   return section('contact', `
 <div class="container">
-  ${pageHead('Contact', 'Get in touch', 'Questions about our research, collaborations or joining the group — we would love to hear from you.')}
+  ${pageHead('Contact', 'Get in touch', 'Questions about our research, collaborations or joining the group? We would love to hear from you.')}
   <div class="contact-grid">
     <a class="contact-card spot reveal" style="--i:0" href="mailto:${esc(L.email)}">${icon('mail')}<span class="cc-k">Email</span><span class="cc-v">${esc(L.email)}</span></a>
     <a class="contact-card spot reveal" style="--i:1" href="tel:${esc(L.phone.replace(/[^0-9+]/g, ''))}">${icon('phone')}<span class="cc-k">Phone</span><span class="cc-v">${esc(L.phone)}</span></a>

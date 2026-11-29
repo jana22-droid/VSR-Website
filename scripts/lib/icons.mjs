@@ -58,12 +58,12 @@ export function logoMark(cls = 'logo-mark') {
 // Standalone app icon (its own file, so gradients are fine here).
 export const APP_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <defs>
-<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#f472b6"/></linearGradient>
-<radialGradient id="bg" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="#1a1f4d"/><stop offset="1" stop-color="#070a1a"/></radialGradient>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8cc3cf"/><stop offset="1" stop-color="#6fb3a8"/></linearGradient>
+<radialGradient id="bg" cx=".3" cy=".25" r="1"><stop offset="0" stop-color="#1f3138"/><stop offset="1" stop-color="#0f1518"/></radialGradient>
 </defs>
 <rect width="512" height="512" rx="112" fill="url(#bg)"/>
 <polygon points="256,92 398,174 398,338 256,420 114,338 114,174" fill="none" stroke="url(#g)" stroke-width="30" stroke-linejoin="round"/>
 <circle cx="256" cy="256" r="46" fill="url(#g)"/>
-<ellipse cx="256" cy="256" rx="214" ry="86" transform="rotate(-28 256 256)" fill="none" stroke="#c4b5fd" stroke-opacity=".55" stroke-width="12"/>
-<circle cx="446" cy="150" r="24" fill="#f9a8d4"/>
+<ellipse cx="256" cy="256" rx="214" ry="86" transform="rotate(-28 256 256)" fill="none" stroke="#a9d0d9" stroke-opacity=".45" stroke-width="12"/>
+<circle cx="446" cy="150" r="24" fill="#d9a85e"/>
 </svg>`;

@@ -14,7 +14,7 @@ Founded: 2015
 # Big headline on the home page (keep it short). Words between *stars* glow.
 Headline: Watching molecules in the first *femtoseconds* after light.
 # Paragraph under the headline
-Intro: We are the Theoretical Chemistry Group at IISER Thiruvananthapuram. Research in our lab aims at elucidating the ultrafast excited-state dynamics of molecules — how a photoexcited molecule transfers a proton, crosses into a triplet state or relaxes back, often within a few hundred femtoseconds.
+Intro: We are the Theoretical Chemistry Group at IISER Thiruvananthapuram. Research in our lab aims at elucidating the ultrafast excited-state dynamics of molecules: how a photoexcited molecule transfers a proton, crosses into a triplet state or relaxes back, often within a few hundred femtoseconds.
 
 Address: School of Chemistry, IISER Thiruvananthapuram, Maruthamala P.O., Vithura, Thiruvananthapuram – 695551, Kerala, India
 Office: Room 4214, Chemical Sciences Building (CSB)
