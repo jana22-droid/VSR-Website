@@ -23,10 +23,21 @@
   src: url(../fonts/space-grotesk-latin-ext-wght-normal.woff2) format('woff2');
   unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
+/* Metric-matched stand-ins: while the web fonts are still downloading (slow connections) the text is
+   shown in a local font resized to take exactly the same space, so nothing jumps when they arrive. */
+@font-face { font-family: 'Inter Fallback'; src: local('Arial'), local('ArialMT'), local('Helvetica'), local('Liberation Sans'); font-weight: 100 549; size-adjust: 105.61%; ascent-override: 91.75%; descent-override: 22.82%; line-gap-override: 0%; }
+@font-face { font-family: 'Inter Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Helvetica Bold'), local('Liberation Sans Bold'); font-weight: 550 900; size-adjust: 101.55%; ascent-override: 95.43%; descent-override: 23.73%; line-gap-override: 0%; }
+@font-face { font-family: 'Inter Fallback R'; src: local('Roboto'), local('Roboto-Regular'); font-weight: 100 549; size-adjust: 107.16%; ascent-override: 90.42%; descent-override: 22.49%; line-gap-override: 0%; }
+@font-face { font-family: 'Inter Fallback R'; src: local('Roboto Bold'), local('Roboto-Bold'); font-weight: 550 900; size-adjust: 107.41%; ascent-override: 90.22%; descent-override: 22.44%; line-gap-override: 0%; }
+@font-face { font-family: 'Space Grotesk Fallback'; src: local('Arial'), local('ArialMT'), local('Helvetica'), local('Liberation Sans'); font-weight: 100 549; size-adjust: 106.47%; ascent-override: 92.42%; descent-override: 27.42%; line-gap-override: 0%; }
+@font-face { font-family: 'Space Grotesk Fallback'; src: local('Arial Bold'), local('Arial-BoldMT'), local('Helvetica Bold'), local('Liberation Sans Bold'); font-weight: 550 900; size-adjust: 100.82%; ascent-override: 97.60%; descent-override: 28.96%; line-gap-override: 0%; }
+@font-face { font-family: 'Space Grotesk Fallback R'; src: local('Roboto'), local('Roboto-Regular'); font-weight: 100 549; size-adjust: 108.04%; ascent-override: 91.08%; descent-override: 27.03%; line-gap-override: 0%; }
+@font-face { font-family: 'Space Grotesk Fallback R'; src: local('Roboto Bold'), local('Roboto-Bold'); font-weight: 550 900; size-adjust: 106.64%; ascent-override: 92.27%; descent-override: 27.38%; line-gap-override: 0%; }
+
 /* ---- tokens ---- */
 :root {
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font: 'Inter', 'Inter Fallback', 'Inter Fallback R', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --display: 'Space Grotesk', 'Space Grotesk Fallback', 'Space Grotesk Fallback R', 'Inter', system-ui, sans-serif;
   --topbar-h: 68px;
   --tabbar-h: 0px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -397,6 +408,12 @@ main { display: block; padding-top: calc(var(--topbar-h) + env(safe-area-inset-t
 .fig-btn { display: block; width: 100%; border-radius: 22px; overflow: hidden; background: var(--figure-bg); box-shadow: 0 0 0 1px var(--border-2), 0 30px 60px -32px rgba(0, 0, 0, .8); transition: transform .45s var(--ease), box-shadow .45s; cursor: zoom-in; }
 .fig-btn:hover { transform: translateY(-6px) scale(1.01); box-shadow: 0 0 0 1px var(--violet-2), 0 40px 70px -30px rgba(124, 58, 237, .6); }
 .fig-btn img { width: 100%; height: auto; max-height: 560px; object-fit: contain; }
+html:not(.js) picture[data-defer] { display: none; }
+picture[data-defer] img { color: transparent; }
+.route-progress { position: fixed; z-index: 120; top: 0; left: 0; right: 0; height: 2px; background: var(--grad); transform-origin: 0 50%; transform: scaleX(0); opacity: 0; pointer-events: none; transition: opacity .25s; }
+.route-progress.is-on { opacity: 1; animation: route-progress 6s cubic-bezier(.08, .7, .2, 1) forwards; }
+@keyframes route-progress { from { transform: scaleX(.04); } to { transform: scaleX(.92); } }
+.fig-dia {border-radius: 22px; padding: clamp(6px, 1.2vw, 12px); background: radial-gradient(120% 90% at 30% 0%, rgba(124, 58, 237, .14), transparent 60%), var(--bg-2); border: 1px solid var(--border); box-shadow: 0 0 0 1px var(--border-2), 0 30px 60px -32px rgba(0, 0, 0, .8); }
 .timescale { padding: 24px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); overflow-x: auto; }
 .ts-axis, .ts-bands { position: relative; min-width: 620px; }
 .ts-axis { height: 28px; border-bottom: 1px solid var(--border-2); margin-bottom: 14px; }
@@ -707,6 +724,7 @@ main { display: block; padding-top: calc(var(--topbar-h) + env(safe-area-inset-t
 :root[data-theme="light"] .stat, :root[data-theme="light"] .card, :root[data-theme="light"] .member, :root[data-theme="light"] .glance-card { background: #fff; }
 :root[data-theme="light"] .net-center { color: #fff; }
 :root[data-theme="light"] .jab-figure { background: radial-gradient(120% 90% at 30% 0%, rgba(139, 92, 246, .10), transparent 60%), #fff; }
+:root[data-theme="light"] .fig-dia { background: radial-gradient(120% 90% at 30% 0%, rgba(139, 92, 246, .10), transparent 60%), #fff; box-shadow: 0 0 0 1px var(--border-2), var(--shadow); }
 :root[data-theme="light"] .pub-toolbar { background: linear-gradient(var(--bg) 70%, transparent); }
 
 /* ==========================================================================

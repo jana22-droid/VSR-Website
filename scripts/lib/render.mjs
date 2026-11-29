@@ -6,6 +6,7 @@
 //  navigation).
 // ---------------------------------------------------------------------------
 import { icon, logoMark } from './icons.mjs';
+import { diagram, DIAGRAM_CSS } from './diagrams.mjs';
 
 export const ROUTES = {
   home: { path: './', title: 'Home', nav: 'home' },
@@ -36,20 +37,24 @@ export function safeUrl(u) {
 const ext = (u) => /^https?:/i.test(u) ? ' target="_blank" rel="noopener"' : '';
 const link = (key) => `href="${ROUTES[key].path}" data-link`;
 
-function pic(img, { alt = '', sizes = '100vw', cls = '', eager = false, full = false } = {}) {
+function pic(img, { alt = '', sizes = '100vw', cls = '', eager = false, full = false, defer = false } = {}) {
   if (!img) return '';
   const im = full && img.full ? img.full : img;
-  const webp = full && img.full ? (img.full.webp ? `${img.full.webp}` : '') : img.webp;
-  const source = webp ? `<source type="image/webp" srcset="${esc(webp)}"${webp.includes(' ') ? ` sizes="${sizes}"` : ''}>` : '';
+  const webp = full && img.full ? (img.full.webp || '') : img.webp;
+  const avif = full && img.full ? (img.full.avif || '') : img.avif;
+  // defer: the files are only requested when the picture comes near the screen (app.js)
+  const a = defer ? 'data-' : '';
+  const src = (type, set) => (set ? `<source type="image/${type}" ${a}srcset="${esc(set)}"${set.includes(' ') ? ` sizes="${sizes}"` : ''}>` : '');
   const dims = im.width && im.height ? ` width="${im.width}" height="${im.height}"` : '';
-  return `<picture${cls ? ` class="${cls}"` : ''}>${source}<img src="${esc(im.src)}" alt="${esc(alt)}"${dims} loading="${eager ? 'eager' : 'lazy'}" decoding="async"${eager ? ' fetchpriority="high"' : ''}></picture>`;
+  return `<picture${cls ? ` class="${cls}"` : ''}${defer ? ' data-defer' : ''}>${src('avif', avif)}${src('webp', webp)}<img ${a}src="${esc(im.src)}" alt="${esc(alt)}"${dims} loading="${eager ? 'eager' : 'lazy'}" decoding="async"${eager ? ' fetchpriority="high"' : ''}></picture>`;
 }
 
 function lightboxAttrs(img, caption) {
   if (!img) return '';
   const im = img.full || img;
   const big = img.full ? (img.full.webp || img.full.src) : (img.webp ? img.webp.split(',').pop().trim().split(' ')[0] : img.src);
-  return ` data-lightbox="${esc(big)}" data-fallback="${esc(im.src)}" data-w="${im.width || ''}" data-h="${im.height || ''}" data-caption="${esc(caption || '')}"`;
+  const bigAvif = img.full ? img.full.avif : (img.avif ? img.avif.split(',').pop().trim().split(' ')[0] : '');
+  return ` data-lightbox="${esc(big)}"${bigAvif ? ` data-avif="${esc(bigAvif)}"` : ''} data-fallback="${esc(im.src)}" data-w="${im.width || ''}" data-h="${im.height || ''}" data-caption="${esc(caption || '')}"`;
 }
 
 function pageHead(eyebrow, title, lead, extra = '') {
@@ -81,13 +86,6 @@ export function highlightAuthors(authors, groupNames) {
     s = s.replace(re, '$1<span class="au-group">$2</span>');
   }
   return s;
-}
-
-function citation(p) {
-  const authors = plain(p.authors).replace(/\*/g, '');
-  const vol = [p.volume ? p.volume : '', p.issue ? `(${p.issue})` : ''].join('');
-  const parts = [`${authors}, ${plain(p.title)}`, `${p.journal}${vol ? ' ' + vol : ''}${p.pages ? ', ' + p.pages : ''} (${p.year})`];
-  return parts.join('. ') + '.' + (p.doi ? ` https://doi.org/${p.doi}` : '');
 }
 
 // ---- layout ----------------------------------------------------------------
@@ -133,10 +131,9 @@ export function layout(d, route, body, assets) {
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+${assets.preload.map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="${assets.css}">
-<script>try{var t=localStorage.getItem('vsr-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('vsr-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 <script type="module" src="${assets.js}"></script>
 </head>
 <body>
@@ -238,16 +235,22 @@ let LABNAME = '';
 export function docTitle(route, lab) {
   return route === 'home' ? `${lab.name} · ${lab.group} · ${lab.institute}` : `${ROUTES[route].title} · ${lab.name}`;
 }
+/** Every page as { key, inner, tag(state, part) } — inner is its content, tag() its <section>. */
 export function pages(d) {
   LABNAME = d.lab;
   return [
     pageHome(d), pageResearch(d), pageFunding(d), pagePeople(d), pagePI(d), pageAlumni(d),
     pagePublications(d), pageCollaborators(d), pageGallery(d), pageNews(d), pageContact(d),
-  ].join('\n');
+  ];
 }
 
 function section(id, inner, cls = '') {
-  return `<section class="page${cls ? ' ' + cls : ''}" data-page="${id}" aria-label="${esc(ROUTES[id].title)}" hidden data-doc-title="${esc(docTitle(id, LABNAME))}" data-short="${esc(ROUTES[id].title)}">\n${inner}\n</section>`;
+  return {
+    key: id,
+    inner: `\n${inner}\n`,
+    // active: shown in this file · part: address of the content when it is loaded later
+    tag: (active, part = '') => `<section class="page${cls ? ' ' + cls : ''}" data-page="${id}" aria-label="${esc(ROUTES[id].title)}" ${active ? 'data-active' : 'hidden'}${part ? ` data-part="${esc(part)}"` : ''} data-doc-title="${esc(docTitle(id, LABNAME))}" data-short="${esc(ROUTES[id].title)}">`,
+  };
 }
 
 // HOME ------------------------------------------------------------------------
@@ -336,10 +339,10 @@ ${covers.length ? `<section class="block covers-block" aria-labelledby="h-covers
     <h2 id="h-covers" class="block-title">${covers.length} journal covers and counting</h2>
     <p class="block-lead">Cover and supplementary cover art featuring the group's work. Tap a cover to view it.</p>
   </div></div>
-  <div class="marquee" data-marquee>
+  <div class="marquee" data-marquee data-hscroll>
     <div class="marquee-track">
       ${[...covers, ...covers].map((p, i) => `<button type="button" class="cover-card"${i >= covers.length ? ' aria-hidden="true" tabindex="-1"' : ''}${lightboxAttrs(p.cover, `${plain(p.journal)} ${p.volume || ''}${p.issue ? '(' + p.issue + ')' : ''} — ${plain(p.title)}`)} data-group="covers-home">
-        ${pic(p.cover, { alt: `Journal cover: ${plain(p.journal)}`, sizes: '220px' })}
+        ${pic(p.cover, { alt: `Journal cover: ${plain(p.journal)}`, sizes: '220px', defer: true })}${i < covers.length ? `<noscript>${pic(p.cover, { alt: `Journal cover: ${plain(p.journal)}`, sizes: '220px' })}</noscript>` : ''}
         <span class="cover-meta"><b>${esc(p.journal)}</b> ${esc(p.year)}</span>
       </button>`).join('\n      ')}
     </div>
@@ -450,6 +453,7 @@ function pageResearch(d) {
 <div class="container">
   ${pageHead('Research', 'Theoretical &amp; Computational Chemistry', rich(d.descriptions.research))}
   ${subnav(RESEARCH_TABS, 'research')}
+  ${d.research.some((t) => t.figure) ? `<style>${DIAGRAM_CSS.replace(/\s*\n\s*/g, '')}</style>` : ''}
   <div class="themes">
     ${d.research.map((t, i) => `<article class="theme reveal" id="theme-${i + 1}">
       <div class="theme-text">
@@ -458,7 +462,10 @@ function pageResearch(d) {
         ${paras(t.text)}
         ${t.tags.length ? `<ul class="tags">${t.tags.map((g) => `<li>${rich(g)}</li>`).join('')}</ul>` : ''}
       </div>
-      ${t.image ? `<figure class="theme-fig">
+      ${t.figure ? `<figure class="theme-fig" data-dia>
+        <div class="fig-dia">${diagram(t.figure)}</div>
+        ${t.caption ? `<figcaption>${rich(t.caption)}</figcaption>` : ''}
+      </figure>` : t.image ? `<figure class="theme-fig">
         <button type="button" class="fig-btn"${lightboxAttrs(t.image, t.caption || t.title)} data-group="research">${pic(t.image, { alt: t.caption || t.title, sizes: '(min-width: 1000px) 520px, 92vw' })}</button>
         ${t.caption ? `<figcaption>${rich(t.caption)}</figcaption>` : ''}
       </figure>` : ''}
@@ -750,9 +757,9 @@ function pagePublications(d) {
   <div class="pub-chart reveal" aria-label="Publications per year">
     ${S.years.map((y) => `<button type="button" class="bar" data-year="${y.year}" style="--v:${(y.count / maxY).toFixed(3)}" aria-label="${y.year}: ${y.count} publications" title="${y.year}: ${y.count}"><span class="bar-fill"></span><span class="bar-n">${y.count}</span><span class="bar-y">${String(y.year).slice(2)}</span></button>`).join('')}
   </div>
-  ${covers.length ? `<div class="cover-strip reveal" aria-label="Journal covers">
+  ${covers.length ? `<div class="cover-strip reveal" aria-label="Journal covers" data-hscroll>
     ${covers.map((p) => `<button type="button" class="cover-card cover-card-sm"${lightboxAttrs(p.cover, `${plain(p.journal)} — ${plain(p.title)}`)} data-group="covers-pubs">
-      ${pic(p.cover, { alt: `Cover: ${plain(p.journal)}`, sizes: '150px' })}
+      ${pic(p.cover, { alt: `Cover: ${plain(p.journal)}`, sizes: '150px', defer: true })}<noscript>${pic(p.cover, { alt: `Cover: ${plain(p.journal)}`, sizes: '150px' })}</noscript>
       <span class="cover-meta"><b>${esc(p.journal)}</b> ${esc(p.year)}</span>
     </button>`).join('\n    ')}
   </div>` : ''}
@@ -778,8 +785,7 @@ function pagePublications(d) {
 function pubItem(p, d) {
   const venue = `<i>${esc(p.journal)}</i>${p.volume ? ` <b>${esc(p.volume)}</b>` : ''}${p.issue ? `(${esc(p.issue)})` : ''}${p.pages ? `, ${esc(p.pages)}` : ''} (${esc(p.year)})`;
   const corr = /(Vennapusa|Sivaranjana Reddy|V\. S\. Reddy)[^,]*\*/.test(p.authors);
-  const search = `${plain(p.title)} ${p.authors} ${p.journal} ${p.year} ${p.doi} ${p.note || ''}`.toLowerCase().replace(/[*]/g, '').normalize('NFKD').replace(/[̀-ͯ]/g, '');
-  return `<li class="pub" id="pub-${esc(p.id)}" data-era="${p.era === 'IISER TVM' ? 'iiser' : 'before'}" data-type="${p.type === 'Book chapter' ? 'chapter' : 'article'}"${p.cover ? ' data-cover' : ''}${corr ? ' data-corr' : ''} data-year="${esc(p.year)}" data-s="${esc(search)}">
+  return `<li class="pub" id="pub-${esc(p.id)}" data-era="${p.era === 'IISER TVM' ? 'iiser' : 'before'}" data-type="${p.type === 'Book chapter' ? 'chapter' : 'article'}"${p.cover ? ' data-cover' : ''}${corr ? ' data-corr' : ''} data-year="${esc(p.year)}"${p.doi ? ` data-doi="${esc(p.doi)}"` : ''}>
   <span class="pub-num">${p.num}</span>
   <div class="pub-body">
     <h4 class="pub-title">${p.doi ? `<a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">${rich(p.title)}</a>` : rich(p.title)}</h4>
@@ -788,7 +794,7 @@ function pubItem(p, d) {
     ${p.note || p.cover || p.type === 'Book chapter' ? `<p class="pub-tags">${p.cover ? `<span class="tag tag-cover">${icon('sparkles')} Cover art</span>` : ''}${p.type === 'Book chapter' ? '<span class="tag">Book chapter</span>' : ''}${p.note && !/cover art/i.test(p.note) ? `<span class="tag">${rich(p.note)}</span>` : ''}</p>` : ''}
     <div class="pub-actions">
       ${p.doi ? `<a class="mini-btn" href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">${icon('external')} DOI</a>` : ''}
-      <button type="button" class="mini-btn" data-cite="${esc(citation(p))}">${icon('copy')} Cite</button>
+      <button type="button" class="mini-btn" data-cite>${icon('copy')} Cite</button>
       ${p.link ? `<a class="mini-btn" href="${esc(p.link.url)}" target="_blank" rel="noopener">${icon('link')} ${esc(p.link.label)}</a>` : ''}
     </div>
   </div>

@@ -16,6 +16,7 @@ import { parseRecords, get, all, aliases, parseMonthYear, isPresent } from './li
 import { initImages, processImage, IMAGE_EXT, makeIcons } from './lib/images.mjs';
 import { ROUTES, layout, pages, plain } from './lib/render.mjs';
 import { APP_ICON_SVG } from './lib/icons.mjs';
+import { diagram } from './lib/diagrams.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, '_site');
@@ -59,7 +60,7 @@ function walk(dir) {
   return out;
 }
 
-const hash = (s) => crypto.createHash('sha1').update(String(s)).digest('hex');
+const hash = (s) => crypto.createHash('sha1').update(Buffer.isBuffer(s) ? s : String(s)).digest('hex');
 function slug(s) {
   return String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'x';
@@ -132,13 +133,16 @@ async function main() {
   // ---- research ----------------------------------------------------------------
   const research = [];
   for (const r of parseRecords(readText('content/research.txt'), {
-    known: aliases({ title: [], short: ['summary'], text: ['description', 'body'], image: ['figure', 'picture'], caption: [], tag: ['tags', 'keyword'] }),
+    known: aliases({ title: [], short: ['summary'], text: ['description', 'body'], image: ['picture', 'photo'], figure: ['diagram', 'animation'], caption: [], tag: ['tags', 'keyword'] }),
   })) {
     if (!get(r, 'title')) continue;
+    const figure = get(r, 'figure');
+    if (figure && !diagram(figure)) warn(`research "${get(r, 'title')}": unknown Figure "${figure}" (use esipt, isc or cpp)`);
     research.push({
       title: get(r, 'title'), short: get(r, 'short'), text: get(r, 'text'), caption: get(r, 'caption'),
       tags: all(r, 'tag').flatMap((t) => t.split(/\s*;\s*/)),
-      image: await img(resolveFile(get(r, 'image'), `research "${get(r, 'title')}"`), 'research', 'figure', get(r, 'title'), { keepPng: true }),
+      figure: figure && diagram(figure) ? figure : '',
+      image: figure && diagram(figure) ? null : await img(resolveFile(get(r, 'image'), `research "${get(r, 'title')}"`), 'research', 'figure', get(r, 'title'), { keepPng: true }),
     });
   }
 
@@ -422,26 +426,42 @@ async function main() {
       fs.copyFileSync(f, out);
     }
   };
-  copyDir(path.join(ROOT, 'src/fonts'), path.join(SITE, 'fonts'));
   copyDir(path.join(ROOT, 'assets/images'), path.join(SITE, 'assets/images'), (f) => /iiser-logo/i.test(f));
+  copyDir(path.join(ROOT, 'src/fonts'), path.join(SITE, 'fonts'), (f) => !/\.woff2$/i.test(f)); // licences
 
-  // JS modules: add ?v=hash to imports for cache busting
+  const secs = pages(d);
   const jsDir = path.join(ROOT, 'src/js');
   const jsFiles = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js'));
-  const jsHash = {};
-  for (const f of jsFiles) jsHash[f] = hash(fs.readFileSync(path.join(jsDir, f))).slice(0, 8);
+  const jsSrc = Object.fromEntries(jsFiles.map((f) => [f, fs.readFileSync(path.join(jsDir, f), 'utf8')]));
+  let cssSrc = fs.readFileSync(path.join(ROOT, 'src/css/style.css'), 'utf8');
+
+  // fonts: keep only the letters this website uses — same look, a fraction of the download
+  const usedText = secs.map((x) => x.inner).join('') + layout(d, 'home', '', { css: '', js: '', preload: [] }) + notFound(lab) + Object.values(jsSrc).join('') + cssSrc;
+  const fontURL = await buildFonts(path.join(ROOT, 'src/fonts'), usedText);
+  cssSrc = cssSrc.replace(/url\(\.\.\/fonts\/([\w.-]+\.woff2)\)/g, (m, f) => `url(../${fontURL[f] || 'fonts/' + f})`);
+
+  // CSS and JavaScript: minified (smaller downloads), with ?v=hash addresses for safe caching
+  const esbuild = await import('esbuild').catch(() => null);
+  if (!esbuild) warn('esbuild not installed — CSS/JS are published unminified (site still works)');
+  const minify = async (code, loader, name) => {
+    if (!esbuild) return loader === 'css' ? code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*\n+/g, '\n') : code;
+    try { return (await esbuild.transform(code, { loader, minify: true, legalComments: 'none', ...(loader === 'js' ? { format: 'esm' } : {}) })).code; } catch (e) { warn(`could not minify ${name}: ${e.message}`); return code; }
+  };
   fs.mkdirSync(path.join(SITE, 'js'), { recursive: true });
-  for (const f of jsFiles) {
-    let code = fs.readFileSync(path.join(jsDir, f), 'utf8');
-    code = code.replace(/(from\s+|import\()(['"])\.\/([\w-]+\.js)\2/g, (m, a, q, file) => `${a}${q}./${file}?v=${jsHash[file] || '0'}${q}`);
+  const jsURL = {};
+  for (const f of [...jsFiles.filter((x) => x !== 'app.js'), ...jsFiles.filter((x) => x === 'app.js')]) {
+    let code = jsSrc[f].replace(/(from\s+|import\()(['"])\.\/([\w-]+\.js)\2/g, (m, a, q, file) => `${a}${q}./${(jsURL[file] || file).replace(/^js\//, '')}${q}`);
+    code = await minify(code, 'js', f);
     fs.writeFileSync(path.join(SITE, 'js', f), code);
+    jsURL[f] = `js/${f}?v=${hash(code).slice(0, 8)}`;
   }
-  const css = fs.readFileSync(path.join(ROOT, 'src/css/style.css'), 'utf8')
-    .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n\s*\n+/g, '\n');
+  const css = await minify(cssSrc, 'css', 'style.css');
   fs.mkdirSync(path.join(SITE, 'css'), { recursive: true });
   fs.writeFileSync(path.join(SITE, 'css/style.css'), css);
-  const version = hash(css + Object.values(jsHash).join() + JSON.stringify(d.pubStats) + now.toISOString().slice(0, 13)).slice(0, 10);
-  const assets = { css: `css/style.css?v=${hash(css).slice(0, 8)}`, js: `js/app.js?v=${jsHash['app.js']}` };
+  const assets = {
+    css: `css/style.css?v=${hash(css).slice(0, 8)}`, js: jsURL['app.js'],
+    preload: ['inter-latin-wght-normal.woff2', 'space-grotesk-latin-wght-normal.woff2'].filter((f) => fontURL[f]).map((f) => fontURL[f]),
+  };
 
   // icons + manifest + social image
   const iconsOK = await makeIcons(APP_ICON_SVG, SITE);
@@ -468,23 +488,30 @@ async function main() {
   }, null, 2));
 
   // ---- HTML --------------------------------------------------------------------------------------------
-  const body = pages(d);
+  // Each page file contains its own page; the other pages are small separate files (parts/) that the
+  // browser fetches quietly in the background, so switching pages stays instant while the first
+  // visit downloads far less. Without JavaScript every page still works as a normal web page.
+  const partURL = {};
+  fs.mkdirSync(path.join(SITE, 'parts'), { recursive: true });
+  for (const x of secs) {
+    const inner = minHTML(x.inner);
+    fs.writeFileSync(path.join(SITE, 'parts', `${x.key}.html`), inner);
+    partURL[x.key] = `parts/${x.key}.html?v=${hash(inner).slice(0, 8)}`;
+  }
   for (const [key, r] of Object.entries(ROUTES)) {
-    let html = layout(d, key, body, assets);
-    // activate this route's page in the static HTML (so it works without JavaScript too)
-    html = html.replace(`data-page="${key}" aria-label="${r.title.replace(/&/g, '&amp;')}" hidden`, `data-page="${key}" aria-label="${r.title.replace(/&/g, '&amp;')}" data-active`);
+    const body = secs.map((x) => (x.key === key ? `${x.tag(true)}${x.inner}</section>` : `${x.tag(false, partURL[x.key])}</section>`)).join('\n');
+    const html = minHTML(layout(d, key, body, assets));
     const out = key === 'home' ? path.join(SITE, 'index.html') : path.join(SITE, r.path, 'index.html');
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, html);
   }
 
-  // service worker (needs to know the version + core files)
-  // Every page file contains the whole site, so caching the home page is enough for offline use.
-  const core = ['./', assets.css, assets.js,
-    ...jsFiles.filter((f) => f !== 'app.js').map((f) => `js/${f}?v=${jsHash[f]}`),
-    'fonts/inter-latin-wght-normal.woff2', 'fonts/space-grotesk-latin-wght-normal.woff2', 'manifest.webmanifest', 'icons/icon.svg'];
+  // service worker (needs to know the version + core files). Pages visited (or fetched in the
+  // background) are kept too, so the site keeps working offline.
+  const version = hash(css + Object.values(jsURL).join() + Object.values(partURL).join() + Object.values(fontURL).join() + now.toISOString().slice(0, 13)).slice(0, 10);
+  const core = ['./', assets.css, ...Object.values(jsURL), ...assets.preload, 'manifest.webmanifest', 'icons/icon.svg'];
   const sw = fs.readFileSync(path.join(ROOT, 'src/sw.js'), 'utf8')
-    .split('__VERSION__').join(version).split('__CORE__').join(JSON.stringify(core));
+    .split('__VERSION__').join(version).split('__CORE__').join(JSON.stringify(core)).split('__PARTS__').join(JSON.stringify(Object.values(partURL)));
   fs.writeFileSync(path.join(SITE, 'sw.js'), sw);
 
   fs.writeFileSync(path.join(SITE, '404.html'), notFound(lab));
@@ -499,6 +526,39 @@ async function main() {
     console.log(`\n${warnings.length} note(s) about the content (the site was still built):`);
     for (const w of warnings) console.log('  - ' + w);
   }
+}
+
+/** Removes indentation (not the spaces between words) from generated HTML. */
+function minHTML(html) {
+  return html.replace(/\n[ \t]+/g, '\n').replace(/\n{2,}/g, '\n');
+}
+
+/**
+ * Copies the fonts into _site/fonts, keeping only the characters that appear on the website
+ * (needs the optional "subset-font" package; otherwise the full fonts are used).
+ * Returns { file: 'fonts/file.woff2?v=hash' }.
+ */
+async function buildFonts(dir, text) {
+  const subset = (await import('subset-font').catch(() => null))?.default;
+  const chars = new Set([...text].filter((c) => c.codePointAt(0) >= 32));
+  for (let c = 32; c < 127; c++) chars.add(String.fromCharCode(c)); // every plain letter, digit and sign
+  for (const c of '–—‘’“”…·×→←↑↓°±') chars.add(c);
+  const want = [...chars].join('');
+  const out = {};
+  fs.mkdirSync(path.join(SITE, 'fonts'), { recursive: true });
+  for (const f of fs.readdirSync(dir).filter((x) => /\.woff2$/i.test(x))) {
+    let buf = fs.readFileSync(path.join(dir, f));
+    if (subset) {
+      try {
+        const small = await subset(buf, want, { targetFormat: 'woff2' });
+        if (small && small.length > 100) buf = small;
+      } catch (e) { warn(`font ${f}: could not be reduced (${e.message}) — the full font is used`); }
+    }
+    fs.writeFileSync(path.join(SITE, 'fonts', f), buf);
+    out[f] = `fonts/${f}?v=${hash(buf).slice(0, 8)}`;
+  }
+  if (!subset) warn('subset-font not installed — full fonts are published (site still works, downloads are larger)');
+  return out;
 }
 
 function notFound(lab) {

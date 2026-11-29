@@ -7,9 +7,12 @@ School of Chemistry, IISER Thiruvananthapuram.
 
 * Instant page switching (all pages are pre-loaded; no waiting between pages)
 * Animated 3D nanohoop molecule with photon excitation, interactive Jablonski (excitation-level) diagram, timescale explorer
+* Animated research diagrams (ESIPT & white light, intersystem crossing, nanohoops) drawn in code — a few kB each, sharp on every screen
 * App-style layout on phones and tablets (bottom tab bar, swipeable sheets and photo viewer); works offline and can be added to the home screen
 * 109 publications verified against Crossref, instant search and filters, one-click citation copy
-* Light and dark themes · works without JavaScript · responsive images (WebP) · no third-party trackers or fonts
+* **Publications update themselves** from the PI's IISER TVM publication page, cover art included (checked 4× a day)
+* Built for slow connections: small first download, pictures load as you scroll, AVIF images, trimmed fonts
+* Light and dark themes · works without JavaScript · no third-party trackers or fonts
 
 ---
 
@@ -22,10 +25,28 @@ commit, the site rebuilds itself and is live in about 2 minutes (progress: **Act
 |---|---|
 | **Add a lab member** | Upload `Name.jpg` + `Name.txt` into `members/<year>/` — see [members/README.md](members/README.md) |
 | Mark someone as alumni | Add `Left: April 2027` (and `Now: …`) to their `.txt` |
-| Add a publication | Copy a block to the top of [content/publications.txt](content/publications.txt) |
+| Add a publication | **Nothing to do** — when it appears on the [IISER TVM publication page](https://www.iisertvm.ac.in/faculty/siva/publications) it is added here automatically (see below). By hand: copy a block to the top of [content/publications.txt](content/publications.txt) |
 | Post news / an award | Add a block to the top of [content/news.txt](content/news.txt) |
 | Add gallery photos | Upload into [gallery/](gallery) (name them `2027-01 Something.jpg`) |
 | Change any other text | Edit the files in [content/](content) — see [content/README.md](content/README.md) |
+
+## Publications update themselves
+
+Four times a day (and whenever **Actions → Build & deploy website → Run workflow** is clicked) GitHub
+reads the [PI's publication page on iisertvm.ac.in](https://www.iisertvm.ac.in/faculty/siva/publications):
+
+* a paper that is not on the website yet is checked against **Crossref** (the official DOI registry) for the
+  correct journal, volume, issue, pages and DOI, and added to `content/publications.txt` in the right place;
+* a **cover image** shown on that page is downloaded into `assets/covers/` and linked to its paper
+  (it then appears in the cover carousel, the cover strip and the "journal covers" count);
+* papers added before their volume/pages existed ("early view") get those filled in later;
+* counts, year chart, collaborator paper counts etc. update by themselves; the site is rebuilt only when something changed.
+
+It never deletes or rewrites anything, and stops without changing files if the IISER page looks unusual
+(for example after a redesign) — the Actions tab then shows a red ✗ with the reason. A cover whose file name
+does not say which journal it belongs to is placed by its position on the IISER page; if it ever lands on the
+wrong paper, move its `Cover:` line in `content/publications.txt`. Check by hand on your computer with
+`npm run update-publications -- --dry-run`.
 
 ## One-time setup (5 minutes)
 
@@ -55,17 +76,35 @@ assets/      journal covers, research figures, logos
 src/         design: css/style.css, js/app.js (navigation & interactions),
              js/hero.js (3D molecule), js/jablonski.js (diagram), sw.js (offline), fonts
 scripts/     build.mjs turns all of the above into the finished site in _site/
-.github/workflows/deploy.yml   builds and publishes on every push to main
+             lib/diagrams.mjs draws the animated research diagrams
+             update-publications.mjs brings in new papers from the IISER TVM page
+.github/workflows/deploy.yml   builds and publishes on every push to main, checks IISER 4× a day
 ```
 
 The build optimises every photo automatically (any size from a phone is fine), counts
 publications and joint papers, pairs photos with their text files, and prints friendly notes
 if something in a text file looks wrong — the site is still built.
 
+### Fast on slow connections (same look, same image sizes)
+
+* Each page file carries only its own content (the home page went from 58 kB to 11 kB); the other pages
+  are fetched quietly in the background after it has loaded, so switching pages is still instant.
+  On slow or data-saver connections only the page you point at or open is fetched.
+* Every photo also comes as **AVIF** (equal or better quality than WebP at 8–35 % smaller), with
+  in-between sizes for covers so phones get exactly what their screen needs.
+* Pictures load as you scroll; side-scrolling cover strips load the covers near view first.
+* Fonts keep only the letters the site uses (162 kB → 50 kB on the home page) and have size-matched
+  stand-ins, so text does not jump when they arrive. CSS and JavaScript are minified.
+* On an emulated 64 kbit/s phone connection the home page is complete in ~13 s instead of ~110 s
+  (92 kB instead of 844 kB) and responds to taps after ~8 s instead of ~38 s.
+* The offline copy reuses files the browser already has instead of downloading them again.
+
 ### Stays within GitHub's free limits
 
-* Public repository → GitHub Actions minutes are free; one build takes ~1–2 minutes.
-* The published site is ~15 MB (GitHub Pages allows 1 GB) and pages are small and cached, far below the 100 GB/month soft bandwidth limit.
+* Public repository → GitHub Actions minutes are free; one build takes ~1–2 minutes (the very first
+  build after new photos ~3–5 minutes, because AVIF images are made; they are re-used afterwards).
+  The IISER check takes ~30 seconds and only rebuilds when something is new.
+* The published site is ~17 MB (GitHub Pages allows 1 GB) and pages are small and cached, far below the 100 GB/month soft bandwidth limit.
 * Keep individual uploads under 25 MB (GitHub web-upload limit); normal phone photos are 2–6 MB.
 
 ## Data sources and accuracy

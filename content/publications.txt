@@ -25,6 +25,11 @@
 #
 #  Lines starting with # are ignored.
 #  Bibliographic details were verified against Crossref (November 2026).
+#
+#  AUTOMATIC UPDATES: papers that appear on the PI's IISER TVM publication page
+#  (https://www.iisertvm.ac.in/faculty/siva/publications) are added here by
+#  GitHub a few times a day, checked against Crossref, with their cover art.
+#  You can still edit or add entries by hand; nothing is ever deleted.
 # ============================================================================
 
 Year: 2026
