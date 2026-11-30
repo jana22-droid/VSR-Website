@@ -95,8 +95,8 @@ if something in a text file looks wrong — the site is still built.
 * Pictures load as you scroll; side-scrolling cover strips load the covers near view first.
 * Fonts keep only the letters the site uses (162 kB → 50 kB on the home page) and have size-matched
   stand-ins, so text does not jump when they arrive. CSS and JavaScript are minified.
-* On an emulated 64 kbit/s phone connection the home page is complete in ~13 s instead of ~110 s
-  (92 kB instead of 844 kB) and responds to taps after ~8 s instead of ~38 s.
+* On an emulated 64 kbit/s phone connection the home page is complete in ~14 s instead of ~110 s
+  (100 kB instead of 844 kB) and responds to taps after ~8 s instead of ~38 s.
 * The offline copy reuses files the browser already has instead of downloading them again.
 
 ### Stays within GitHub's free limits
@@ -117,4 +117,4 @@ for example #56 (*ACS Appl. Mater. Interfaces* 15(23), 28453–28464, it had #49
 #22 (*J. Org. Chem.* vol 86), #26 (article 113583), #86 (vol 1252), #85 (co-author Dhanya Sunil added),
 and about a dozen DOI links that pointed to other papers.
 
-Fonts: Inter and Space Grotesk (SIL Open Font License, see `src/fonts/`).
+Fonts: Source Serif 4 (headings) and Source Sans 3 (text) by Adobe, SIL Open Font License, see `src/fonts/`.

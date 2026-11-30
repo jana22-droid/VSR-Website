@@ -381,7 +381,7 @@ ${axis}
 // shared look (one copy per page)
 export const DIAGRAM_CSS = `
 .dia{display:block;width:100%;height:auto;overflow:visible}
-.dia text{font-family:var(--display);fill:var(--text-2)}
+.dia text{font-family:var(--font);fill:var(--text-2)}
 .dia .dia-L{font-size:22px;font-weight:600;fill:var(--text)}
 .dia .dia-l{font-size:18px;font-weight:600}
 .dia .dia-s{font-size:15px;fill:var(--muted)}
@@ -399,25 +399,25 @@ export const DIAGRAM_CSS = `
 .dia-fill-muted{fill:var(--muted)}
 .dia-dash{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-dasharray:4 5}
 .dia-photon,.dia-phem,.dia-emit{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
-.dia-v{color:#a78bfa}.dia-b{color:#60a5fa}.dia-g{color:#34d399}.dia-o{color:#fb923c}.dia-y{color:#fbbf24}.dia-p{color:#f472b6}.dia-lb{color:#93c5fd}
-:root[data-theme="light"] .dia-v{color:#7c3aed}:root[data-theme="light"] .dia-b{color:#2563eb}:root[data-theme="light"] .dia-g{color:#059669}:root[data-theme="light"] .dia-o{color:#ea580c}:root[data-theme="light"] .dia-y{color:#b45309}:root[data-theme="light"] .dia-p{color:#db2777}:root[data-theme="light"] .dia-lb{color:#3b82f6}
-.dia-glow1{fill:#67e8f9;opacity:.16}.dia-glow2{fill:#a5f3fc;opacity:.38}.dia-core{fill:#f0fdff}
-:root[data-theme="light"] .dia-glow1{fill:#0891b2;opacity:.14}:root[data-theme="light"] .dia-glow2{fill:#06b6d4;opacity:.32}:root[data-theme="light"] .dia-core{fill:#0e7490}
-.dia-w.dia-glow1{fill:#fff;opacity:.35}.dia-w.dia-core{fill:#fff}
-:root[data-theme="light"] .dia-w.dia-glow1{fill:#94a3b8;opacity:.35}:root[data-theme="light"] .dia-w.dia-core{fill:#fff;stroke:#94a3b8}
+.dia-v{color:#a3abe3}.dia-b{color:#7ea9dc}.dia-g{color:#74c29c}.dia-o{color:#e09f68}.dia-y{color:#d9a85e}.dia-p{color:#d58f78}.dia-lb{color:#93b6cc}
+:root[data-theme="light"] .dia-v{color:#5c66b3}:root[data-theme="light"] .dia-b{color:#3d6fae}:root[data-theme="light"] .dia-g{color:#2f8660}:root[data-theme="light"] .dia-o{color:#b4652a}:root[data-theme="light"] .dia-y{color:#96621a}:root[data-theme="light"] .dia-p{color:#a9553d}:root[data-theme="light"] .dia-lb{color:#4f7a96}
+.dia-glow1{fill:#79b6c4;opacity:.18}.dia-glow2{fill:#a9d0d9;opacity:.4}.dia-core{fill:#f3f1ec}
+:root[data-theme="light"] .dia-glow1{fill:#2f7d8f;opacity:.14}:root[data-theme="light"] .dia-glow2{fill:#2f7d8f;opacity:.28}:root[data-theme="light"] .dia-core{fill:#1f6b7d}
+.dia-w.dia-glow1{fill:#f3f1ec;opacity:.35}.dia-w.dia-core{fill:#f3f1ec}
+:root[data-theme="light"] .dia-w.dia-glow1{fill:#a3abae;opacity:.35}:root[data-theme="light"] .dia-w.dia-core{fill:#fff;stroke:#a3abae}
 .dia-panel{fill:var(--surface);stroke:var(--border-2);stroke-width:1}
 .dia-mol line{stroke:var(--text-2);stroke-width:2.4;stroke-linecap:round}
 .dia-mol .dia-thin{stroke-width:1.5;opacity:.75}
 .dia-mol .dia-hb{stroke-dasharray:2.5 3.5;stroke-width:1.6;opacity:.7}
 .dia-mol .dia-p1b,.dia-mol .dia-p2b,.dia-st2,.dia-st3,.dia-spinlbl2{opacity:0}
-.dia-oxy{fill:#fb7185}.dia-h{fill:#f8fafc;stroke:#94a3b8;stroke-width:1}
+.dia-oxy{fill:#cf7b67}.dia-h{fill:#f6f4ef;stroke:#9aa5aa;stroke-width:1}
 .dia-band{fill:currentColor;fill-opacity:.45;stroke:currentColor;stroke-width:1.6}
 .dia-sum{fill:none;stroke:var(--text);stroke-width:2;stroke-dasharray:none}
 .dia-plane{stroke-width:1.6;fill-opacity:.16;stroke-linejoin:round}
-.dia-c-s0{fill:#818cf8;stroke:#818cf8}.dia-c-s1{fill:#22d3ee;stroke:#22d3ee}.dia-c-s2{fill:#a78bfa;stroke:#a78bfa}.dia-c-tn{fill:#fbbf24;stroke:#fbbf24}.dia-c-t1{fill:#f472b6;stroke:#f472b6}
-:root[data-theme="light"] .dia-c-s0{fill:#6366f1;stroke:#6366f1}:root[data-theme="light"] .dia-c-s1{fill:#0891b2;stroke:#0891b2}:root[data-theme="light"] .dia-c-s2{fill:#7c3aed;stroke:#7c3aed}:root[data-theme="light"] .dia-c-tn{fill:#d97706;stroke:#d97706}:root[data-theme="light"] .dia-c-t1{fill:#db2777;stroke:#db2777}
-.dia-ic1{color:#93c5fd}.dia-fl{color:#22d3ee}
-:root[data-theme="light"] .dia-ic1{color:#3b82f6}:root[data-theme="light"] .dia-fl{color:#0891b2}
+.dia-c-s0{fill:#93a1c6;stroke:#93a1c6}.dia-c-s1{fill:#6cbccc;stroke:#6cbccc}.dia-c-s2{fill:#a3abe3;stroke:#a3abe3}.dia-c-tn{fill:#d9a85e;stroke:#d9a85e}.dia-c-t1{fill:#d58f78;stroke:#d58f78}
+:root[data-theme="light"] .dia-c-s0{fill:#5c6fa0;stroke:#5c6fa0}:root[data-theme="light"] .dia-c-s1{fill:#2f7d8f;stroke:#2f7d8f}:root[data-theme="light"] .dia-c-s2{fill:#5c66b3;stroke:#5c66b3}:root[data-theme="light"] .dia-c-tn{fill:#96621a;stroke:#96621a}:root[data-theme="light"] .dia-c-t1{fill:#a9553d;stroke:#a9553d}
+.dia-ic1{color:#93b6cc}.dia-fl{color:#6cbccc}
+:root[data-theme="light"] .dia-ic1{color:#4f7a96}:root[data-theme="light"] .dia-fl{color:#2f7d8f}
 .dia-spin-a{fill:none;stroke:var(--text);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .dia-muted{opacity:.85}
 .dia-ring{fill:none;stroke:var(--text-2);stroke-width:1.7;stroke-linejoin:round}
@@ -427,14 +427,14 @@ export const DIAGRAM_CSS = `
 .dia-hoop .dia-halo{fill-opacity:.12}
 .dia-spec{fill:currentColor;fill-opacity:.2;stroke:none}
 .dia-specline{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}
-.dia-t{color:#2dd4bf}:root[data-theme="light"] .dia-t{color:#0d9488}
+.dia-t{color:#74c29c}:root[data-theme="light"] .dia-t{color:#2f7468}
 .dia-holes{fill:var(--border-2)}
 .dia-frame{fill:var(--bg-2);stroke:var(--border-2);stroke-width:1}
 .dia-fhl{fill:currentColor;fill-opacity:.1;stroke:currentColor;stroke-width:2.2;opacity:0}
 .dia-tglow{fill:currentColor;opacity:.14}
 .dia-mol-s line{stroke-width:2}
 .dia-cdot{fill:var(--text-2)}
-.dia-sul{fill:#facc15}:root[data-theme="light"] .dia-sul{fill:#eab308}
+.dia-sul{fill:#d9b44a}:root[data-theme="light"] .dia-sul{fill:#b8901f}
 .dia-spin-s{stroke-width:2}
 .dia-bar{fill:none;stroke:var(--text-2);stroke-width:3;stroke-linecap:round;opacity:.75}
 .dia-bar.dia-p{stroke:currentColor}

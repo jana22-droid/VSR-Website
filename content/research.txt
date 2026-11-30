@@ -17,7 +17,7 @@ Tag: Enol–keto tautomerism
 Tag: Quantum dynamics
 ---
 Title: Ultrafast Intersystem Crossing in Organic Molecules
-Short: How singlets become triplets — through near-degenerate higher states.
+Short: How singlets become triplets through near-degenerate higher states.
 Text: Our interests are to identify the pathways involved in an indirect intersystem crossing in molecular systems. Naphthalene, perylenediimide and pyrene derivatives are the model systems currently under investigation to explore the role of near-degenerate higher singlet-triplet excited states.
 Figure: isc
 Caption: Indirect intersystem crossing via a near-degenerate higher triplet state (Tₙ), followed by internal conversion to T₁.

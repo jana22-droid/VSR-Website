@@ -267,7 +267,7 @@ export async function makeIcons(svg, site) {
   }
   // maskable icon: add safe padding
   await sharp(buf, { density: 300 }).resize(410, 410)
-    .extend({ top: 51, bottom: 51, left: 51, right: 51, background: '#070a1a' })
+    .extend({ top: 51, bottom: 51, left: 51, right: 51, background: '#0f1518' })
     .png().toFile(path.join(dir, 'icon-maskable-512.png'));
   return true;
 }

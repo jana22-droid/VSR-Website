@@ -83,7 +83,8 @@ function initials(name) {
   const last = w.length > 1 ? w[w.length - 1][0] : (w[0][1] || '');
   return (first + last).toUpperCase();
 }
-const hue = (s) => 190 + (parseInt(hash(s).slice(0, 6), 16) % 140);
+// avatar colour: a calm blue-green hue picked from the name (teal to steel blue)
+const hue = (s) => 175 + (parseInt(hash(s).slice(0, 6), 16) % 50);
 
 // ---------------------------------------------------------------------------
 async function main() {
@@ -460,7 +461,7 @@ async function main() {
   fs.writeFileSync(path.join(SITE, 'css/style.css'), css);
   const assets = {
     css: `css/style.css?v=${hash(css).slice(0, 8)}`, js: jsURL['app.js'],
-    preload: ['inter-latin-wght-normal.woff2', 'space-grotesk-latin-wght-normal.woff2'].filter((f) => fontURL[f]).map((f) => fontURL[f]),
+    preload: ['source-sans-3-latin-wght-normal.woff2', 'source-serif-4-latin-wght-normal.woff2'].filter((f) => fontURL[f]).map((f) => fontURL[f]),
   };
 
   // icons + manifest + social image
@@ -476,7 +477,7 @@ async function main() {
   fs.writeFileSync(path.join(SITE, 'manifest.webmanifest'), JSON.stringify({
     name: `${lab.name} · ${lab.institute}`, short_name: lab.short, description: plain(lab.intro).slice(0, 200),
     start_url: './', scope: './', display: 'standalone', orientation: 'any',
-    background_color: '#070a1a', theme_color: '#070a1a',
+    background_color: '#0f1518', theme_color: '#0f1518',
     icons: [
       { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
       ...(iconsOK ? [
@@ -564,7 +565,7 @@ async function buildFonts(dir, text) {
 function notFound(lab) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · ${lab.name.replace(/[<>&"]/g, '')}</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#070a1a;color:#eef1ff;font:16px/1.6 system-ui,sans-serif;text-align:center;padding:24px}a{color:#67e8f9}h1{font-size:clamp(2rem,6vw,3.5rem);margin:.2em 0;background:linear-gradient(120deg,#a78bfa,#22d3ee,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}</style>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1518;color:#e7e4dd;font:17px/1.6 system-ui,sans-serif;text-align:center;padding:24px}a{color:#86bfcc}h1{font:500 clamp(2rem,6vw,3.4rem)/1.1 Georgia,'Times New Roman',serif;margin:.2em 0;color:#e7e4dd}p:first-child{color:#d9a85e}</style>
 <script>
 (function(){var p=location.pathname.split('/').filter(Boolean);var base=/github\\.io$/.test(location.hostname)&&p.length?'/'+p[0]+'/':'/';
 document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('home');a.href=base;setTimeout(function(){location.replace(base)},4000);});})();

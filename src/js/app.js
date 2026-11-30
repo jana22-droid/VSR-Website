@@ -1,5 +1,5 @@
 // ===========================================================================
-//  VSR lab website — app shell
+//  VSR lab website: app shell
 //  Switching pages happens inside one document, so it is instant (no full
 //  page reload). Each page file carries its own content; the other pages are
 //  small "parts" fetched quietly in the background after the first page has
@@ -31,7 +31,7 @@ function isSlow() {
   const c = navigator.connection || {};
   return !!(c.saveData || /2g$/.test(c.effectiveType || '') || (c.downlink > 0 && c.downlink < 0.3));
 }
-const idle = (fn, delay = 0) => setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2500 }) : fn()), delay);
+const idle = (fn, delay = 0, wait = 2500) => setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: wait }) : fn()), delay);
 
 // ---------------------------------------------------------------------------
 //  Page parts: content of the pages that are not in this HTML file
@@ -94,7 +94,7 @@ function showFailed(key) {
   const el = pages[key];
   if (isLoaded(key) || el.hasAttribute('data-failed')) return;
   el.setAttribute('data-failed', '');
-  el.innerHTML = '<div class="container"><p class="empty" style="padding:40vh 0 0">This page could not be loaded — please check your internet connection. It will appear as soon as you are back online.</p></div>';
+  el.innerHTML = '<div class="container"><p class="empty" style="padding:40vh 0 0">This page could not be loaded. Please check your internet connection; it will appear as soon as you are back online.</p></div>';
 }
 window.addEventListener('online', () => { if (!isLoaded(current)) go(current, { push: false, hash: location.hash }); });
 
@@ -270,11 +270,11 @@ const themeMeta = $('meta[name="theme-color"]');
 function setTheme(t) {
   root.dataset.theme = t;
   try { localStorage.setItem('vsr-theme', t); } catch { /* private mode */ }
-  if (themeMeta) themeMeta.content = t === 'light' ? '#f5f6fd' : '#070a1a';
+  if (themeMeta) themeMeta.content = t === 'light' ? '#f6f4ef' : '#0f1518';
   emit('vsr:theme', { theme: t });
 }
 $$('[data-theme-toggle]').forEach((b) => b.addEventListener('click', () => setTheme(root.dataset.theme === 'light' ? 'dark' : 'light')));
-if (themeMeta) themeMeta.content = root.dataset.theme === 'light' ? '#f5f6fd' : '#070a1a';
+if (themeMeta) themeMeta.content = root.dataset.theme === 'light' ? '#f6f4ef' : '#0f1518';
 
 // ---------------------------------------------------------------------------
 //  Reveal on scroll · counters · pictures that wait until they are needed
@@ -345,23 +345,6 @@ function deferSetup(scope) {
   targets.forEach((t) => deferIO.observe(t));
 }
 
-// spotlight effect that follows the pointer on cards (at most once per frame)
-if (hoverable.matches) {
-  let last = null, raf = 0;
-  document.addEventListener('pointermove', (e) => {
-    last = e;
-    if (raf) return;
-    raf = requestAnimationFrame(() => {
-      raf = 0;
-      const c = last.target.closest && last.target.closest('.spot');
-      if (!c) return;
-      const r = c.getBoundingClientRect();
-      c.style.setProperty('--mx', `${last.clientX - r.left}px`);
-      c.style.setProperty('--my', `${last.clientY - r.top}px`);
-    });
-  }, { passive: true });
-}
-
 // ---------------------------------------------------------------------------
 //  Toast + clipboard
 // ---------------------------------------------------------------------------
@@ -395,7 +378,7 @@ document.addEventListener('click', async (e) => {
   if (!b) return;
   const li = b.closest('.pub');
   const ok = await copy(b.dataset.cite || (li ? citationOf(li) : ''));
-  toast(ok ? 'Citation copied to clipboard' : 'Could not copy — please select the text manually');
+  toast(ok ? 'Citation copied to clipboard' : 'Could not copy. Please select the text manually.');
 });
 
 // ---------------------------------------------------------------------------
@@ -814,7 +797,22 @@ function preparePages() {
   document.addEventListener('focusin', intent);
   if (isSlow()) return;
   const queue = ['research', 'people', 'publications', 'pi', 'alumni', 'collaborators', 'gallery', 'news', 'contact', 'funding', 'home'].filter((k) => pages[k] && !isLoaded(k));
-  const next = () => { const k = queue.shift(); if (k) fetchPart(k, true).then(() => idle(next)); };
+  const ready = [];
+  // Build fetched pages (still hidden) while the browser has nothing else to do and the visitor is
+  // not scrolling, so a later tap only has to show them: no long frame in the middle of the transition.
+  let lastScroll = 0;
+  window.addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
+  const build = (deadline) => {
+    if (!ready.length) return;
+    if (performance.now() - lastScroll < 800 || (deadline && deadline.timeRemaining() < 12 && !deadline.didTimeout)) { idle(build, 150, 900); return; }
+    const k = ready.shift();
+    if (!isLoaded(k) && k !== current) ensure(k);
+    if (ready.length) idle(build, 120, 900);
+  };
+  const next = () => {
+    const k = queue.shift();
+    if (k) fetchPart(k, true).then((html) => { if (html) { ready.push(k); if (ready.length === 1) idle(build, 150, 900); } idle(next); });
+  };
   const begin = () => idle(next, 600);
   if (document.readyState === 'complete') begin(); else window.addEventListener('load', begin, { once: true });
 }
