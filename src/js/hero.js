@@ -1,18 +1,22 @@
 // ===========================================================================
 //  Hero scene: a rotating [8]cycloparaphenylene nanohoop (ball-and-stick, 3D)
-//  with small aromatic molecules drifting in depth. Photons (violet) strike the
-//  hoop, the excitation spreads around the ring, and the molecule relaxes by
-//  emitting light (cyan = fluorescence, pink = phosphorescence).
+//  with small aromatic molecules drifting in depth. Photons (in the theme's glow
+//  colour) strike the hoop, the excitation spreads around the ring, and the
+//  molecule relaxes by emitting light (cool = fluorescence, warm = phosphorescence).
 //  Drag to turn the hoop, tap to fire a photon.
-//  Pure Canvas 2D with pre-rendered sprites → smooth on phones and laptops.
+//  Pure Canvas 2D. Atoms and bonds are shaded once, pixel by pixel, like a small
+//  studio render (key and fill light, glossy highlight, softbox reflection,
+//  Fresnel edge, rim light in the theme colour), then only copied each frame,
+//  so it looks rendered but costs no more than flat sprites.
 //  The molecule is always placed beside/above the text, never behind it.
 // ===========================================================================
 
 const TAU = Math.PI * 2;
+// albedo in linear light: glossy graphite carbon, white hydrogen, red oxygen (the usual ball-and-stick colours)
 const ELEM = {
-  C: { r: 0.36, dark: ['#e3ecef', '#8fb0c0', '#3f6576', '#16262e'], light: ['#f0f4f5', '#7fa4b4', '#335c6c', '#16303a'] },
-  H: { r: 0.22, dark: ['#ffffff', '#eceae4', '#b7bdbd', '#5e6869'], light: ['#ffffff', '#e8e6e0', '#a7afb0', '#4f5a5c'] },
-  O: { r: 0.34, dark: ['#fbe5de', '#d98a74', '#a24e3a', '#4a1d13'], light: ['#fbe5de', '#cf7b67', '#9b4634', '#4a1d13'] },
+  C: { r: 0.36, albedo: [0.085, 0.088, 0.1] },
+  H: { r: 0.22, albedo: [0.82, 0.82, 0.85] },
+  O: { r: 0.34, albedo: [0.62, 0.05, 0.035] },
 };
 
 // ---------------------------------------------------------------- geometry --
@@ -90,24 +94,79 @@ function pah(cells, extras = {}) {
   return { atoms, bonds, radius: rad + 0.6 };
 }
 
-// ----------------------------------------------------------------- sprites --
-function sphereSprite(colors, size) {
+// each bond starts and ends where it leaves the spheres of its atoms (fractions of its length),
+// so a bond pointing at the viewer comes out of the sphere's surface instead of being painted across it
+function bondEnds(mol) {
+  for (const b of mol.bonds) {
+    const P = mol.atoms[b[0]].p, Q = mol.atoms[b[1]].p, L = Math.hypot(P[0] - Q[0], P[1] - Q[1], P[2] - Q[2]);
+    b.fa = Math.min(0.45, (ELEM[mol.atoms[b[0]].el].r * 1.15 * 0.92) / L);
+    b.fb = Math.min(0.45, (ELEM[mol.atoms[b[1]].el].r * 1.15 * 0.92) / L);
+  }
+  return mol;
+}
+
+// ----------------------------------------------------------------- shading --
+// A tiny offline "renderer": every pixel of an atom or bond gets a surface normal and is lit
+// like a studio shot. Screen y points down, the viewer looks along -z.
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+const KEY = unit([-0.55, -0.62, 0.56]);   // main light, top left
+const FILL = unit([0.78, 0.18, 0.6]);     // soft fill from the right
+const HALF = unit([KEY[0], KEY[1], KEY[2] + 1]);
+const BOX = unit([-0.4, -0.6, 0.69]);     // the softbox seen in reflections
+const srgb = (v) => Math.round(255 * Math.pow(clamp01(v / (1 + 0.15 * v)), 1 / 2.2)); // soft roll-off, then gamma
+function shade(nx, ny, nz, albedo, rim, out) {
+  const ndl = Math.max(0, nx * KEY[0] + ny * KEY[1] + nz * KEY[2]);
+  const ndf = Math.max(0, nx * FILL[0] + ny * FILL[1] + nz * FILL[2]);
+  const ndh = Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]);
+  const ndv = Math.max(0, nz);
+  const fres = 0.04 + 0.96 * Math.pow(1 - ndv, 5);                    // glossy plastic (Schlick)
+  const rx = 2 * ndv * nx, ry = 2 * ndv * ny, rz = 2 * ndv * nz - 1;   // reflected view ray
+  const box = Math.pow(clamp01((rx * BOX[0] + ry * BOX[1] + rz * BOX[2] - 0.8) / 0.16), 1.6);
+  const env = 0.06 + 0.2 * clamp01(-ry) + 5 * box;                     // bright above, dark floor, softbox
+  const ao = 0.7 + 0.3 * ndv;                                           // a little occlusion towards the edge
+  const diff = (0.05 + 0.95 * ndl + 0.2 * ndf) * ao;
+  const spec = 1.25 * Math.pow(ndh, 110) + 0.1 * Math.pow(ndh, 9);
+  const rimF = 0.5 * Math.pow(1 - ndv, 3);
+  for (let i = 0; i < 3; i++) out[i] = albedo[i] * diff + spec + fres * env + rim[i] * rimF;
+  return out;
+}
+function bakeSphere(albedo, size, rim) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d');
-  const r = size / 2;
-  const grd = g.createRadialGradient(r * 0.68, r * 0.62, r * 0.05, r, r, r);
-  grd.addColorStop(0, colors[0]); grd.addColorStop(0.32, colors[1]); grd.addColorStop(0.78, colors[2]); grd.addColorStop(1, colors[3]);
-  g.fillStyle = grd;
-  g.beginPath(); g.arc(r, r, r * 0.98, 0, TAU); g.fill();
-  const rim = g.createRadialGradient(r * 1.25, r * 1.35, r * 0.2, r, r, r);
-  rim.addColorStop(0.7, 'rgba(169,208,217,0)'); rim.addColorStop(1, 'rgba(169,208,217,0.3)');
-  g.fillStyle = rim;
-  g.beginPath(); g.arc(r, r, r * 0.98, 0, TAU); g.fill();
-  const sp = g.createRadialGradient(r * 0.62, r * 0.55, 0, r * 0.62, r * 0.55, r * 0.38);
-  sp.addColorStop(0, 'rgba(255,255,255,0.95)'); sp.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = sp;
-  g.beginPath(); g.arc(r * 0.62, r * 0.55, r * 0.38, 0, TAU); g.fill();
+  const img = g.createImageData(size, size), d = img.data, col = [0, 0, 0];
+  const R = size / 2 - 1, mid = size / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5 - mid) / R, dy = (y + 0.5 - mid) / R, r2 = dx * dx + dy * dy;
+      const cover = clamp01((1 - Math.sqrt(r2)) * R + 0.5);             // anti-aliased edge
+      if (cover <= 0) continue;
+      shade(dx, dy, Math.sqrt(Math.max(0, 1 - r2)), albedo, rim, col);
+      const i = (y * size + x) * 4;
+      d[i] = srgb(col[0]); d[i + 1] = srgb(col[1]); d[i + 2] = srgb(col[2]); d[i + 3] = Math.round(cover * 255);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+// a bond: a lit cylinder seen from the side (drawn stretched and rotated onto each bond)
+function bakeBond(albedo, h, rim) {
+  const w = 4, c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const img = g.createImageData(w, h), d = img.data, col = [0, 0, 0];
+  const half = h / 2 - 0.75;
+  for (let y = 0; y < h; y++) {
+    const v = (y + 0.5 - h / 2) / half, cover = clamp01((1 - Math.abs(v)) * half + 0.5);
+    if (cover <= 0) continue;
+    shade(0, v, Math.sqrt(Math.max(0, 1 - v * v)), albedo, rim, col);
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      d[i] = srgb(col[0]); d[i + 1] = srgb(col[1]); d[i + 2] = srgb(col[2]); d[i + 3] = Math.round(cover * 255);
+    }
+  }
+  g.putImageData(img, 0, 0);
   return c;
 }
 function glowSprite(rgb, size) {
@@ -140,6 +199,12 @@ export function initHero(canvas) {
   const root = document.documentElement;
   const hero = canvas.closest('[data-hero]') || canvas.parentElement;
   const copy = hero.querySelector('.hero-copy');
+  // glow colour of the site theme (white or a single accent), read from the CSS
+  const glowRGB = () => {
+    const v = getComputedStyle(root).getPropertyValue('--glow-rgb').trim().replace(/\s+/g, '');
+    return /^\d{1,3},\d{1,3},\d{1,3}$/.test(v) ? v : '255,255,255';
+  };
+  let G = glowRGB();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const coarse = matchMedia('(pointer: coarse)').matches;
   let theme = root.dataset.theme === 'light' ? 'light' : 'dark';
@@ -147,12 +212,12 @@ export function initHero(canvas) {
   let quality = coarse || (navigator.hardwareConcurrency || 4) <= 4 ? 1 : 2;
   const frameTimes = [];
 
-  const hoop = cpp(8);
+  const hoop = bondEnds(cpp(8));
   const smallDefs = [
-    { mol: pah([[0, 0], [1, 0]], { 0: 'OH' }), d: [0.56, 0.12], m: [0.11, 0.3], z: 0.55, s: 0.45, spin: 0.25 },
-    { mol: pah([[0, 0], [1, 0], [0, 1], [1, 1]]), d: [0.95, 0.15], m: [0.9, 0.86], z: 0.35, s: 0.4, spin: -0.18 },
-    { mol: pah([[0, 0], [1, 0], [2, 0]], { 4: 'O', 5: 'O' }), d: [0.58, 0.9], m: null, z: 0.45, s: 0.42, spin: 0.15 },
-    { mol: pah([[0, 0]]), d: [0.96, 0.8], m: null, z: 0.25, s: 0.55, spin: -0.3 },
+    { mol: bondEnds(pah([[0, 0], [1, 0]], { 0: 'OH' })), d: [0.56, 0.12], m: [0.11, 0.3], z: 0.55, s: 0.45, spin: 0.25 },
+    { mol: bondEnds(pah([[0, 0], [1, 0], [0, 1], [1, 1]])), d: [0.95, 0.15], m: [0.9, 0.86], z: 0.35, s: 0.4, spin: -0.18 },
+    { mol: bondEnds(pah([[0, 0], [1, 0], [2, 0]], { 4: 'O', 5: 'O' })), d: [0.58, 0.9], m: null, z: 0.45, s: 0.42, spin: 0.15 },
+    { mol: bondEnds(pah([[0, 0]])), d: [0.96, 0.8], m: null, z: 0.25, s: 0.55, spin: -0.3 },
   ];
   smallDefs.forEach((m, i) => { m.yaw = i; m.pitch = 0.6 * i; m.phase = i * 1.7; });
 
@@ -165,14 +230,19 @@ export function initHero(canvas) {
     }));
   }
 
-  let sprites = {}, glowC, glowP, glowV;
+  // glowC: excitation on the ring · glowV: incoming photon · glowF / glowP: fluorescence (cool) and
+  // phosphorescence (warm), kept faintly tinted so the two kinds of emitted light stay distinguishable
+  let sprites = {}, bondTex = {}, glowC, glowP, glowV, glowF;
   function buildSprites() {
     const size = Math.round(64 * dpr);
-    sprites = {};
-    for (const [k, v] of Object.entries(ELEM)) sprites[k] = sphereSprite(theme === 'light' ? v.light : v.dark, size);
-    glowC = glowSprite(theme === 'light' ? '31,107,125' : '121,182,196', size);
-    glowP = glowSprite(theme === 'light' ? '150,98,26' : '217,168,94', size);
-    glowV = glowSprite(theme === 'light' ? '92,102,179' : '150,160,220', size);
+    // rim light in the theme's glow colour, so the molecule sits in the page's light
+    const rim = G.split(',').map((v) => Math.pow(+v / 255, 2.2) * (theme === 'light' ? 0.35 : 0.55));
+    sprites = {}; bondTex = {};
+    for (const [k, v] of Object.entries(ELEM)) { sprites[k] = bakeSphere(v.albedo, size, rim); bondTex[k] = bakeBond(v.albedo, Math.round(24 * dpr), rim); }
+    glowC = glowSprite(G, size);
+    glowV = glowSprite(G, size);
+    glowF = glowSprite(theme === 'light' ? '52,72,112' : '200,220,255', size);
+    glowP = glowSprite(theme === 'light' ? '122,82,48' : '255,214,170', size);
   }
 
   // state
@@ -272,11 +342,18 @@ export function initHero(canvas) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
   }
-  function bondPair(p, q, w, alpha, dark, light) {
-    ctx.globalAlpha = alpha; ctx.strokeStyle = dark; ctx.lineWidth = w;
-    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
-    ctx.globalAlpha = alpha * 0.8; ctx.strokeStyle = light; ctx.lineWidth = w * 0.4;
-    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+  // a shaded cylinder from p to q, each half in the colour of its atom; its lit side always faces the key light
+  function bond(p, q, w, alpha, elA, elB, fa, fb) {
+    const dx = q.x - p.x, dy = q.y - p.y, L = Math.hypot(dx, dy);
+    if (L < 0.5) return;
+    const c = dx / L, s = dy / L, f = dy * KEY[0] - dx * KEY[1] < 0 ? -1 : 1;
+    const x0 = L * fa, x1 = L * (1 - fb), mid = L / 2;  // from sphere surface to sphere surface
+    if (x1 - x0 < 0.5) return;
+    ctx.globalAlpha = alpha;
+    ctx.setTransform(dpr * c, dpr * s, -dpr * s * f, dpr * c * f, dpr * p.x, dpr * p.y);
+    if (elA === elB) ctx.drawImage(bondTex[elA], x0, -w / 2, x1 - x0, w); // most bonds: one piece
+    else { ctx.drawImage(bondTex[elA], x0, -w / 2, mid - x0 + 0.6, w); ctx.drawImage(bondTex[elB], mid, -w / 2, x1 - mid, w); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   function drawSmall(sm, dt) {
@@ -291,12 +368,12 @@ export function initHero(canvas) {
     for (const b of sm.mol.bonds) list.push({ z: (pts[b[0]].z + pts[b[1]].z) / 2 + 0.01, b });
     pts.forEach((p, i) => list.push({ z: p.z, i }));
     list.sort((a, b) => b.z - a.z);
-    const alpha = T(0.3 + 0.4 * sm.z, 0.22 + 0.3 * sm.z);
-    const dk = T('#1f343d', '#b7c7cc'), lt = T('#8fb6c3', '#3f6c7c');
+    const alpha = T(0.32 + 0.4 * sm.z, 0.26 + 0.34 * sm.z);
+    const at = sm.mol.atoms;
     for (const it of list) {
       if (it.b) {
         const p = pts[it.b[0]], q = pts[it.b[1]];
-        bondPair(p, q, sc * 0.18 * ((p.s + q.s) / 2) * (it.b[2] === 0 ? 0.75 : 1), alpha, dk, lt);
+        bond(p, q, sc * 0.2 * ((p.s + q.s) / 2) * (it.b[2] === 0 ? 0.75 : 1), alpha, at[it.b[0]].el, at[it.b[1]].el, it.b.fa, it.b.fb);
       } else {
         const p = pts[it.i], r = ELEM[sm.mol.atoms[it.i].el].r * sc * p.s * 1.15;
         ctx.globalAlpha = alpha;
@@ -314,7 +391,7 @@ export function initHero(canvas) {
     ctx.lineCap = 'round';
 
     // dust
-    const dustCol = T('200,214,218', '47,91,104');
+    const dustCol = T('222,222,230', '60,60,72');
     for (const d of dust) {
       d.x = (d.x + d.vx * dt + 1) % 1; d.y = (d.y + d.vy * dt + 1) % 1;
       const a = (0.25 + 0.55 * d.z) * (0.6 + 0.4 * Math.sin(time * 1.3 + d.tw)) * T(0.8, 0.35);
@@ -346,13 +423,13 @@ export function initHero(canvas) {
 
     for (const it of items) it.z = it.b ? (proj[it.b[0]].z + proj[it.b[1]].z) / 2 + 0.02 : proj[it.i].z;
     items.sort((a, b) => b.z - a.z);
-    const zr = hoop.radius;
-    const dk = T('#1c3039', '#b3c5cb'), lt = T('#93bccb', '#3b6879');
+    const zr = hoop.radius, ha = hoop.atoms;
     for (const it of items) {
-      const depth = 0.5 + 0.5 * (1 - (it.z + zr) / (2 * zr));
+      // far side slightly faded into the background (depth haze), near side solid
+      const depth = 0.8 + 0.2 * (1 - (it.z + zr) / (2 * zr));
       if (it.b) {
         const p = proj[it.b[0]], q = proj[it.b[1]];
-        bondPair(p, q, scale * 0.2 * ((p.s + q.s) / 2) * (it.b[2] === 0 ? 0.72 : 1), depth, dk, lt);
+        bond(p, q, scale * 0.24 * ((p.s + q.s) / 2) * (it.b[2] === 0 ? 0.72 : 1), depth, ha[it.b[0]].el, ha[it.b[1]].el, it.b.fa, it.b.fb);
       } else {
         const a = hoop.atoms[it.i], p = proj[it.i];
         const r = ELEM[a.el].r * scale * p.s * 1.15;
@@ -381,7 +458,7 @@ export function initHero(canvas) {
         const tgt = proj[hoop.rings[ph.ring].ids[0]];
         const f = Math.min(1, ph.t), e = f * f * (3 - 2 * f), tl = Math.max(0, e - 0.35);
         const hx = ph.x0 + (tgt.x - ph.x0) * e, hy = ph.y0 + (tgt.y - ph.y0) * e;
-        drawWave(ph.x0 + (tgt.x - ph.x0) * tl, ph.y0 + (tgt.y - ph.y0) * tl, hx, hy, T('#aab2e6', '#5c66b3'), 0.95, 7, ph.phase - time * 18, 2.2);
+        drawWave(ph.x0 + (tgt.x - ph.x0) * tl, ph.y0 + (tgt.y - ph.y0) * tl, hx, hy, `rgb(${G})`, 0.95, 7, ph.phase - time * 18, 2.2);
         glow(glowV, hx, hy, 16, 0.9);
         if (ph.t >= 1) {
           excite[ph.ring] = Math.min(2.2, excite[ph.ring] + 1.6);
@@ -394,8 +471,8 @@ export function initHero(canvas) {
         const hx = ph.x0 + ph.dx * L * f, hy = ph.y0 + ph.dy * L * f;
         const tf = Math.max(0, f - 0.25);
         const fade = 1 - f;
-        drawWave(ph.x0 + ph.dx * L * tf, ph.y0 + ph.dy * L * tf, hx, hy, ph.kind === 'fl' ? T('#8cc8d4', '#1f6b7d') : T('#e2b27a', '#96621a'), fade, 6, ph.phase - time * 16, 2);
-        glow(ph.kind === 'fl' ? glowC : glowP, hx, hy, 14, fade);
+        drawWave(ph.x0 + ph.dx * L * tf, ph.y0 + ph.dy * L * tf, hx, hy, ph.kind === 'fl' ? T('#c8dcff', '#3a4c70') : T('#ffd6aa', '#7a5230'), fade, 6, ph.phase - time * 16, 2);
+        glow(ph.kind === 'fl' ? glowF : glowP, hx, hy, 14, fade);
         if (ph.t >= 1) photons.splice(i, 1);
       }
     }
@@ -475,7 +552,7 @@ export function initHero(canvas) {
   io.observe(canvas);
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
   window.addEventListener('vsr:route', (e) => (e.detail.key === 'home' ? (layout(), start()) : stop()));
-  window.addEventListener('vsr:theme', (e) => { theme = e.detail.theme; buildSprites(); if (!running) frame(0); });
+  window.addEventListener('vsr:theme', (e) => { theme = e.detail.theme; G = glowRGB(); buildSprites(); if (!running) frame(0); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layout());
 
   layout();

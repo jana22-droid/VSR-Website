@@ -83,7 +83,7 @@ function initials(name) {
   const last = w.length > 1 ? w[w.length - 1][0] : (w[0][1] || '');
   return (first + last).toUpperCase();
 }
-// avatar colour: a calm blue-green hue picked from the name (teal to steel blue)
+// avatar shade: a hue picked from the name (shown almost grey, so the avatars still differ a little)
 const hue = (s) => 175 + (parseInt(hash(s).slice(0, 6), 16) % 50);
 
 // ---------------------------------------------------------------------------
@@ -477,7 +477,7 @@ async function main() {
   fs.writeFileSync(path.join(SITE, 'manifest.webmanifest'), JSON.stringify({
     name: `${lab.name} · ${lab.institute}`, short_name: lab.short, description: plain(lab.intro).slice(0, 200),
     start_url: './', scope: './', display: 'standalone', orientation: 'any',
-    background_color: '#0f1518', theme_color: '#0f1518',
+    background_color: '#0a0a0b', theme_color: '#0a0a0b',
     icons: [
       { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
       ...(iconsOK ? [
@@ -565,7 +565,11 @@ async function buildFonts(dir, text) {
 function notFound(lab) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · ${lab.name.replace(/[<>&"]/g, '')}</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1518;color:#e7e4dd;font:17px/1.6 system-ui,sans-serif;text-align:center;padding:24px}a{color:#86bfcc}h1{font:500 clamp(2rem,6vw,3.4rem)/1.1 Georgia,'Times New Roman',serif;margin:.2em 0;color:#e7e4dd}p:first-child{color:#d9a85e}</style>
+<style>:root{--bg:#0a0a0b;--text:#f2f2f3;--muted:#8e8e96;--glow:96,138,255;--btn:#3866fb}:root.light{--bg:#f4f4f5;--text:#0e0e10;--muted:#64646c;--glow:37,84,235;--btn:#2554eb}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(60vmax 60vmax at 70% 30%,rgba(var(--glow),.14),transparent 60%),var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:center;padding:24px}
+h1{font:500 clamp(2rem,6vw,3.4rem)/1.1 Georgia,'Times New Roman',serif;margin:.2em 0;text-shadow:0 0 24px rgba(var(--glow),.45)}p{color:var(--muted)}p:first-child{color:rgb(var(--glow));font-weight:600}
+a{display:inline-block;margin-top:8px;padding:.75em 1.4em;border-radius:999px;background:var(--btn);color:#fff;font-weight:600;text-decoration:none;box-shadow:0 0 0 1px rgba(var(--glow),.3),0 0 16px rgba(var(--glow),.3)}</style>
+<script>try{if(localStorage.getItem('vsr-theme')==='light')document.documentElement.className='light';}catch(e){}</script>
 <script>
 (function(){var p=location.pathname.split('/').filter(Boolean);var base=/github\\.io$/.test(location.hostname)&&p.length?'/'+p[0]+'/':'/';
 document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('home');a.href=base;setTimeout(function(){location.replace(base)},4000);});})();

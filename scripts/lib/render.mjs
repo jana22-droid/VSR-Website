@@ -119,7 +119,7 @@ export function layout(d, route, body, assets) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(plain(desc)).slice(0, 300)}">
-<meta name="theme-color" content="#0f1518">
+<meta name="theme-color" content="#0a0a0b">
 <meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -138,7 +138,7 @@ ${assets.preload.map((f) => `<link rel="preload" href="${f}" as="font" type="fon
 </head>
 <body>
 <a class="skip-link" href="${r.path}#main" data-skip>Skip to content</a>
-<div class="backdrop" aria-hidden="true"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div><div class="grid-lines"></div></div>
+<div class="backdrop" aria-hidden="true"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div></div>
 <header class="topbar" data-topbar>
   <a class="brand" ${link('home')} aria-label="${esc(d.lab.name)}, home">
     ${logoMark()}
@@ -283,7 +283,7 @@ function pageHome(d) {
     <div class="hero-copy">
       <p class="eyebrow hero-eyebrow">${esc(L.group)}, ${esc(L.institute)}</p>
       <h1 class="hero-title">${headline}</h1>
-      <p class="hero-lead">${rich(L.intro)}</p>
+      <p class="hero-lead">${softHyphens(rich(L.intro))}</p>
       <div class="hero-cta">
         <a class="btn btn-primary" ${link('research')}>Explore our research ${icon('arrow')}</a>
         <a class="btn btn-ghost" ${link('people')}>Meet the team</a>
@@ -411,6 +411,13 @@ ${covers.length ? `<section class="block covers-block" aria-labelledby="h-covers
 `, 'page-home');
 }
 
+// Soft hyphens in very long words, so justified lines can break them instead of stretching the gaps
+// (browsers also hyphenate by themselves where they can; this covers the ones that can't).
+const HYPHENATE = { Thiruvananthapuram: 'Thiru\u00advanan\u00adtha\u00adpuram', photoexcited: 'photo\u00adexcited', femtoseconds: 'femto\u00adseconds' };
+function softHyphens(html) {
+  return String(html).replace(/\b(Thiruvananthapuram|photoexcited|femtoseconds)\b/g, (w) => HYPHENATE[w]);
+}
+
 function firstSentences(s, n) {
   // protect abbreviations such as "Prof." and "Dr." so they don't end a sentence
   const ABBR = /\b(Prof|Dr|Mr|Ms|Mrs|St|Sr|Jr|vs|e\.g|i\.e|etc|al|No|Fig|Ph\.D|M\.Sc|B\.Sc)\./g;
@@ -435,19 +442,19 @@ function joinCard(d) {
 }
 
 export const JAB_STEPS = [
-  { key: 'abs', name: 'Absorption', time: '~10⁻¹⁵ s', color: '#8b95d6', text: 'A photon lifts the molecule from its ground state S₀ to an excited singlet state (S₁ or S₂).' },
-  { key: 'ic', name: 'Internal conversion', time: '10⁻¹⁴ – 10⁻¹¹ s', color: '#7fa3bd', text: 'Radiationless relaxation between states of the same spin, for example S₂ → S₁, often through conical intersections.' },
-  { key: 'esipt', name: 'ESIPT', time: '10⁻¹⁴ – 10⁻¹³ s', color: '#5ba99c', text: 'Excited-state intramolecular proton transfer: a proton hops across a hydrogen bond, turning the enol (E*) into the keto tautomer (K*).' },
-  { key: 'isc', name: 'Intersystem crossing', time: '10⁻¹² – 10⁻⁸ s', color: '#c9974b', text: 'Spin–orbit coupling flips an electron spin and the molecule crosses into the triplet manifold, often via a higher Tₙ state.' },
-  { key: 'fl', name: 'Fluorescence', time: '10⁻⁹ – 10⁻⁷ s', color: '#57a9bb', text: 'Light emitted from the lowest excited singlet; emission from both E* and K* gives dual fluorescence.' },
-  { key: 'ph', name: 'Phosphorescence', time: '10⁻⁶ – 10² s', color: '#c97c64', text: 'Slow, spin-forbidden emission from the lowest triplet state T₁.' },
+  { key: 'abs', name: 'Absorption', time: '~10⁻¹⁵ s', color: '#a78bfa', text: 'A photon lifts the molecule from its ground state S₀ to an excited singlet state (S₁ or S₂).' },
+  { key: 'ic', name: 'Internal conversion', time: '10⁻¹⁴ – 10⁻¹¹ s', color: '#93c5fd', text: 'Radiationless relaxation between states of the same spin, for example S₂ → S₁, often through conical intersections.' },
+  { key: 'esipt', name: 'ESIPT', time: '10⁻¹⁴ – 10⁻¹³ s', color: '#2dd4bf', text: 'Excited-state intramolecular proton transfer: a proton hops across a hydrogen bond, turning the enol (E*) into the keto tautomer (K*).' },
+  { key: 'isc', name: 'Intersystem crossing', time: '10⁻¹² – 10⁻⁸ s', color: '#fbbf24', text: 'Spin–orbit coupling flips an electron spin and the molecule crosses into the triplet manifold, often via a higher Tₙ state.' },
+  { key: 'fl', name: 'Fluorescence', time: '10⁻⁹ – 10⁻⁷ s', color: '#22d3ee', text: 'Light emitted from the lowest excited singlet; emission from both E* and K* gives dual fluorescence.' },
+  { key: 'ph', name: 'Phosphorescence', time: '10⁻⁶ – 10² s', color: '#f472b6', text: 'Slow, spin-forbidden emission from the lowest triplet state T₁.' },
 ];
 
 function newsCard(n, i, mini = false) {
   const kindIcon = { cover: 'sparkles', award: 'award', paper: 'book', people: 'users', event: 'calendar' }[n.kind] || 'news';
   return `<article class="news-card${mini ? ' news-card-mini' : ''} reveal" style="--i:${i}">
   ${n.image && !mini ? `<button type="button" class="news-img"${lightboxAttrs(n.image, n.title)} data-group="news">${pic(n.image, { alt: n.title, sizes: '(min-width: 900px) 200px, 40vw' })}</button>` : ''}
-  ${n.image && mini ? `<div class="news-thumb">${pic(n.image, { alt: '', sizes: '72px' })}</div>` : `<span class="news-ic news-ic-${esc(n.kind || 'news')}">${icon(kindIcon)}</span>`}
+  ${n.image && mini ? `<div class="news-thumb">${pic(n.image, { alt: '', sizes: '72px', defer: true })}<noscript>${pic(n.image, { alt: '', sizes: '72px' })}</noscript></div>` : `<span class="news-ic news-ic-${esc(n.kind || 'news')}">${icon(kindIcon)}</span>`}
   <div class="news-body">
     <p class="news-date">${esc(n.date)}</p>
     <h3 class="news-title">${rich(n.title)}</h3>
@@ -493,7 +500,7 @@ function pageResearch(d) {
       <div class="ts-bands">
         ${JAB_STEPS.map((s) => {
           const [a, b] = TS_RANGE[s.key];
-          return `<button type="button" class="ts-band${s.key === 'esipt' ? ' is-active' : ''}" style="--a:${a};--b:${b};--c:${s.color}" data-ts="${s.key}" data-text="${esc(`${s.name} (${s.time}): ${s.text}`)}"><span>${s.name}</span></button>`;
+          return `<button type="button" class="ts-band${s.key === 'esipt' ? ' is-active' : ''}${b > 12 ? ' ts-band-end' : ''}" style="--a:${a};--b:${b};--c:${s.color}" data-ts="${s.key}" data-text="${esc(`${s.name} (${s.time}): ${s.text}`)}"><span>${s.name}</span></button>`;
         }).join('')}
       </div>
       <p class="ts-info" data-ts-info>${esc(`${JAB_STEPS[2].name} (${JAB_STEPS[2].time}): ${JAB_STEPS[2].text}`)}</p>
