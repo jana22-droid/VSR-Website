@@ -11,9 +11,9 @@ import { diagram, DIAGRAM_CSS } from './diagrams.mjs';
 export const ROUTES = {
   home: { path: './', title: 'Home', nav: 'home' },
   research: { path: 'research/', title: 'Research', nav: 'research' },
-  funding: { path: 'funding/', title: 'Funding & Facilities', nav: 'research' },
+  funding: { path: 'funding/', title: 'Funding & Facilities', tiny: 'Funding', nav: 'research' },
   people: { path: 'people/', title: 'People', nav: 'people' },
-  pi: { path: 'pi/', title: 'Principal Investigator', nav: 'people' },
+  pi: { path: 'pi/', title: 'Principal Investigator', tiny: 'PI', nav: 'people' },
   alumni: { path: 'alumni/', title: 'Alumni', nav: 'people' },
   publications: { path: 'publications/', title: 'Publications', nav: 'publications' },
   collaborators: { path: 'collaborators/', title: 'Collaborators', nav: 'collaborators' },
@@ -249,7 +249,7 @@ function section(id, inner, cls = '') {
     key: id,
     inner: `\n${inner}\n`,
     // active: shown in this file · part: address of the content when it is loaded later
-    tag: (active, part = '') => `<section class="page${cls ? ' ' + cls : ''}" data-page="${id}" aria-label="${esc(ROUTES[id].title)}" ${active ? 'data-active' : 'hidden'}${part ? ` data-part="${esc(part)}"` : ''} data-doc-title="${esc(docTitle(id, LABNAME))}" data-short="${esc(ROUTES[id].title)}">`,
+    tag: (active, part = '') => `<section class="page${cls ? ' ' + cls : ''}" data-page="${id}" aria-label="${esc(ROUTES[id].title)}" ${active ? 'data-active' : 'hidden'}${part ? ` data-part="${esc(part)}"` : ''} data-doc-title="${esc(docTitle(id, LABNAME))}" data-short="${esc(ROUTES[id].title)}"${ROUTES[id].tiny ? ` data-tiny="${esc(ROUTES[id].tiny)}"` : ''}>`,
   };
 }
 
@@ -799,6 +799,17 @@ function pagePublications(d) {
 </div>`);
 }
 
+// "Invited article on special topic: X" -> a short pill (Invited article) and a plain line (Special topic: X);
+// any other short note is a pill, a long one a plain line, so no long sentence is squeezed into a pill
+function pubNote(note) {
+  if (!note || /cover art/i.test(note)) return '';
+  const m = note.match(/^(invited (?:article|review|paper|contribution))\b\s*(?:,|:|\bon\b|\bfor\b|\bin\b)?\s*(.*)$/i);
+  const label = m ? m[1] : note.length <= 32 ? note : '';
+  let rest = (m ? m[2] : label ? '' : note).trim();
+  if (rest) rest = rest[0].toUpperCase() + rest.slice(1);
+  return `${label ? `<span class="tag">${rich(label)}</span>` : ''}${rest ? `<span class="pub-note">${rich(rest)}</span>` : ''}`;
+}
+
 function pubItem(p, d) {
   const venue = `<i>${esc(p.journal)}</i>${p.volume ? ` <b>${esc(p.volume)}</b>` : ''}${p.issue ? `(${esc(p.issue)})` : ''}${p.pages ? `, ${esc(p.pages)}` : ''} (${esc(p.year)})`;
   const corr = /(Vennapusa|Sivaranjana Reddy|V\. S\. Reddy)[^,]*\*/.test(p.authors);
@@ -808,7 +819,7 @@ function pubItem(p, d) {
     <h4 class="pub-title">${p.doi ? `<a href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">${rich(p.title)}</a>` : rich(p.title)}</h4>
     <p class="pub-authors">${highlightAuthors(p.authors, d.groupAuthorNames)}</p>
     <p class="pub-venue">${venue}</p>
-    ${p.note || p.cover || p.type === 'Book chapter' ? `<p class="pub-tags">${p.cover ? `<span class="tag tag-cover">${icon('sparkles')} Cover art</span>` : ''}${p.type === 'Book chapter' ? '<span class="tag">Book chapter</span>' : ''}${p.note && !/cover art/i.test(p.note) ? `<span class="tag">${rich(p.note)}</span>` : ''}</p>` : ''}
+    ${p.note || p.cover || p.type === 'Book chapter' ? `<p class="pub-tags">${p.cover ? `<span class="tag tag-cover">${icon('sparkles')} Cover art</span>` : ''}${p.type === 'Book chapter' ? '<span class="tag">Book chapter</span>' : ''}${pubNote(p.note)}</p>` : ''}
     <div class="pub-actions">
       ${p.doi ? `<a class="mini-btn" href="https://doi.org/${esc(p.doi)}" target="_blank" rel="noopener">${icon('external')} DOI</a>` : ''}
       <button type="button" class="mini-btn" data-cite>${icon('copy')} Cite</button>
