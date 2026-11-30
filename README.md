@@ -6,13 +6,13 @@ School of Chemistry, IISER Thiruvananthapuram.
 **Live site:** https://jana22-droid.github.io/VSR-Website/ (after the one-time setup below)
 
 * Instant page switching (all pages are pre-loaded; no waiting between pages)
-* Animated 3D nanohoop molecule with photon excitation, interactive Jablonski (excitation-level) diagram, timescale explorer
+* Animated 3D nanohoop molecule you can spin and fire photons at (on computers; phones and tablets get a lighter page without it), interactive Jablonski (excitation-level) diagram, timescale explorer
 * Animated research diagrams (ESIPT & white light, intersystem crossing, ESIPT-induced triplets, nanohoops) drawn in code — a few kB each, sharp on every screen
 * App-style layout on phones and tablets (bottom tab bar, swipeable sheets and photo viewer); works offline and can be added to the home screen
 * 109 publications verified against Crossref, instant search and filters, one-click citation copy
 * **Publications update themselves** from the PI's IISER TVM publication page, cover art included (checked 4× a day)
 * Built for slow connections: small first download, pictures load as you scroll, AVIF images, trimmed fonts
-* Light and dark themes · works without JavaScript · no third-party trackers or fonts
+* "Graphite Mono" dark and light themes with a cobalt glow, liquid-glass menus that the page scrolls under · works without JavaScript · no third-party trackers or fonts
 
 ---
 
@@ -95,8 +95,8 @@ if something in a text file looks wrong — the site is still built.
 * Pictures load as you scroll; side-scrolling cover strips load the covers near view first.
 * Fonts keep only the letters the site uses (162 kB → 50 kB on the home page) and have size-matched
   stand-ins, so text does not jump when they arrive. CSS and JavaScript are minified.
-* On an emulated 64 kbit/s phone connection the home page is complete in ~14 s instead of ~110 s
-  (100 kB instead of 844 kB) and responds to taps after ~8 s instead of ~38 s.
+* On an emulated 64 kbit/s phone connection the home page is complete in ~13 s instead of ~110 s
+  (95 kB instead of 844 kB) and responds to taps after ~8 s instead of ~38 s.
 * The offline copy reuses files the browser already has instead of downloading them again.
 
 ### Stays within GitHub's free limits

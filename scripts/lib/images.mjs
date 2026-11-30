@@ -38,7 +38,7 @@ const PRESETS = {
   // gallery / group photos: keep full frame
   photo: { widths: [640, 1280, 2000], jpg: 1280 },
   // journal covers (in-between sizes: phones get exactly what their screen needs)
-  cover: { widths: [360, 480, 600, 720], jpg: 720 },
+  cover: { widths: [240, 360, 480, 600, 720], jpg: 720, v: 'v6' },
   // research figures / misc images
   figure: { widths: [700, 1400], jpg: 1400 },
   // tiny graphical abstracts
@@ -119,7 +119,7 @@ function readSize(buf) {
  */
 export async function processImage(srcAbs, o) {
   const preset = PRESETS[o.preset] || PRESETS.figure;
-  const key = hashFile(srcAbs, `${o.preset}:v5:${o.focus || ''}`);
+  const key = hashFile(srcAbs, `${o.preset}:${preset.v || 'v5'}:${o.focus || ''}`);
   const base = `${slugify(o.name || path.parse(srcAbs).name)}-${key}`;
   const relDir = `img/${o.group}`;
   const outDir = path.join(o.site, relDir);
@@ -267,7 +267,7 @@ export async function makeIcons(svg, site) {
   }
   // maskable icon: add safe padding
   await sharp(buf, { density: 300 }).resize(410, 410)
-    .extend({ top: 51, bottom: 51, left: 51, right: 51, background: '#0f1518' })
+    .extend({ top: 51, bottom: 51, left: 51, right: 51, background: '#0a0a0b' })
     .png().toFile(path.join(dir, 'icon-maskable-512.png'));
   return true;
 }

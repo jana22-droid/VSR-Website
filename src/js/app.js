@@ -146,6 +146,7 @@ async function go(key, { hash = '', push = true, y = null } = {}) {
     history.pushState({ key, y: 0 }, '', url);
   }
   const token = ++navToken;
+  if (key !== current) updateNav(key); // highlight moves at once, not after the page is ready
   if (!isLoaded(key)) {
     progress(true);
     const ok = await ensure(key);
@@ -164,17 +165,13 @@ async function go(key, { hash = '', push = true, y = null } = {}) {
     activate(key);
     if (!scrollToHash(hash, false)) window.scrollTo(0, y ?? 0);
   };
-  if (document.startViewTransition && !reduced.matches && document.visibilityState === 'visible') {
-    try { document.startViewTransition(swap); } catch { swap(); }
-  } else {
-    swap();
-    if (!reduced.matches) {
-      const el = pages[key];
-      el.classList.remove('is-entering');
-      void el.offsetWidth;
-      el.classList.add('is-entering');
-      setTimeout(() => el.classList.remove('is-entering'), 500);
-    }
+  swap();
+  if (!reduced.matches) {
+    const el = pages[key];
+    el.classList.remove('is-entering');
+    void el.offsetWidth;
+    el.classList.add('is-entering');
+    setTimeout(() => el.classList.remove('is-entering'), 450);
   }
 }
 
@@ -209,24 +206,24 @@ const navPill = $('.nav-pill');
 const tabIndicator = $('.tab-indicator');
 const appTitle = $('[data-appbar-title]');
 
-function updateNav() {
-  const nav = NAV_OF[current] || current;
+function updateNav(key = current) {
+  const nav = NAV_OF[key] || key;
   $$('[data-nav]').forEach((a) => {
     const on = a.dataset.nav === nav;
     a.classList.toggle('is-active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
-  const tab = TAB_OF[current] || 'more';
+  const tab = TAB_OF[key] || 'more';
   const tabs = $$('.tabbar .tab');
   tabs.forEach((t) => t.classList.toggle('is-active', t.dataset.tab === tab));
   const idx = tabs.findIndex((t) => t.dataset.tab === tab);
   if (tabIndicator && idx >= 0) { tabIndicator.style.transform = `translateX(${idx * 100}%)`; tabIndicator.classList.add('is-ready'); }
   $$('.subnav-item').forEach((s) => {
-    const on = routeOf(s.href)?.key === current;
+    const on = routeOf(s.href)?.key === key;
     s.classList.toggle('is-active', on);
   });
   placePill();
-  if (appTitle) appTitle.textContent = current === 'home' ? '' : (pages[current].dataset.short || '');
+  if (appTitle) appTitle.textContent = key === 'home' ? '' : (pages[key].dataset.short || '');
 }
 
 function placePill() {
@@ -270,11 +267,11 @@ const themeMeta = $('meta[name="theme-color"]');
 function setTheme(t) {
   root.dataset.theme = t;
   try { localStorage.setItem('vsr-theme', t); } catch { /* private mode */ }
-  if (themeMeta) themeMeta.content = t === 'light' ? '#f6f4ef' : '#0f1518';
+  if (themeMeta) themeMeta.content = t === 'light' ? '#f4f4f5' : '#0a0a0b';
   emit('vsr:theme', { theme: t });
 }
 $$('[data-theme-toggle]').forEach((b) => b.addEventListener('click', () => setTheme(root.dataset.theme === 'light' ? 'dark' : 'light')));
-if (themeMeta) themeMeta.content = root.dataset.theme === 'light' ? '#f6f4ef' : '#0f1518';
+if (themeMeta) themeMeta.content = root.dataset.theme === 'light' ? '#f4f4f5' : '#0a0a0b';
 
 // ---------------------------------------------------------------------------
 //  Reveal on scroll · counters · pictures that wait until they are needed
@@ -282,7 +279,7 @@ if (themeMeta) themeMeta.content = root.dataset.theme === 'light' ? '#f6f4ef' : 
 const hasIO = 'IntersectionObserver' in window;
 const revealIO = hasIO && !reduced.matches ? new IntersectionObserver((entries) => {
   for (const en of entries) if (en.isIntersecting) { en.target.classList.add('is-in'); revealIO.unobserve(en.target); }
-}, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 }) : null;
+}, { rootMargin: '0px 0px 12% 0px', threshold: 0 }) : null;
 
 function revealSetup(scope) {
   const els = $$('.reveal', scope);
@@ -328,7 +325,7 @@ function loadPicture(pic) {
 function stripSetup(strip) {
   const io = new IntersectionObserver((entries) => {
     for (const en of entries) if (en.isIntersecting) { io.unobserve(en.target); loadPicture(en.target); }
-  }, { root: strip, rootMargin: '0px 480px' });
+  }, { root: strip, rootMargin: '0px 640px' });
   $$('picture[data-defer]', strip).forEach((p) => io.observe(p));
 }
 const deferIO = hasIO ? new IntersectionObserver((entries) => {
@@ -337,7 +334,7 @@ const deferIO = hasIO ? new IntersectionObserver((entries) => {
     deferIO.unobserve(en.target);
     if (en.target.matches('picture')) loadPicture(en.target); else stripSetup(en.target);
   }
-}, { rootMargin: isSlow() ? '500px 0px' : '1250px 0px' }) : null;
+}, { rootMargin: isSlow() ? '900px 0px' : '1400px 0px' }) : null;
 function deferSetup(scope) {
   const pics = $$('picture[data-defer]', scope);
   if (!deferIO) { pics.forEach(loadPicture); return; }
@@ -751,16 +748,24 @@ function initNetwork(scope) {
 // ---------------------------------------------------------------------------
 //  Home: hero molecule + Jablonski diagram (loaded only when needed)
 // ---------------------------------------------------------------------------
-let heroLoaded = false;
+// same condition as the CSS that shows the molecule tile
+const moleculeScreen = window.matchMedia('(min-width: 1080px) and (hover: hover) and (pointer: fine)');
+let heroLoaded = false, jabLoaded = false;
 function maybeLoadHome() {
-  if (current !== 'home' || heroLoaded || !isLoaded('home')) return;
-  heroLoaded = true;
-  const canvas = $('[data-hero-canvas]');
-  if (canvas) import('./hero.js').then((m) => m.initHero(canvas)).catch((err) => console.warn('hero', err));
-  const jab = $('[data-jablonski]');
-  if (jab) import('./jablonski.js').then((m) => m.initJablonski(jab)).catch((err) => console.warn('jablonski', err));
+  if (current !== 'home' || !isLoaded('home')) return;
+  if (!jabLoaded) {
+    jabLoaded = true;
+    const jab = $('[data-jablonski]');
+    if (jab) import('./jablonski.js').then((m) => m.initJablonski(jab)).catch((err) => console.warn('jablonski', err));
+  }
+  if (!heroLoaded && moleculeScreen.matches) {
+    heroLoaded = true;
+    const canvas = $('[data-hero-canvas]');
+    if (canvas) import('./hero.js').then((m) => m.initHero(canvas)).catch((err) => console.warn('hero', err));
+  }
 }
 window.addEventListener('vsr:route', maybeLoadHome);
+if (moleculeScreen.addEventListener) moleculeScreen.addEventListener('change', maybeLoadHome); // a narrow window made wider
 
 // ---------------------------------------------------------------------------
 //  Per-page set-up, run once when a page's content is in the document
