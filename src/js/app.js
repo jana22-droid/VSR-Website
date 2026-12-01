@@ -100,24 +100,26 @@ window.addEventListener('online', () => { if (!isLoaded(current)) go(current, { 
 
 // ---------------------------------------------------------------------------
 //  "App opening": the home page's panels and buttons (and the PI card on the People
-//  page) open their page the way a member's profile opens out of its card: the page,
-//  laid out in full, grows from the panel to the whole screen with a light spring,
-//  its content fading in as it grows, while the page behind dims. Back (and Home, for
-//  a page opened from the home page) closes it into the panel again, which catches it
-//  with a small bounce. Only transforms and opacity move, so the browser runs it all
-//  on the graphics chip, on every phone. The page is laid out (invisibly) as soon as
-//  a finger or the mouse button goes down on the panel, so it opens without a pause.
-//  Everything else switches pages directly. With "reduce motion" on, nothing moves.
+//  page) open their page the way a member's profile opens out of its card: a card
+//  grows from the panel to the whole screen with a light spring and the page, laid
+//  out in full, shows through it as it grows, while the page behind dims. Back (and
+//  Home, for a page opened from the home page) closes it into the panel again, which
+//  catches it with a small bounce. Only three plain layers move (the dimming, the
+//  page, and the card above it), by transforms and opacity alone, so the graphics chip
+//  does it all without extra drawing passes, on phones, tablets and computers alike.
+//  The page is laid out and drawn while the panel is pressed, so it opens at once, and
+//  a second click while a page opens or closes does not restart anything. Everything
+//  else switches pages directly. With "reduce motion" on, nothing moves.
 // ---------------------------------------------------------------------------
-const OPEN_MS = 600, CLOSE_MS = 420;
+const OPEN_MS = 560, CLOSE_MS = 400;
 const EASE_GROW = 'cubic-bezier(.2, .85, .25, 1)';
-/** A lightly damped spring that starts gently, overshoots by about 3% and settles, as a CSS linear() curve;
+/** A lightly damped spring that starts briskly, overshoots by about 2% and settles, as a CSS linear() curve;
  *  a close cubic-bezier in browsers that do not know linear(). */
 const SPRING = (() => {
   const css = window.CSS;
-  if (!(css && css.supports && css.supports('transition-timing-function', 'linear(0, 1)'))) return 'cubic-bezier(.45, 1.18, .5, 1)';
-  const w = 9, z = 0.75, n = 2400, pts = [];
-  let x = 0, v = 0;
+  if (!(css && css.supports && css.supports('transition-timing-function', 'linear(0, 1)'))) return 'cubic-bezier(.25, 1.12, .4, 1)';
+  const w = 10, z = 0.78, n = 2400, pts = [];
+  let x = 0, v = 2;
   for (let i = 0; i <= n; i++) {
     if (i % 60 === 0) pts.push(i === n ? 1 : Math.round(x * 1e4) / 1e4);
     const a = -w * w * (x - 1) - 2 * z * w * v;
@@ -126,15 +128,23 @@ const SPRING = (() => {
   return `linear(${pts.join(', ')})`;
 })();
 const motionOK = () => !reduced.matches && typeof root.animate === 'function';
-const dim = document.createElement('div');
-dim.className = 'open-dim';
-dim.hidden = true;
-dim.setAttribute('aria-hidden', 'true');
-document.body.appendChild(dim);
+const layer = (cls) => {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.hidden = true;
+  d.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(d);
+  return d;
+};
+const dim = layer('open-dim');   // dims the page you were on
+const veil = layer('open-veil'); // the card: the page's own background, rounded and with a shadow, above the page
 let opening = null;  // the page that is opening: { el, key, y, w, anims }
 let closing = null;  // the page that is closing into its panel: { el, w, anims }
 let opened = null;   // the page opened out of a panel, while it is shown: { key, origin, tile, y }
 let prepared = null; // a page laid out in advance while its panel is pressed: { el, timer }
+let pressed = null;  // the link a finger or the mouse button last went down on: { a, t }
+let lastDown = { x: -999, y: -999 }; // where a finger or the mouse button last went down
+let ghost = null;    // just after a page has opened: { x, y, until } (see the click guard below)
 
 /** Where something is on screen (with its corner radius), or null if it is not visible. */
 function rectOf(box) {
@@ -149,19 +159,41 @@ const tileOf = (el) => (el && el.closest ? el.closest('.btn, .glance-card, .stat
 const originRect = (el) => rectOf(tileOf(el));
 /** Links that open their page out of themselves: everything on the home page, and the PI card on People. */
 const opensOut = (a) => !!a.closest('[data-page="home"], .pi-strip');
-/** A page's own blocks: they fade in and out while the page itself grows and shrinks. */
-const blocksOf = (el) => [...el.children].filter((c) => c.getClientRects().length > 0);
+/** Keyframes that take a full-screen layer from the panel's box `o` to the whole screen. */
+const boxToScreen = (o, W, H) => [
+  { transformOrigin: '0 0', transform: `translate(${o.l}px, ${o.t}px) scale(${o.w / W}, ${o.h / H})` },
+  { transformOrigin: '0 0', transform: 'none' },
+];
 
-/** Lays page `key` out, invisibly, while a finger or the mouse button is down on its panel. */
-function prepare(key) {
+/** Where page `el` (lifted out of the flow) must be scrolled to show section `hash`, as scrollIntoView would. */
+function scrollFor(el, hash) {
+  const target = hash && hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+  if (!target || !el.contains(target)) return 0;
+  // parts skipped until seen (content-visibility) would only have estimated heights: lay them out for real,
+  // so the section lands exactly where it should
+  el.classList.add('is-deep');
+  // where it sits in the layout (not where a fade-in offset shows it), less the room for the menu bar
+  const pad = (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
+  let off = 0, n = target;
+  while (n && n !== el) { off += n.offsetTop; n = n.offsetParent; }
+  const y = (n === el ? off : target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop) - pad;
+  return Math.max(0, Math.min(Math.round(y), el.scrollHeight - el.clientHeight));
+}
+
+/** Lays page `key` out (at section `hash`, if any) and draws it, unseen, while a finger or the mouse button is down
+ *  on its panel. */
+function prepare(key, hash) {
   const el = pages[key];
   if (!el || key === current || !el.hidden || opening || closing || !isLoaded(key)) return;
   unprepare();
   el.hidden = false;
   el.setAttribute('aria-hidden', 'true'); // drawn but not shown yet
   el.classList.add('is-preparing');
-  void el.offsetHeight;
-  prepared = { el, timer: setTimeout(unprepare, 1500) };
+  const y = scrollFor(el, hash);
+  el.scrollTop = y;
+  veil.hidden = false; // the card is drawn now too, unseen (see .open-veil.is-ready)
+  veil.classList.add('is-ready');
+  prepared = { el, hash: hash || '', y, timer: setTimeout(unprepare, 1500) };
 }
 function unprepare() {
   if (!prepared) return;
@@ -170,56 +202,61 @@ function unprepare() {
   clearTimeout(timer);
   el.classList.remove('is-preparing');
   el.removeAttribute('aria-hidden');
-  if (!el.classList.contains('is-opening') && pages[current] !== el) el.hidden = true;
+  veil.classList.remove('is-ready');
+  if (!opening && !closing) veil.hidden = true;
+  if (!el.classList.contains('is-opening') && pages[current] !== el) { el.classList.remove('is-deep'); el.scrollTop = 0; el.hidden = true; }
 }
 document.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || !motionOK()) return;
+  if (e.button !== 0) return;
   const a = e.target.closest && e.target.closest('a[href]');
-  if (!a || !opensOut(a)) return;
+  pressed = a ? { a, t: performance.now() } : null;
+  lastDown = { x: e.clientX, y: e.clientY };
+  if (!a || !motionOK() || !opensOut(a)) return;
   const r = routeOf(a.href);
-  if (r && r.key !== current) prepare(r.key);
+  // the pressed panel shows first; the page is prepared right after that frame, before the finger lifts
+  if (r && r.key !== current) nextFrame(() => setTimeout(() => { if (pressed && pressed.a === a) prepare(r.key, r.hash); }, 0));
 }, { passive: true });
-document.addEventListener('pointercancel', unprepare, { passive: true }); // the finger scrolled instead
+document.addEventListener('pointercancel', () => { pressed = null; unprepare(); }, { passive: true }); // the finger scrolled instead
+window.addEventListener('click', (e) => {
+  if (ghost && performance.now() < ghost.until && Math.hypot(e.clientX - ghost.x, e.clientY - ghost.y) < 40) { e.preventDefault(); e.stopPropagation(); }
+  else ghost = null;
+}, true);
+// a click whose pointer drifts a few pixels must not turn into dragging a link or a picture (browsers without the
+// CSS for this, e.g. Firefox): the drag is cancelled and the click goes ahead
+document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('a[data-link], button')) e.preventDefault(); });
 
 /** Opens page `key` out of the panel `tile` (its box is `o`), scrolled to `hash` (if any). Resolves when it is in place. */
 function openFrom(o, key, hash, tile) {
   const el = pages[key], W = innerWidth, H = innerHeight;
-  if (prepared && prepared.el === el) { clearTimeout(prepared.timer); prepared = null; } else unprepare();
+  const ready = prepared && prepared.el === el && prepared.hash === (hash || '') ? prepared : null; // laid out while pressed
+  if (ready) { clearTimeout(ready.timer); prepared = null; } else unprepare();
+  veil.classList.remove('is-ready');
   emit('vsr:opening', { key }); // the home page's own animations rest meanwhile
   opened = { key, origin: current, tile, y: window.scrollY };
   el.hidden = false;
   el.removeAttribute('aria-hidden');
   el.classList.remove('is-preparing');
   el.classList.add('is-opening'); // on top of the current page, as tall as the screen, laid out exactly as it will be
-  let y = 0;
-  const target = hash && hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
-  if (target && el.contains(target)) {
-    // parts skipped until seen (content-visibility) would only have estimated heights: lay them out for real,
-    // so the section lands exactly where it should
-    el.classList.add('is-deep');
-    // where it sits in the layout (not where a fade-in offset shows it), less the room for the menu bar, as scrollIntoView does
-    const pad = (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
-    let off = 0, n = target;
-    while (n && n !== el) { off += n.offsetTop; n = n.offsetParent; }
-    y = (n === el ? off : target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop) - pad;
-  }
-  y = Math.max(0, Math.min(Math.round(y), el.scrollHeight - el.clientHeight));
+  const y = ready ? ready.y : scrollFor(el, hash);
   el.scrollTop = y;
   // its first screen is complete from the start: while it opens, its fade-in blocks show as they will be (CSS), and
-  // the page's observers mark what is on screen and ask for its pictures, without reading any positions here
-  // like a profile card: from the panel's box to the whole screen, with a light spring; the content fades in as it grows
-  const grow = el.animate([
-    { transformOrigin: '0 0', transform: `translate(${o.l}px, ${o.t}px) scale(${o.w / W}, ${o.h / H})` },
-    { transformOrigin: '0 0', transform: 'none' },
-  ], { duration: OPEN_MS, easing: SPRING });
-  const card = el.animate([{ opacity: 0.85 }, { opacity: 1, offset: 0.2 }, { opacity: 1 }], { duration: OPEN_MS });
-  const fades = blocksOf(el).map((b) => b.animate([{ opacity: 0 }, { opacity: 0, offset: 0.12 }, { opacity: 1, offset: 0.45 }, { opacity: 1 }], { duration: OPEN_MS }));
+  // the page's observers mark what is on screen and ask for its pictures, without reading any positions here.
+  // The card and the page grow together from the panel's box to the whole screen; the card shows first and the
+  // page shows through it as it grows (its square corners stay behind the card's rounded ones meanwhile)
+  const spring = { duration: OPEN_MS, easing: SPRING };
+  const grow = el.animate(boxToScreen(o, W, H), spring);
+  const card = veil.animate(boxToScreen(o, W, H), spring);
+  const show = el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.06 }, { opacity: 1, offset: 0.3 }, { opacity: 1 }], { duration: OPEN_MS });
+  const lift = veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.16 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], { duration: OPEN_MS, fill: 'forwards' });
+  veil.hidden = false;
   dim.hidden = false;
+  dim.classList.add('is-blocking'); // taps on the page behind wait until this one is open
   const shade = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN_MS * 0.6, easing: 'ease-out', fill: 'forwards' });
-  const o2 = opening = { el, key, y, w: W, anims: [grow, card, shade, ...fades] };
-  // the first frame shows the card on the panel while the browser does its first-frame work; it grows from the next
-  for (const a of o2.anims) a.pause();
-  nextFrame(() => nextFrame(() => { if (opening === o2) for (const a of o2.anims) a.play(); }));
+  const rec = opening = { el, key, y, w: W, x: lastDown.x, y0: lastDown.y, anims: [grow, card, shade, show, lift] };
+  // the first frame shows the card on the panel while the browser does its first-frame work; it grows from the
+  // next, so the motion itself starts smoothly
+  for (const a of rec.anims) a.pause();
+  nextFrame(() => nextFrame(() => { if (opening === rec) for (const a of rec.anims) a.play(); }));
   return grow.finished.then(finishOpen, finishOpen);
 }
 /** Puts the opened page into the normal page flow at exactly the place it was shown, and hides the old page. */
@@ -227,16 +264,20 @@ function finishOpen() {
   const o = opening;
   if (!o) return;
   opening = null;
+  // an impatient second click on the same spot right after the page has opened is not meant for the new page
+  ghost = { x: o.x, y: o.y0, until: performance.now() + 350 };
   for (const a of o.anims) a.cancel();
   dim.hidden = true;
+  dim.classList.remove('is-blocking');
+  veil.hidden = true;
   o.el.classList.remove('is-opening', 'is-deep');
   o.el.scrollTop = 0;
   activate(o.key);
   window.scrollTo(0, o.y);
 }
 
-/** Closes the page opened out of a panel back into it: the page underneath is shown where it was left, and the
- *  page shrinks into the panel while its content fades; the panel catches it with a small bounce. */
+/** Closes the page opened out of a panel back into it: the page underneath is shown where it was left, the card
+ *  covers the page and shrinks into the panel, and the panel catches it with a small bounce. */
 function closeInto(rec) {
   const el = pages[rec.key], W = innerWidth, H = innerHeight, from = window.scrollY;
   el.classList.add('is-opening', 'is-closing'); // lifted out of the page flow just as it is shown
@@ -246,26 +287,25 @@ function closeInto(rec) {
   window.scrollTo(0, rec.y);
   emit('vsr:opening', { key: rec.origin }); // its own animations wait until the page has closed
   const c = closing = { el, w: W, anims: [] };
+  const tile = tileOf(rec.tile);
+  const o = rectOf(tile);
+  if (!o) { endClose(); return Promise.resolve(); } // the panel is not on screen: no animation
+  const ease = { duration: CLOSE_MS, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }; // as a profile closes
+  const shrink = el.animate(boxToScreen(o, W, H).reverse(), ease);
+  const card = veil.animate(boxToScreen(o, W, H).reverse(), ease);
+  const cover = veil.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' });
+  const hide = el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.22 }, { opacity: 0, offset: 0.36 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' });
+  veil.hidden = false;
+  dim.hidden = false;
+  const shade = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: 'ease-in', fill: 'forwards' });
+  // the panel catches it with a small bounce, timed with the shrink (on the same clock, so it never drifts)
+  const bounce = tile.animate([{ transform: 'scale(.95)' }, { transform: 'none' }], { duration: 520, delay: CLOSE_MS * 0.6, easing: SPRING });
+  c.anims.push(shrink, card, cover, hide, shade);
   // the page underneath is laid out and drawn first, while the closing page still covers the screen unchanged;
   // the shrink starts with the frame after, so nothing is left to do while it moves
-  return new Promise((done) => nextFrame(() => nextFrame(() => {
-    if (closing !== c) { done(); return; } // something else happened meanwhile
-    const tile = tileOf(rec.tile);
-    const o = rectOf(tile);
-    if (!o) { endClose(); done(); return; } // the panel is not on screen: no animation
-    const shrink = el.animate([
-      { transformOrigin: '0 0', transform: 'none' },
-      { transformOrigin: '0 0', transform: `translate(${o.l}px, ${o.t}px) scale(${o.w / W}, ${o.h / H})` },
-    ], { duration: CLOSE_MS, easing: 'cubic-bezier(.32, 0, .15, 1)', fill: 'forwards' });
-    const card = el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' });
-    const fades = blocksOf(el).map((b) => b.animate([{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' }));
-    dim.hidden = false;
-    const shade = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: 'ease-in', fill: 'forwards' });
-    c.anims.push(shrink, card, shade, ...fades);
-    // the panel catches it with a small bounce, timed with the shrink (on the same clock, so it never drifts)
-    tile.animate([{ transform: 'scale(.95)' }, { transform: 'none' }], { duration: 520, delay: CLOSE_MS * 0.6, easing: SPRING });
-    shrink.finished.then(endClose, endClose).then(done);
-  })));
+  for (const a of [...c.anims, bounce]) a.pause();
+  nextFrame(() => nextFrame(() => { if (closing === c) for (const a of [...c.anims, bounce]) a.play(); else bounce.cancel(); }));
+  return shrink.finished.then(endClose, endClose);
 }
 /** Calls `fn` at the next frame (or after 100 ms, e.g. in a background tab, where frames stop). */
 function nextFrame(fn) {
@@ -280,15 +320,16 @@ function endClose() {
   closing = null;
   for (const a of c.anims) a.cancel();
   dim.hidden = true;
+  veil.hidden = true;
   c.el.classList.remove('is-opening', 'is-closing', 'is-deep');
   c.el.scrollTop = 0;
   if (pages[current] !== c.el) c.el.hidden = true;
   emit('vsr:settled', {});
 }
-// a new width would change the page's layout, so it goes straight into place (a phone's address bar
-// showing or hiding only changes the height, which the animations handle by themselves)
 // the home page's intro (headline words rising, text fading up) plays once: coming back, it is as it was left
 window.addEventListener('vsr:route', (e) => { if (e.detail.key !== 'home') { const h = $('[data-hero]'); if (h) h.classList.add('is-played'); } });
+// a new width would change the page's layout, so it goes straight into place (a phone's address bar
+// showing or hiding only changes the height, which the animations handle by themselves)
 window.addEventListener('resize', () => {
   if (opening && innerWidth !== opening.w) finishOpen();
   if (closing && innerWidth !== closing.w) endClose();
@@ -419,7 +460,13 @@ history.replaceState({ ...(history.state || {}), key: current, y: window.scrollY
 
 document.addEventListener('click', (e) => {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  const a = e.target.closest('a[href]');
+  let a = e.target.closest('a[href]');
+  // a press that started on a link and was let go just outside it (a pressed panel gives a little) still counts
+  if (!a && pressed && performance.now() - pressed.t < 1500 && pressed.a.isConnected) {
+    const r = pressed.a.getBoundingClientRect(), m = 10;
+    if (e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m) a = pressed.a;
+  }
+  pressed = null;
   if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
   const href = a.getAttribute('href');
   if (/^(mailto:|tel:)/i.test(href)) return;
@@ -427,6 +474,8 @@ document.addEventListener('click', (e) => {
   const r = routeOf(a.href);
   if (!r) return;
   e.preventDefault();
+  // the page it leads to is already on its way (a second click while it opens, or Home while it closes): let it be
+  if ((opening && opening.key === r.key) || (closing && r.key === current)) return;
   go(r.key, { hash: r.hash, from: opensOut(a) ? a : null }).then(() => { if (a.dataset.scrollTo) flash(a.dataset.scrollTo); });
 });
 
