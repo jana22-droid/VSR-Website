@@ -558,6 +558,7 @@ export function initHero(canvas) {
   io.observe(canvas);
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
   window.addEventListener('vsr:opening', () => { resting = true; stop(); });
+  window.addEventListener('vsr:settled', () => { resting = false; start(); }); // a page has closed back into its panel
   window.addEventListener('vsr:route', (e) => { resting = false; if (e.detail.key === 'home') { layout(); start(); } else stop(); });
   window.addEventListener('vsr:theme', (e) => { theme = e.detail.theme; G = glowRGB(); buildSprites(); if (!running) frame(0); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layout());
