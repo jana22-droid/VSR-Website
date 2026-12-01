@@ -397,6 +397,21 @@ main { display: block; padding-top: calc(var(--topbar-h) + env(safe-area-inset-t
 .scroll-cue span { position: absolute; left: 50%; top: 7px; width: 4px; height: 8px; margin-left: -2px; border-radius: 2px; background: rgb(var(--glow-rgb)); box-shadow: 0 0 8px rgba(var(--glow-rgb), .8); animation: cue 1.8s ease-in-out infinite; }
 @keyframes cue { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(12px); } }
 
+/* laptops and desktops: the first screen spans the menu bar's width (the text in line with the logo, up to 1480px),
+   the headline sits on two lines (its box is at least 15.4em of its own size wide; it is 26em long), and the hero ends early
+   enough for the number tiles to come up into the first screen. The rest of the page keeps its centred column. */
+@media (min-width: 1080px) {
+  .hero-inner, .hero + .container { width: min(1480px, 100% - 2 * var(--gutter)); }
+  .hero { min-height: max(500px, calc(100vh - 128px)); min-height: max(500px, calc(100svh - 128px)); }
+  .hero-inner { padding-block: 1vh 72px; }
+  .hero-copy { --hero-fs: clamp(2.4rem, min(3.3vw, 6.6vh), 3.6rem); max-width: max(calc(var(--hero-fs) * 15.4), calc(clamp(1.08rem, 1.6vw, 1.26rem) * 35.2)); }
+  .hero-title { font-size: var(--hero-fs); }
+  .hero-lead { max-width: 35.2em; } /* four lines with even gaps when justified (measured across widths) */
+  .hero-hint { margin-top: 18px; }
+  /* home section headings on one line, like "14 journal covers and counting" (their paragraphs keep 62ch) */
+  .page-home .block-head { max-width: none; }
+}
+
 /* ---- number tiles: they overlap the bottom of the hero, so the first screen already shows there is more below ---- */
 .stats { position: relative; z-index: 2; margin-top: -56px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
 .stat { display: grid; align-content: start; gap: 2px; padding: 20px 22px; border-radius: var(--radius); transition: transform .5s var(--ease-out), box-shadow .35s var(--ease), border-color .35s var(--ease); }
@@ -453,8 +468,12 @@ main { display: block; padding-top: calc(var(--topbar-h) + env(safe-area-inset-t
 .covers-block { overflow: hidden; }
 .marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); padding-block: 20px 24px; margin-top: -6px; }
 .marquee-track { display: flex; gap: 22px; width: max-content; animation: marquee 70s linear infinite; padding-left: 22px; }
-.marquee:hover .marquee-track, .marquee:focus-within .marquee-track { animation-play-state: paused; }
+/* it pauses under the mouse or with keyboard focus; on touch screens while a finger is on it
+   (a tap's "hover" would otherwise stick and leave it paused) */
+@media (hover: hover) { .marquee:hover .marquee-track, .marquee:focus-within .marquee-track { animation-play-state: paused; } }
+@media (hover: none) { .marquee:active .marquee-track, .marquee:has(:focus-visible) .marquee-track { animation-play-state: paused; } }
 @keyframes marquee { to { transform: translateX(-50%); } }
+.marquee.is-resting .marquee-track { animation-play-state: paused; } /* off screen (app.js) */
 .cover-card { flex: none; width: 200px; display: grid; align-content: start; gap: 10px; text-align: left; transition: transform .7s var(--ease-out); }
 .cover-card picture { aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: var(--bg-3); box-shadow: 0 22px 40px -22px var(--shade-90), 0 0 0 1px var(--border); transition: box-shadow .35s var(--ease); }
 .cover-card:hover picture { box-shadow: 0 22px 40px -22px var(--shade-90), 0 0 0 1px rgba(var(--glow-rgb), .45), var(--neon-soft); }
@@ -826,20 +845,22 @@ picture[data-defer] img { color: transparent; }
 .toast.is-on { transform: translate(-50%, 0); opacity: 1; }
 
 /* ---- page change: the new page fades in ---- */
-/* page transitions: the next page grows out of the button or card that was tapped (see app.js) */
-.morph { position: fixed; inset: 0; z-index: 45; pointer-events: none;
+/* "app opening" (see app.js): the next page, fully drawn, grows out of the home-page panel that was tapped;
+   it is laid out exactly as in the page flow (same top offset) and painted with the page's own background light */
+.page.is-opening { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
   background:
-    radial-gradient(circle 42vmax at var(--mx, 50%) var(--my, 50%), rgba(var(--glow-rgb), .14), transparent 70%),
     radial-gradient(circle 36vmax at 18vmax 6vmax, var(--orb-a), transparent),
     radial-gradient(circle 31vmax at calc(100vw - 7vmax) calc(18vh + 31vmax), var(--orb-b), transparent),
     radial-gradient(circle 27vmax at calc(18vw + 27vmax) calc(100vh + 7vmax), var(--orb-c), transparent),
     var(--bg); }
+.page.is-opening .reveal { transition: none; }
+.page.is-opening.is-deep * { content-visibility: visible; } /* opening at a section: real heights above it (see app.js) */
+.open-dim { position: fixed; inset: 0; z-index: 44; pointer-events: none; background: rgba(3, 5, 15, .42); }
+:root[data-theme="light"] .open-dim { background: rgba(20, 28, 70, .16); }
 .page.is-entering { animation: page-in .42s var(--ease-out) both; }
 /* a profile or photo that is shrinking away lets taps through to the page at once */
 .profile.is-closing, .lightbox.is-closing { pointer-events: none; }
 @keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
-.page.is-rising { animation: page-rise .5s var(--ease-out) both; }
-@keyframes page-rise { from { transform: translateY(14px); } }
 
 /* ---- light theme tweaks ---- */
 :root[data-theme="light"] .net-center { color: #fff; }
@@ -967,11 +988,8 @@ picture[data-defer] img { color: transparent; }
   .pub-chart { height: 120px; }
   .bar { flex-basis: 14px; }
   .bar-y { font-size: .66rem; }
-  .marquee { -webkit-mask-image: none; mask-image: none; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
-  .marquee::-webkit-scrollbar { display: none; }
-  .marquee-track { animation: none; padding-inline: var(--gutter); }
-  .marquee-track > [aria-hidden="true"] { display: none; }
-  .cover-card { width: 150px; scroll-snap-align: start; }
+  .marquee-track { gap: 16px; padding-left: 16px; } /* runs as on computers; the start padding equals the gap, so the loop is seamless */
+  .cover-card { width: 150px; }
   .footer-grid { grid-template-columns: 1fr; }
   .sheet-grid { grid-template-columns: repeat(3, 1fr); }
   .news-list .news-card:has(.news-img) { grid-template-columns: 84px 1fr; }
@@ -1013,9 +1031,14 @@ picture[data-defer] img { color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
   .reveal-on .reveal:not(.is-in) { opacity: 1; transform: none; }
+  /* the journal covers stand still: a strip to swipe or scroll through instead, so every cover can be reached */
+  .marquee { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: thin; -webkit-mask-image: none; mask-image: none; }
+  .marquee-track { animation: none; padding-inline: var(--gutter); }
+  .marquee-track > [aria-hidden="true"] { display: none; }
+  .cover-card { scroll-snap-align: start; }
 }
 @media print {
-  .backdrop, .morph, .topbar, .tabbar, .sheet, .lightbox, .profile, .toast, .hero-canvas, .pub-toolbar, .pub-chart, .cover-strip, .footer { display: none !important; }
+  .backdrop, .open-dim, .topbar, .tabbar, .sheet, .lightbox, .profile, .toast, .hero-canvas, .pub-toolbar, .pub-chart, .cover-strip, .footer { display: none !important; }
   body { background: #fff; color: #000; padding: 0; }
   main { padding: 0; }
   .reveal-on .reveal:not(.is-in) { opacity: 1; transform: none; }

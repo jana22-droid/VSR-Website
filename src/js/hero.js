@@ -199,6 +199,7 @@ export function initHero(canvas) {
   const root = document.documentElement;
   const hero = canvas.closest('[data-hero]') || canvas.parentElement;
   const copy = hero.querySelector('.hero-copy');
+  const tiles = hero.parentElement && hero.parentElement.querySelector('.stats');
   // glow colour of the site theme (white or a single accent), read from the CSS
   const glowRGB = () => {
     const v = getComputedStyle(root).getPropertyValue('--glow-rgb').trim().replace(/\s+/g, '');
@@ -209,6 +210,7 @@ export function initHero(canvas) {
   const coarse = matchMedia('(pointer: coarse)').matches;
   let theme = root.dataset.theme === 'light' ? 'light' : 'dark';
   let W = 0, H = 0, dpr = 1, running = false, visible = true, raf = 0, last = 0, wide = true;
+  let resting = false; // a page is opening over the home page: the molecule rests until the route changes
   let quality = coarse || (navigator.hardwareConcurrency || 4) <= 4 ? 1 : 2;
   const frameTimes = [];
 
@@ -276,8 +278,11 @@ export function initHero(canvas) {
     let radiusPx;
     if (wide) {
       const left = textBox ? Math.max(textBox.r + 40, W * 0.5) : W * 0.55;
-      center = [left + (W - left) / 2, topH / 2 + H / 2];
-      radiusPx = Math.min((W - left) / 2 * 0.9, (H - topH) * 0.36);
+      // between the menu bar and the number tiles (they overlap the bottom of the hero)
+      const st = tiles ? tiles.getBoundingClientRect() : null;
+      const floor = st && st.height ? Math.min(H, Math.max(topH + 160, st.top - r.top)) : H;
+      center = [left + (W - left) / 2, (topH + floor) / 2];
+      radiusPx = Math.min((W - left) / 2 * 0.9, (floor - topH) * 0.41);
     } else {
       const bottom = textBox ? textBox.t - 16 : H * 0.45;
       zoneB = bottom;
@@ -502,7 +507,7 @@ export function initHero(canvas) {
     raf = requestAnimationFrame(loop);
   }
   function start() {
-    if (running || !visible || document.hidden || root.dataset.route !== 'home') return;
+    if (running || resting || !visible || document.hidden || root.dataset.route !== 'home') return;
     running = true; last = 0;
     if (!raf) raf = requestAnimationFrame(loop);
   }
@@ -552,7 +557,8 @@ export function initHero(canvas) {
   const io = new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) start(); else stop(); }, { threshold: 0.02 });
   io.observe(canvas);
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
-  window.addEventListener('vsr:route', (e) => (e.detail.key === 'home' ? (layout(), start()) : stop()));
+  window.addEventListener('vsr:opening', () => { resting = true; stop(); });
+  window.addEventListener('vsr:route', (e) => { resting = false; if (e.detail.key === 'home') { layout(); start(); } else stop(); });
   window.addEventListener('vsr:theme', (e) => { theme = e.detail.theme; G = glowRGB(); buildSprites(); if (!running) frame(0); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => layout());
 

@@ -352,7 +352,7 @@ ${covers.length ? `<section class="block covers-block" aria-labelledby="h-covers
   <div class="marquee" data-marquee data-hscroll>
     <div class="marquee-track">
       ${[...covers, ...covers].map((p, i) => `<button type="button" class="cover-card"${i >= covers.length ? ' aria-hidden="true" tabindex="-1"' : ''}${lightboxAttrs(p.cover, `${plain(p.journal)} ${p.volume || ''}${p.issue ? '(' + p.issue + ')' : ''}: ${plain(p.title)}`)} data-group="covers-home">
-        ${pic(p.cover, { alt: `Journal cover: ${plain(p.journal)}`, sizes: '220px', defer: true })}${i < covers.length ? `<noscript>${pic(p.cover, { alt: `Journal cover: ${plain(p.journal)}`, sizes: '220px' })}</noscript>` : ''}
+        ${pic(p.cover, { alt: `Journal cover: ${plain(p.journal)}`, sizes: COVER_SIZES, defer: true })}${i < covers.length ? `<noscript>${pic(p.cover, { alt: `Journal cover: ${plain(p.journal)}`, sizes: COVER_SIZES })}</noscript>` : ''}
         <span class="cover-meta"><b>${esc(p.journal)}</b> ${esc(p.year)}</span>
       </button>`).join('\n      ')}
     </div>
@@ -410,6 +410,9 @@ ${covers.length ? `<section class="block covers-block" aria-labelledby="h-covers
 </section>
 `, 'page-home');
 }
+
+// the covers in the home page's moving strip are 150px wide on phones and 200px elsewhere (see style.css)
+const COVER_SIZES = '(max-width: 640px) 150px, 220px';
 
 // Soft hyphens in very long words, so justified lines can break them instead of stretching the gaps
 // (browsers also hyphenate by themselves where they can; this covers the ones that can't).
