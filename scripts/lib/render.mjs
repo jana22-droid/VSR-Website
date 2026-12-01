@@ -119,7 +119,7 @@ export function layout(d, route, body, assets) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(plain(desc)).slice(0, 300)}">
-<meta name="theme-color" content="#0a0a0b">
+<meta name="theme-color" content="#070a1a">
 <meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">

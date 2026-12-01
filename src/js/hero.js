@@ -12,11 +12,11 @@
 // ===========================================================================
 
 const TAU = Math.PI * 2;
-// albedo in linear light: glossy graphite carbon, white hydrogen, red oxygen (the usual ball-and-stick colours)
+// albedo in linear light, in the site's palette: indigo carbon, lavender-white hydrogen, rose oxygen
 const ELEM = {
-  C: { r: 0.36, albedo: [0.085, 0.088, 0.1] },
-  H: { r: 0.22, albedo: [0.82, 0.82, 0.85] },
-  O: { r: 0.34, albedo: [0.62, 0.05, 0.035] },
+  C: { r: 0.36, albedo: [0.07, 0.095, 0.58] },
+  H: { r: 0.22, albedo: [0.8, 0.82, 0.92] },
+  O: { r: 0.34, albedo: [0.85, 0.05, 0.11] },
 };
 
 // ---------------------------------------------------------------- geometry --
@@ -239,10 +239,10 @@ export function initHero(canvas) {
     const rim = G.split(',').map((v) => Math.pow(+v / 255, 2.2) * (theme === 'light' ? 0.35 : 0.55));
     sprites = {}; bondTex = {};
     for (const [k, v] of Object.entries(ELEM)) { sprites[k] = bakeSphere(v.albedo, size, rim); bondTex[k] = bakeBond(v.albedo, Math.round(24 * dpr), rim); }
-    glowC = glowSprite(G, size);
-    glowV = glowSprite(G, size);
-    glowF = glowSprite(theme === 'light' ? '52,72,112' : '200,220,255', size);
-    glowP = glowSprite(theme === 'light' ? '122,82,48' : '255,214,170', size);
+    glowC = glowSprite(theme === 'light' ? '8,145,178' : '34,211,238', size);
+    glowV = glowSprite(theme === 'light' ? '109,40,217' : '167,139,250', size);
+    glowF = glowSprite(theme === 'light' ? '8,145,178' : '34,211,238', size);
+    glowP = glowSprite(theme === 'light' ? '219,39,119' : '244,114,182', size);
   }
 
   // state
@@ -392,7 +392,7 @@ export function initHero(canvas) {
     ctx.lineCap = 'round';
 
     // dust
-    const dustCol = T('222,222,230', '60,60,72');
+    const dustCol = T('199,210,254', '79,70,229');
     for (const d of dust) {
       d.x = (d.x + d.vx * dt + 1) % 1; d.y = (d.y + d.vy * dt + 1) % 1;
       const a = (0.25 + 0.55 * d.z) * (0.6 + 0.4 * Math.sin(time * 1.3 + d.tw)) * T(0.8, 0.35);
@@ -459,7 +459,7 @@ export function initHero(canvas) {
         const tgt = proj[hoop.rings[ph.ring].ids[0]];
         const f = Math.min(1, ph.t), e = f * f * (3 - 2 * f), tl = Math.max(0, e - 0.35);
         const hx = ph.x0 + (tgt.x - ph.x0) * e, hy = ph.y0 + (tgt.y - ph.y0) * e;
-        drawWave(ph.x0 + (tgt.x - ph.x0) * tl, ph.y0 + (tgt.y - ph.y0) * tl, hx, hy, `rgb(${G})`, 0.95, 7, ph.phase - time * 18, 2.2);
+        drawWave(ph.x0 + (tgt.x - ph.x0) * tl, ph.y0 + (tgt.y - ph.y0) * tl, hx, hy, T('#c4b5fd', '#7c3aed'), 0.95, 7, ph.phase - time * 18, 2.2);
         glow(glowV, hx, hy, 16, 0.9);
         if (ph.t >= 1) {
           excite[ph.ring] = Math.min(2.2, excite[ph.ring] + 1.6);
@@ -472,7 +472,7 @@ export function initHero(canvas) {
         const hx = ph.x0 + ph.dx * L * f, hy = ph.y0 + ph.dy * L * f;
         const tf = Math.max(0, f - 0.25);
         const fade = 1 - f;
-        drawWave(ph.x0 + ph.dx * L * tf, ph.y0 + ph.dy * L * tf, hx, hy, ph.kind === 'fl' ? T('#c8dcff', '#3a4c70') : T('#ffd6aa', '#7a5230'), fade, 6, ph.phase - time * 16, 2);
+        drawWave(ph.x0 + ph.dx * L * tf, ph.y0 + ph.dy * L * tf, hx, hy, ph.kind === 'fl' ? T('#67e8f9', '#0891b2') : T('#f9a8d4', '#db2777'), fade, 6, ph.phase - time * 16, 2);
         glow(ph.kind === 'fl' ? glowF : glowP, hx, hy, 14, fade);
         if (ph.t >= 1) photons.splice(i, 1);
       }

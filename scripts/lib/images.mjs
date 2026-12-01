@@ -263,11 +263,13 @@ export async function makeIcons(svg, site) {
   if (!sharp) return false;
   const buf = Buffer.from(svg);
   for (const s of [180, 192, 512]) {
-    await sharp(buf, { density: 300 }).resize(s, s).png().toFile(path.join(dir, `icon-${s}.png`));
+    // the iPhone home-screen icon (180) gets no see-through corners: iOS would fill them with black
+    const img = sharp(buf, { density: 300 }).resize(s, s);
+    await (s === 180 ? img.flatten({ background: '#070a1a' }) : img).png().toFile(path.join(dir, `icon-${s}.png`));
   }
-  // maskable icon: add safe padding
-  await sharp(buf, { density: 300 }).resize(410, 410)
-    .extend({ top: 51, bottom: 51, left: 51, right: 51, background: '#0a0a0b' })
+  // maskable icon: safe padding, and the rounded tile's corners filled with the same navy (they were see-through)
+  await sharp(buf, { density: 300 }).resize(410, 410).flatten({ background: '#070a1a' })
+    .extend({ top: 51, bottom: 51, left: 51, right: 51, background: '#070a1a' })
     .png().toFile(path.join(dir, 'icon-maskable-512.png'));
   return true;
 }
