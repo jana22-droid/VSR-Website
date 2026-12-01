@@ -161,5 +161,6 @@ export function initJablonski(root) {
   const io = new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) { clearTimeout(timer); timer = setTimeout(loop, 600); } else clearTimeout(timer); }, { threshold: 0.25 });
   io.observe(root);
   window.addEventListener('vsr:route', (e) => { if (e.detail.key !== 'home') clearTimeout(timer); else if (visible) loop(); });
+  window.addEventListener('vsr:opening', () => clearTimeout(timer));
   show(0);
 }

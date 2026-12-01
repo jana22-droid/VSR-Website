@@ -99,20 +99,25 @@ function showFailed(key) {
 window.addEventListener('online', () => { if (!isLoaded(current)) go(current, { push: false, hash: location.hash }); });
 
 // ---------------------------------------------------------------------------
-//  Transitions: the next page grows out of the button or card that was tapped,
-//  covers the old page, and fades away to show the new one. Only a clip shape and
-//  opacity are animated, so it stays smooth on phones; the menu stays live on top.
-//  With "reduce motion" switched on, pages simply switch.
+//  "App opening": the home page's panels and buttons (and the PI card on the People
+//  page) open the next page out of what was tapped, like an app opening from its
+//  icon: the page is already fully drawn (its first screen shown, its pictures
+//  asked for) and grows out of the panel while the page you were on stays where it
+//  is behind it. Everything else (menu, tab bar, section switcher, sheet, footer,
+//  back/forward) switches pages directly. Only a transform, a clip shape and the
+//  opacity of a dimming layer are animated, each as its own animation so the
+//  browser can run them off the main thread (the opening keeps moving even while
+//  the page is busy). With "reduce motion" on, pages switch.
 // ---------------------------------------------------------------------------
-const morph = document.createElement('div');
-morph.className = 'morph';
-morph.hidden = true;
-morph.setAttribute('aria-hidden', 'true');
-document.body.appendChild(morph);
-const COVER_MS = 280, REVEAL_MS = 320;
-const EASE_GROW = 'cubic-bezier(.3, .8, .25, 1)';
-const motionOK = () => !reduced.matches && typeof morph.animate === 'function';
-let morphAnim = null, morphPhase = '', coverDone = null, morphSafety = 0;
+const OPEN_MS = 480;
+const EASE_GROW = 'cubic-bezier(.2, .85, .25, 1)';
+const motionOK = () => !reduced.matches && typeof root.animate === 'function';
+const dim = document.createElement('div');
+dim.className = 'open-dim';
+dim.hidden = true;
+dim.setAttribute('aria-hidden', 'true');
+document.body.appendChild(dim);
+let opening = null; // the page that is opening: { el, key, y, w, anims }
 
 /** Where something is on screen (with its corner radius), or null if it is not visible. */
 function rectOf(box) {
@@ -123,46 +128,65 @@ function rectOf(box) {
   return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, rad: Math.min(rad, r.width / 2, r.height / 2) };
 }
 /** The tapped button or card (not just the word or icon inside it). */
-const originRect = (el) => rectOf(el && el.closest ? (el.closest('.btn, .glance-card, .stat, .pub-mini-item a, .news-card, .member, .collab, .tab, .mainnav-link, .sheet-link, .subnav-item, a, button') || el) : null);
+const originRect = (el) => rectOf(el && el.closest ? (el.closest('.btn, .glance-card, .stat, .pub-mini-item a, .news-card, .pi-strip, .member, .collab, a, button') || el) : null);
+/** Links that open their page out of themselves: everything on the home page, and the PI card on People. */
+const opensOut = (a) => !!a.closest('[data-page="home"], .pi-strip');
 
-/** Covers the screen, growing out of `o` (or fading in when there is no origin). Resolves once it is covered. */
-function cover(o) {
-  if (morphPhase === 'cover' || morphPhase === 'covered') return coverDone; // already on its way: keep going
-  if (morphAnim) morphAnim.cancel();
-  const W = innerWidth, H = innerHeight, full = 'inset(0px 0px 0px 0px round 0px)';
-  morph.style.setProperty('--mx', o ? `${Math.round((o.l + o.r) / 2)}px` : '50%');
-  morph.style.setProperty('--my', o ? `${Math.round((o.t + o.b) / 2)}px` : '50%');
-  morph.hidden = false;
-  const l = Math.max(0, o ? o.l : 0), t = Math.max(0, o ? o.t : 0), r = Math.max(0, o ? W - o.r : 0), b = Math.max(0, o ? H - o.b : 0);
-  const dur = o ? COVER_MS : 200;
-  const a = morph.animate(o
-    ? [{ clipPath: `inset(${t}px ${r}px ${b}px ${l}px round ${o.rad}px)` }, { clipPath: full }]
-    : [{ clipPath: full, opacity: 0 }, { clipPath: full, opacity: 1 }],
-  { duration: dur, easing: o ? EASE_GROW : 'ease-out', fill: 'forwards' });
-  morphAnim = a;
-  morphPhase = 'cover';
-  clearTimeout(morphSafety);
-  morphSafety = setTimeout(uncover, 8000); // whatever happens, the page is never left covered
-  // the growth eases out, so at 85% of its time the screen is covered: the page can switch then
-  coverDone = new Promise((done) => {
-    const fin = () => { if (morphAnim === a && morphPhase === 'cover') morphPhase = 'covered'; done(); };
-    setTimeout(fin, Math.round(dur * 0.85));
-    a.finished.then(fin, fin);
-  });
-  return coverDone;
+/** Opens page `key` out of the rectangle `o`, scrolled to `hash` (if any). Resolves when it is in place. */
+function openFrom(o, key, hash) {
+  const el = pages[key], W = innerWidth, H = innerHeight;
+  emit('vsr:opening', { key }); // the home page's own animations pause meanwhile
+  el.hidden = false;
+  el.classList.add('is-opening'); // on top of the current page, as tall as the screen, laid out exactly as it will be
+  let y = 0;
+  const target = hash && hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+  if (target && el.contains(target)) {
+    // parts skipped until seen (content-visibility) would only have estimated heights: lay them out for real,
+    // so the section lands exactly where it should
+    el.classList.add('is-deep');
+    // where it sits in the layout (not where a fade-in offset shows it), less the room for the menu bar, as scrollIntoView does
+    const pad = (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
+    let off = 0, n = target;
+    while (n && n !== el) { off += n.offsetTop; n = n.offsetParent; }
+    y = (n === el ? off : target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop) - pad;
+  }
+  y = Math.max(0, Math.min(Math.round(y), el.scrollHeight - el.clientHeight));
+  el.scrollTop = y;
+  // its first screen is complete from the start: no fade-ins, and its pictures are asked for now
+  for (const r of $$('.reveal:not(.is-in)', el)) { const b = r.getBoundingClientRect(); if (b.top < H && b.bottom > 0) r.classList.add('is-in'); }
+  for (const pic of $$('picture[data-defer]', el)) { const b = pic.getBoundingClientRect(); if (b.top < H * 1.5 && b.bottom > -H / 2 && b.left < W * 1.5 && b.right > -W / 2) loadPicture(pic); }
+  // one scale for both directions (nothing squashed); the clip gives it the panel's shape and corners at first
+  const s = Math.max(o.w / W, o.h / H), cw = o.w / s, ch = o.h / s;
+  const top = parseFloat(getComputedStyle(el).paddingTop) || 0;
+  const cx = (W - cw) / 2, cy = Math.max(0, Math.min(top, H - ch)); // the top of the page (below the menu bar) shows first
+  const grow = el.animate([
+    { transformOrigin: '0 0', transform: `translate(${o.l - cx * s}px, ${o.t - cy * s}px) scale(${s})` },
+    { transformOrigin: '0 0', transform: 'none' },
+  ], { duration: OPEN_MS, easing: EASE_GROW });
+  const shape = el.animate([
+    { clipPath: `inset(${cy}px ${W - cx - cw}px ${H - cy - ch}px ${cx}px round ${o.rad / s}px)` },
+    { clipPath: 'inset(0px 0px 0px 0px round 0px)' },
+  ], { duration: OPEN_MS, easing: EASE_GROW });
+  dim.hidden = false;
+  const shade = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN_MS, easing: 'ease-out', fill: 'forwards' });
+  opening = { el, key, y, w: W, anims: [grow, shape, shade] };
+  return grow.finished.then(finishOpen, finishOpen);
 }
-
-/** Fades the cover away to show the page underneath. */
-function uncover() {
-  clearTimeout(morphSafety);
-  if (!morphPhase || morphPhase === 'reveal') return;
-  if (morphAnim) morphAnim.cancel();
-  const a = morph.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL_MS, easing: 'cubic-bezier(.15, 0, .2, 1)', fill: 'forwards' });
-  morphAnim = a;
-  morphPhase = 'reveal';
-  const done = () => { if (morphAnim !== a) return; morph.hidden = true; a.cancel(); morphAnim = null; morphPhase = ''; };
-  a.finished.then(done, () => {});
+/** Puts the opened page into the normal page flow at exactly the place it was shown, and hides the old page. */
+function finishOpen() {
+  const o = opening;
+  if (!o) return;
+  opening = null;
+  for (const a of o.anims) a.cancel();
+  dim.hidden = true;
+  o.el.classList.remove('is-opening', 'is-deep');
+  o.el.scrollTop = 0;
+  activate(o.key);
+  window.scrollTo(0, o.y);
 }
+// a new width would change the page's layout, so it goes straight into place (a phone's address bar
+// showing or hiding only changes the height, which the opening handles by itself)
+window.addEventListener('resize', () => { if (opening && innerWidth !== opening.w) finishOpen(); }, { passive: true });
 
 /** A panel or picture opens as if it grew out of `o` (transforms and opacity only). */
 function growFrom(o, el, inner, ms = 460) {
@@ -224,9 +248,16 @@ function activate(key) {
 }
 
 let navToken = 0;
+/** Resolves once the current frame has been painted (or after 120 ms, e.g. in a background tab). */
+const afterPaint = () => new Promise((resolve) => {
+  const t = setTimeout(resolve, 120);
+  requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); resolve(); }, 0));
+});
+
 async function go(key, { hash = '', push = true, y = null, from = null } = {}) {
   if (!pages[key]) return;
   closeSheet(true);
+  if (opening) finishOpen(); // a page still opening jumps to the end first
   if (push) {
     const st = history.state || {};
     if (!st.key || st.key === current) history.replaceState({ ...st, key: current, y: window.scrollY }, '');
@@ -235,40 +266,36 @@ async function go(key, { hash = '', push = true, y = null, from = null } = {}) {
     history.pushState({ key, y: 0 }, '', url);
   }
   const token = ++navToken;
-  const moving = key !== current;
-  if (moving) updateNav(key); // highlight moves at once, not after the page is ready
-  // the next page grows out of what was tapped (back/forward: a short cross-fade)
-  const covered = moving && motionOK() ? cover(from && from.nodeType ? originRect(from) : from) : null;
-  try {
-    if (!isLoaded(key)) {
-      progress(true);
-      const ok = await ensure(key);
-      progress(false);
-      if (token !== navToken) return; // the visitor has gone somewhere else meanwhile
-      if (!ok) showFailed(key);
-    }
-    if (covered) {
-      await covered;
-      if (token !== navToken) return;
-    }
-    if (key === current) {
-      updateNav();
-      watchTitle();
-      if (!scrollToHash(hash, true)) window.scrollTo({ top: y ?? 0, behavior: reduced.matches || y !== null ? 'auto' : 'smooth' });
-      return;
-    }
-    root.dataset.dir = ORDER.indexOf(key) >= ORDER.indexOf(current) ? 'forward' : 'back';
-    activate(key);
-    if (!scrollToHash(hash, false)) window.scrollTo(0, y ?? 0);
-    if (!reduced.matches) {
-      const el = pages[key], cls = covered ? 'is-rising' : 'is-entering';
-      el.classList.remove('is-entering', 'is-rising');
-      void el.offsetWidth;
-      el.classList.add(cls);
-      setTimeout(() => el.classList.remove(cls), 520);
-    }
-  } finally {
-    if (token === navToken) uncover(); // the newest navigation always takes the cover away
+  if (key !== current) updateNav(key); // highlight moves at once, not after the page is ready
+  let ok = true;
+  if (!isLoaded(key)) {
+    progress(true);
+    ok = await ensure(key);
+    progress(false);
+    if (token !== navToken) return; // the visitor has gone somewhere else meanwhile
+    if (!ok) showFailed(key);
+  }
+  if (key === current) {
+    updateNav();
+    watchTitle();
+    if (!scrollToHash(hash, true)) window.scrollTo({ top: y ?? 0, behavior: reduced.matches || y !== null ? 'auto' : 'smooth' });
+    return;
+  }
+  root.dataset.dir = ORDER.indexOf(key) >= ORDER.indexOf(current) ? 'forward' : 'back';
+  // opened from a home-page panel: the page grows out of it
+  const o = ok && from && motionOK() ? originRect(from) : null;
+  if (o) { await openFrom(o, key, hash); return; }
+  // the moved menu highlight is shown first; the page swaps in the next frame, so the tap answers at once
+  await afterPaint();
+  if (token !== navToken) return;
+  activate(key);
+  if (!scrollToHash(hash, false)) window.scrollTo(0, y ?? 0);
+  if (!reduced.matches) {
+    const el = pages[key];
+    el.classList.remove('is-entering');
+    void el.offsetWidth;
+    el.classList.add('is-entering');
+    setTimeout(() => el.classList.remove('is-entering'), 450);
   }
 }
 
@@ -285,7 +312,7 @@ document.addEventListener('click', (e) => {
   const r = routeOf(a.href);
   if (!r) return;
   e.preventDefault();
-  go(r.key, { hash: r.hash, from: a }).then(() => { if (a.dataset.scrollTo) flash(a.dataset.scrollTo); });
+  go(r.key, { hash: r.hash, from: opensOut(a) ? a : null }).then(() => { if (a.dataset.scrollTo) flash(a.dataset.scrollTo); });
 });
 
 window.addEventListener('popstate', (e) => {
@@ -421,7 +448,9 @@ function loadPicture(pic) {
   pic.removeAttribute('data-defer');
   for (const s of $$('source[data-srcset]', pic)) { s.srcset = s.dataset.srcset; s.removeAttribute('data-srcset'); }
   const img = $('img[data-src]', pic);
-  if (img) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
+  // this code has already decided the picture is near: fetch it now (the browser's own lazy loading would wait
+  // until it is on screen, so covers sliding into a moving strip would arrive blank)
+  if (img) { img.loading = 'eager'; img.src = img.dataset.src; img.removeAttribute('data-src'); }
 }
 function stripSetup(strip) {
   const io = new IntersectionObserver((entries) => {
@@ -565,11 +594,10 @@ sheet.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     const r = routeOf(link.href);
-    const from = motionOK() ? originRect(link) : null;
     sheet.hidden = true;
     lockScroll(false);
     if (history.state && history.state.modal) history.replaceState({ key: current, y: window.scrollY }, '');
-    if (r) go(r.key, { hash: r.hash, from });
+    if (r) go(r.key, { hash: r.hash });
   }
 });
 // drag the sheet down to dismiss
@@ -952,6 +980,11 @@ if (moleculeScreen.addEventListener) moleculeScreen.addEventListener('change', m
 //  Per-page set-up, run once when a page's content is in the document
 // ---------------------------------------------------------------------------
 const INIT = {
+  // the moving journal-cover strip rests while it is off screen: no work, and no covers fetched that nobody sees
+  home: (el) => {
+    const m = $('[data-marquee]', el);
+    if (m && hasIO) new IntersectionObserver(([en]) => m.classList.toggle('is-resting', !en.isIntersecting)).observe(m);
+  },
   research: (el) => { initTimescale(el); initDiagrams(el); },
   people: (el) => chipFilter($('[data-batch-filter]', el), 'batch', () => $$('.member', el), () => $$('[data-member-group]', el)),
   alumni: initAlumni,
