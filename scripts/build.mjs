@@ -83,8 +83,8 @@ function initials(name) {
   const last = w.length > 1 ? w[w.length - 1][0] : (w[0][1] || '');
   return (first + last).toUpperCase();
 }
-// avatar shade: a hue picked from the name (shown almost grey, so the avatars still differ a little)
-const hue = (s) => 175 + (parseInt(hash(s).slice(0, 6), 16) % 50);
+// avatar colour: a hue picked from the name, from blue through violet to pink (first site)
+const hue = (s) => 190 + (parseInt(hash(s).slice(0, 6), 16) % 140);
 
 // ---------------------------------------------------------------------------
 async function main() {
@@ -409,7 +409,7 @@ async function main() {
       people: `Current members of the ${lab.name} at ${lab.institute}.`,
       pi: `${pi.name}, ${pi.title}, ${pi.department}.`,
       alumni: `PhD alumni, project students and visitors of the ${lab.name}.`,
-      publications: `${pubStats.total} publications of the ${lab.name}, ${lab.institute}.`,
+      publications: `${pubStats.total} publications of the ${lab.name}, ${lab.institute}: ${pubStats.iiser} from IISER TVM since ${pubStats.iiserFirstYear}, and ${pubStats.covers} journal covers.`,
       collaborators: `Collaborators of the ${lab.name}.`,
       gallery: `Photos of the ${lab.name} over the years.`,
       news: `News, awards and cover articles from the ${lab.name}.`,
@@ -477,7 +477,7 @@ async function main() {
   fs.writeFileSync(path.join(SITE, 'manifest.webmanifest'), JSON.stringify({
     name: `${lab.name} · ${lab.institute}`, short_name: lab.short, description: plain(lab.intro).slice(0, 200),
     start_url: './', scope: './', display: 'standalone', orientation: 'any',
-    background_color: '#0a0a0b', theme_color: '#0a0a0b',
+    background_color: '#070a1a', theme_color: '#070a1a',
     icons: [
       { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
       ...(iconsOK ? [
@@ -565,7 +565,7 @@ async function buildFonts(dir, text) {
 function notFound(lab) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · ${lab.name.replace(/[<>&"]/g, '')}</title>
-<style>:root{--bg:#0a0a0b;--text:#f2f2f3;--muted:#8e8e96;--glow:96,138,255;--btn:#3866fb}:root.light{--bg:#f4f4f5;--text:#0e0e10;--muted:#64646c;--glow:37,84,235;--btn:#2554eb}
+<style>:root{--bg:#070a1a;--text:#eef1ff;--muted:#8f98c4;--glow:139,92,246;--btn:linear-gradient(120deg,#7c3aed,#4f46e5 45%,#0e7490)}:root.light{--bg:#f5f6fd;--text:#0b1026;--muted:#5b6590;--glow:109,40,217}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(60vmax 60vmax at 70% 30%,rgba(var(--glow),.14),transparent 60%),var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:center;padding:24px}
 h1{font:500 clamp(2rem,6vw,3.4rem)/1.1 Georgia,'Times New Roman',serif;margin:.2em 0;text-shadow:0 0 24px rgba(var(--glow),.45)}p{color:var(--muted)}p:first-child{color:rgb(var(--glow));font-weight:600}
 a{display:inline-block;margin-top:8px;padding:.75em 1.4em;border-radius:999px;background:var(--btn);color:#fff;font-weight:600;text-decoration:none;box-shadow:0 0 0 1px rgba(var(--glow),.3),0 0 16px rgba(var(--glow),.3)}</style>

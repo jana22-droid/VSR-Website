@@ -99,6 +99,94 @@ function showFailed(key) {
 window.addEventListener('online', () => { if (!isLoaded(current)) go(current, { push: false, hash: location.hash }); });
 
 // ---------------------------------------------------------------------------
+//  Transitions: the next page grows out of the button or card that was tapped,
+//  covers the old page, and fades away to show the new one. Only a clip shape and
+//  opacity are animated, so it stays smooth on phones; the menu stays live on top.
+//  With "reduce motion" switched on, pages simply switch.
+// ---------------------------------------------------------------------------
+const morph = document.createElement('div');
+morph.className = 'morph';
+morph.hidden = true;
+morph.setAttribute('aria-hidden', 'true');
+document.body.appendChild(morph);
+const COVER_MS = 280, REVEAL_MS = 320;
+const EASE_GROW = 'cubic-bezier(.3, .8, .25, 1)';
+const motionOK = () => !reduced.matches && typeof morph.animate === 'function';
+let morphAnim = null, morphPhase = '', coverDone = null, morphSafety = 0;
+
+/** Where something is on screen (with its corner radius), or null if it is not visible. */
+function rectOf(box) {
+  if (!box || !box.isConnected || !box.getBoundingClientRect) return null;
+  const r = box.getBoundingClientRect();
+  if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return null;
+  const rad = parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0;
+  return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, rad: Math.min(rad, r.width / 2, r.height / 2) };
+}
+/** The tapped button or card (not just the word or icon inside it). */
+const originRect = (el) => rectOf(el && el.closest ? (el.closest('.btn, .glance-card, .stat, .pub-mini-item a, .news-card, .member, .collab, .tab, .mainnav-link, .sheet-link, .subnav-item, a, button') || el) : null);
+
+/** Covers the screen, growing out of `o` (or fading in when there is no origin). Resolves once it is covered. */
+function cover(o) {
+  if (morphPhase === 'cover' || morphPhase === 'covered') return coverDone; // already on its way: keep going
+  if (morphAnim) morphAnim.cancel();
+  const W = innerWidth, H = innerHeight, full = 'inset(0px 0px 0px 0px round 0px)';
+  morph.style.setProperty('--mx', o ? `${Math.round((o.l + o.r) / 2)}px` : '50%');
+  morph.style.setProperty('--my', o ? `${Math.round((o.t + o.b) / 2)}px` : '50%');
+  morph.hidden = false;
+  const l = Math.max(0, o ? o.l : 0), t = Math.max(0, o ? o.t : 0), r = Math.max(0, o ? W - o.r : 0), b = Math.max(0, o ? H - o.b : 0);
+  const dur = o ? COVER_MS : 200;
+  const a = morph.animate(o
+    ? [{ clipPath: `inset(${t}px ${r}px ${b}px ${l}px round ${o.rad}px)` }, { clipPath: full }]
+    : [{ clipPath: full, opacity: 0 }, { clipPath: full, opacity: 1 }],
+  { duration: dur, easing: o ? EASE_GROW : 'ease-out', fill: 'forwards' });
+  morphAnim = a;
+  morphPhase = 'cover';
+  clearTimeout(morphSafety);
+  morphSafety = setTimeout(uncover, 8000); // whatever happens, the page is never left covered
+  // the growth eases out, so at 85% of its time the screen is covered: the page can switch then
+  coverDone = new Promise((done) => {
+    const fin = () => { if (morphAnim === a && morphPhase === 'cover') morphPhase = 'covered'; done(); };
+    setTimeout(fin, Math.round(dur * 0.85));
+    a.finished.then(fin, fin);
+  });
+  return coverDone;
+}
+
+/** Fades the cover away to show the page underneath. */
+function uncover() {
+  clearTimeout(morphSafety);
+  if (!morphPhase || morphPhase === 'reveal') return;
+  if (morphAnim) morphAnim.cancel();
+  const a = morph.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL_MS, easing: 'cubic-bezier(.15, 0, .2, 1)', fill: 'forwards' });
+  morphAnim = a;
+  morphPhase = 'reveal';
+  const done = () => { if (morphAnim !== a) return; morph.hidden = true; a.cancel(); morphAnim = null; morphPhase = ''; };
+  a.finished.then(done, () => {});
+}
+
+/** A panel or picture opens as if it grew out of `o` (transforms and opacity only). */
+function growFrom(o, el, inner, ms = 460) {
+  const to = el.getBoundingClientRect();
+  if (!o || !to.width || !to.height) return null;
+  const sx = o.w / to.width, sy = o.h / to.height;
+  if (inner) inner.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: ms, easing: 'ease-out' });
+  return el.animate([
+    { transformOrigin: '0 0', transform: `translate(${o.l - to.left}px, ${o.t - to.top}px) scale(${sx}, ${sy})`, opacity: 0.55 },
+    { transformOrigin: '0 0', transform: 'none', opacity: 1 },
+  ], { duration: ms, easing: 'cubic-bezier(.2, .85, .25, 1)' });
+}
+/** The reverse: shrinks back into `o`. Resolves when done. */
+function shrinkInto(o, el, inner, ms = 300) {
+  const fr = el.getBoundingClientRect();
+  if (!o || !fr.width || !fr.height) return null;
+  if (inner) inner.animate([{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
+  return el.animate([
+    { transformOrigin: '0 0', transform: 'none', opacity: 1 },
+    { transformOrigin: '0 0', transform: `translate(${o.l - fr.left}px, ${o.t - fr.top}px) scale(${o.w / fr.width}, ${o.h / fr.height})`, opacity: 0.4 },
+  ], { duration: ms, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }).finished.catch(() => {});
+}
+
+// ---------------------------------------------------------------------------
 //  Routing
 // ---------------------------------------------------------------------------
 function routeOf(href) {
@@ -136,42 +224,51 @@ function activate(key) {
 }
 
 let navToken = 0;
-async function go(key, { hash = '', push = true, y = null } = {}) {
+async function go(key, { hash = '', push = true, y = null, from = null } = {}) {
   if (!pages[key]) return;
   closeSheet(true);
   if (push) {
-    history.replaceState({ ...(history.state || {}), key: current, y: window.scrollY }, '');
+    const st = history.state || {};
+    if (!st.key || st.key === current) history.replaceState({ ...st, key: current, y: window.scrollY }, '');
     const url = new URL(ROUTES[key], BASE);
     url.hash = hash || '';
     history.pushState({ key, y: 0 }, '', url);
   }
   const token = ++navToken;
-  if (key !== current) updateNav(key); // highlight moves at once, not after the page is ready
-  if (!isLoaded(key)) {
-    progress(true);
-    const ok = await ensure(key);
-    progress(false);
-    if (token !== navToken) return; // the visitor has gone somewhere else meanwhile
-    if (!ok) showFailed(key);
-  }
-  if (key === current) {
-    updateNav();
-    watchTitle();
-    if (!scrollToHash(hash, true)) window.scrollTo({ top: y ?? 0, behavior: reduced.matches || y !== null ? 'auto' : 'smooth' });
-    return;
-  }
-  root.dataset.dir = ORDER.indexOf(key) >= ORDER.indexOf(current) ? 'forward' : 'back';
-  const swap = () => {
+  const moving = key !== current;
+  if (moving) updateNav(key); // highlight moves at once, not after the page is ready
+  // the next page grows out of what was tapped (back/forward: a short cross-fade)
+  const covered = moving && motionOK() ? cover(from && from.nodeType ? originRect(from) : from) : null;
+  try {
+    if (!isLoaded(key)) {
+      progress(true);
+      const ok = await ensure(key);
+      progress(false);
+      if (token !== navToken) return; // the visitor has gone somewhere else meanwhile
+      if (!ok) showFailed(key);
+    }
+    if (covered) {
+      await covered;
+      if (token !== navToken) return;
+    }
+    if (key === current) {
+      updateNav();
+      watchTitle();
+      if (!scrollToHash(hash, true)) window.scrollTo({ top: y ?? 0, behavior: reduced.matches || y !== null ? 'auto' : 'smooth' });
+      return;
+    }
+    root.dataset.dir = ORDER.indexOf(key) >= ORDER.indexOf(current) ? 'forward' : 'back';
     activate(key);
     if (!scrollToHash(hash, false)) window.scrollTo(0, y ?? 0);
-  };
-  swap();
-  if (!reduced.matches) {
-    const el = pages[key];
-    el.classList.remove('is-entering');
-    void el.offsetWidth;
-    el.classList.add('is-entering');
-    setTimeout(() => el.classList.remove('is-entering'), 450);
+    if (!reduced.matches) {
+      const el = pages[key], cls = covered ? 'is-rising' : 'is-entering';
+      el.classList.remove('is-entering', 'is-rising');
+      void el.offsetWidth;
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), 520);
+    }
+  } finally {
+    if (token === navToken) uncover(); // the newest navigation always takes the cover away
   }
 }
 
@@ -188,14 +285,15 @@ document.addEventListener('click', (e) => {
   const r = routeOf(a.href);
   if (!r) return;
   e.preventDefault();
-  go(r.key, { hash: r.hash }).then(() => { if (a.dataset.scrollTo) flash(a.dataset.scrollTo); });
+  go(r.key, { hash: r.hash, from: a }).then(() => { if (a.dataset.scrollTo) flash(a.dataset.scrollTo); });
 });
 
 window.addEventListener('popstate', (e) => {
   if (modalOpen()) { closeModals(); return; }
   const st = e.state || {};
-  const r = routeOf(location.href) || { key: 'home', hash: '' };
-  go(st.key && pages[st.key] ? st.key : r.key, { hash: location.hash, push: false, y: typeof st.y === 'number' ? st.y : 0 });
+  const r = routeOf(location.href);
+  const key = r ? r.key : st.key && pages[st.key] ? st.key : 'home';
+  go(key, { hash: location.hash, push: false, y: typeof st.y === 'number' && st.key === key ? st.y : 0 });
 });
 
 // ---------------------------------------------------------------------------
@@ -270,11 +368,11 @@ const themeMeta = $('meta[name="theme-color"]');
 function setTheme(t) {
   root.dataset.theme = t;
   try { localStorage.setItem('vsr-theme', t); } catch { /* private mode */ }
-  if (themeMeta) themeMeta.content = t === 'light' ? '#f4f4f5' : '#0a0a0b';
+  if (themeMeta) themeMeta.content = t === 'light' ? '#f5f6fd' : '#070a1a';
   emit('vsr:theme', { theme: t });
 }
 $$('[data-theme-toggle]').forEach((b) => b.addEventListener('click', () => setTheme(root.dataset.theme === 'light' ? 'dark' : 'light')));
-if (themeMeta) themeMeta.content = root.dataset.theme === 'light' ? '#f4f4f5' : '#0a0a0b';
+if (themeMeta) themeMeta.content = root.dataset.theme === 'light' ? '#f5f6fd' : '#070a1a';
 
 // ---------------------------------------------------------------------------
 //  Reveal on scroll · counters · pictures that wait until they are needed
@@ -388,7 +486,8 @@ const sheet = $('#more-sheet');
 const profile = $('.profile');
 const lightbox = $('.lightbox');
 let lastFocus = null;
-const modalOpen = () => !sheet.hidden || !profile.hidden || !lightbox.hidden;
+const isOpen = (el) => !el.hidden && !el.classList.contains('is-closing');
+const modalOpen = () => isOpen(sheet) || isOpen(profile) || isOpen(lightbox);
 
 function lockScroll(on) {
   if (on) {
@@ -401,6 +500,7 @@ function lockScroll(on) {
   }
 }
 function openModal(el, focusSel) {
+  if (el.classList.contains('is-closing')) finishClose(el); // reopened while it was closing
   lastFocus = document.activeElement;
   el.hidden = false;
   lockScroll(true);
@@ -408,13 +508,40 @@ function openModal(el, focusSel) {
   const f = focusSel ? $(focusSel, el) : null;
   (f || el).focus?.({ preventScroll: true });
 }
+// a closing panel or picture: stop its animations and hide it
+function finishClose(el) {
+  for (const a of el.getAnimations ? el.getAnimations({ subtree: true }) : []) a.cancel();
+  el.classList.remove('is-closing');
+  el.hidden = true;
+  if (el === profile) $('[data-profile-panel]', profile).style.animation = '';
+}
+// the profile shrinks back into its card, the photo back into its thumbnail (when they are on screen)
+function closeAnimated(el) {
+  if (!motionOK()) return false;
+  let done = null;
+  if (el === profile) {
+    const panel = $('[data-profile-panel]', profile);
+    done = shrinkInto(originRect(profileFrom), panel, $('[data-profile-body]', profile));
+    profile.animate([{ opacity: 1 }, { opacity: 1, offset: done ? 0.5 : 0 }, { opacity: 0 }], { duration: done ? 300 : 180, fill: 'forwards' });
+    if (!done) done = new Promise((r) => setTimeout(r, 180));
+  } else if (el === lightbox) {
+    const img = $('img', lbStage);
+    done = img ? shrinkInto(rectOf(lbThumb()), img, null, 320) : null;
+    lightbox.animate([{ opacity: 1 }, { opacity: 1, offset: done ? 0.55 : 0 }, { opacity: 0 }], { duration: done ? 320 : 180, fill: 'forwards' });
+    if (!done) done = new Promise((r) => setTimeout(r, 180));
+  }
+  if (!done) return false;
+  el.classList.add('is-closing');
+  done.then(() => { if (el.classList.contains('is-closing')) finishClose(el); });
+  return true;
+}
 function closeModals() {
   for (const el of [sheet, profile, lightbox]) {
-    if (el.hidden) continue;
+    if (el.hidden || el.classList.contains('is-closing')) continue;
     if (el === sheet && !reduced.matches) {
       sheet.classList.add('is-closing');
       setTimeout(() => { sheet.hidden = true; sheet.classList.remove('is-closing'); $('[data-sheet-panel]', sheet).style.transform = ''; }, 260);
-    } else el.hidden = true;
+    } else if (!closeAnimated(el)) finishClose(el);
   }
   lockScroll(false);
   if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
@@ -438,10 +565,11 @@ sheet.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     const r = routeOf(link.href);
+    const from = motionOK() ? originRect(link) : null;
     sheet.hidden = true;
     lockScroll(false);
     if (history.state && history.state.modal) history.replaceState({ key: current, y: window.scrollY }, '');
-    if (r) go(r.key, { hash: r.hash });
+    if (r) go(r.key, { hash: r.hash, from });
   }
 });
 // drag the sheet down to dismiss
@@ -463,14 +591,21 @@ sheet.addEventListener('click', (e) => {
   });
 })();
 
-// member profile (the profiles live with the People page)
+// member profile (the profiles live with the People page); it grows out of the card that was tapped
+let profileFrom = null;
 function openProfile(card) {
   const tpl = document.getElementById(`tpl-${card.dataset.member}`);
   if (!tpl) return false;
   const body = $('[data-profile-body]', profile);
+  const panel = $('[data-profile-panel]', profile);
   body.replaceChildren(tpl.content.cloneNode(true));
-  $('[data-profile-panel]', profile).scrollTop = 0;
+  panel.scrollTop = 0;
+  if (profile.classList.contains('is-closing')) finishClose(profile);
+  profileFrom = card;
+  const o = motionOK() ? originRect(card) : null;
+  if (o) panel.style.animation = 'none'; // the grow-out replaces the usual rise
   openModal(profile, '.profile-close');
+  if (o && !growFrom(o, panel, body)) panel.style.animation = '';
   return true;
 }
 document.addEventListener('click', (e) => {
@@ -509,7 +644,7 @@ function lbRender(dir = 0) {
   const img = new Image();
   img.decoding = 'async';
   img.alt = it.caption || '';
-  if (it.w && it.h) { img.width = it.w; img.height = it.h; }
+  if (it.w && it.h) { img.width = it.w; img.height = it.h; lbFit(img, it); }
   const fallback = () => { if (img.src !== new URL(it.fallback, BASE).href) img.src = it.fallback; };
   if (it.thumb && new URL(it.thumb, BASE).href !== new URL(big, BASE).href) {
     // show the picture that is already on screen at once, then swap in the big one when it is ready
@@ -554,9 +689,42 @@ document.addEventListener('click', (e) => {
       return { src: x.dataset.lightbox, avif: x.dataset.avif || '', fallback: x.dataset.fallback || x.dataset.lightbox, caption: x.dataset.caption, w: +x.dataset.w || 0, h: +x.dataset.h || 0, thumb: shown && shown.complete && shown.naturalWidth ? shown.currentSrc : '' };
     });
   lbIndex = Math.max(0, lbItems.findIndex((x) => x.src === t.dataset.lightbox));
+  const from = motionOK() ? rectOf($('picture, img', t) || t) : null;
   lbRender();
   openModal(lightbox, '[data-lb-close]');
+  const img = $('img', lbStage);
+  if (from && img) {
+    // zoom out of the thumbnail: same centre, scaled to the thumbnail's width
+    const to = img.getBoundingClientRect();
+    if (to.width && to.height) {
+      const s = from.w / to.width;
+      img.animate([
+        { transform: `translate(${from.l + from.w / 2 - (to.left + to.width / 2)}px, ${from.t + from.h / 2 - (to.top + to.height / 2)}px) scale(${s})`, opacity: 0.6 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 420, easing: EASE_GROW });
+    }
+  }
 });
+// the picture gets its final size at once (from the full photo's dimensions), so it does not jump when the
+// sharp version replaces the thumbnail, and the zoom knows where it ends
+function lbFit(img, it) {
+  if (!it.w || !it.h) return;
+  const k = Math.min(1, Math.min(innerWidth * 0.94, 1600) / it.w, Math.max(120, innerHeight - 150) / it.h);
+  img.style.width = `${Math.round(it.w * k)}px`;
+  img.style.height = `${Math.round(it.h * k)}px`;
+}
+window.addEventListener('resize', () => { const img = $('img', lbStage); if (!lightbox.hidden && img && lbItems[lbIndex]) lbFit(img, lbItems[lbIndex]); }, { passive: true });
+// the thumbnail of the photo now shown, if it is on screen (to shrink back into)
+function lbThumb() {
+  const it = lbItems[lbIndex];
+  if (!it) return null;
+  for (const x of $$('[data-lightbox]', pages[current] || document)) {
+    if (x.dataset.lightbox !== it.src || x.closest('[aria-hidden="true"]')) continue;
+    const pic = $('picture, img', x) || x;
+    if (rectOf(pic)) return pic;
+  }
+  return null;
+}
 lightbox.addEventListener('click', (e) => {
   if (e.target.closest('[data-lb-close]')) return requestClose();
   if (e.target.closest('[data-lb-prev]')) return lbStep(-1);
