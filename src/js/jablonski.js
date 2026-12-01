@@ -162,5 +162,6 @@ export function initJablonski(root) {
   io.observe(root);
   window.addEventListener('vsr:route', (e) => { if (e.detail.key !== 'home') clearTimeout(timer); else if (visible) loop(); });
   window.addEventListener('vsr:opening', () => clearTimeout(timer));
+  window.addEventListener('vsr:settled', () => { if (visible && document.documentElement.dataset.route === 'home') { clearTimeout(timer); timer = setTimeout(loop, 600); } });
   show(0);
 }

@@ -387,6 +387,9 @@ main { display: block; padding-top: calc(var(--topbar-h) + env(safe-area-inset-t
 .hero-copy > :nth-child(4) { animation-delay: .62s; }
 .hero-copy > :nth-child(5) { animation-delay: .9s; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+/* the intro plays once: coming back to the home page shows it as it was left (see app.js) */
+.hero.is-played .hw, .hero.is-played .hw > span, .hero.is-played .hero-copy > * { animation: none; }
+.hero.is-played .hw { overflow: visible; }
 .hero-legend { position: absolute; right: var(--gutter); bottom: 96px; display: flex; gap: 14px; align-items: center; font-size: .84rem; color: var(--muted); }
 .hero-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .lg { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
@@ -574,6 +577,7 @@ picture[data-defer] img { color: transparent; }
 /* ---- people ---- */
 .pi-strip { display: flex; align-items: center; gap: 18px; padding: 14px; margin-top: 22px; border-radius: var(--radius); transition: border-color .35s var(--ease), box-shadow .35s var(--ease), transform .6s var(--ease-out); max-width: 640px; }
 .pi-strip:hover { transform: translateY(-2px); }
+.stat:active, .glance-card:active, .pi-strip:active { transform: scale(.97); transition-duration: .12s; } /* pressed: it gives a little */
 .pi-strip-photo { width: 72px; height: 90px; border-radius: 8px; overflow: hidden; flex: none; background: var(--bg-3); }
 .pi-strip-photo img { width: 100%; height: 100%; object-fit: cover; }
 .pi-strip-body { display: grid; gap: 2px; }
@@ -845,17 +849,28 @@ picture[data-defer] img { color: transparent; }
 .toast.is-on { transform: translate(-50%, 0); opacity: 1; }
 
 /* ---- page change: the new page fades in ---- */
-/* "app opening" (see app.js): the next page, fully drawn, grows out of the home-page panel that was tapped;
-   it is laid out exactly as in the page flow (same top offset) and painted with the page's own background light */
-.page.is-opening { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px));
+/* "app opening" (see app.js): the next page, fully drawn, grows out of the home-page panel that was tapped like a
+   card, and closes back into it; it is laid out exactly as in the page flow (same top offset) and painted with the
+   page's own background light. While the panel is pressed, the page is laid out in the same place, unseen. */
+.page.is-opening, .page.is-preparing { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); }
+/* pressed: the page is laid out and drawn in advance, fully transparent, with the same layers it will have while it
+   opens (the page, and each of its blocks, which fade in), so the opening starts without a pause or a dropped frame */
+.page.is-preparing { opacity: 0; z-index: -1; }
+.page.is-preparing, .page.is-opening { will-change: transform, opacity; }
+.page.is-preparing > *, .page.is-opening > * { will-change: opacity; }
+.page.is-opening { border-radius: 22px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .6);
   background:
     radial-gradient(circle 36vmax at 18vmax 6vmax, var(--orb-a), transparent),
     radial-gradient(circle 31vmax at calc(100vw - 7vmax) calc(18vh + 31vmax), var(--orb-b), transparent),
     radial-gradient(circle 27vmax at calc(18vw + 27vmax) calc(100vh + 7vmax), var(--orb-c), transparent),
     var(--bg); }
-.page.is-opening .reveal { transition: none; }
-.page.is-opening.is-deep * { content-visibility: visible; } /* opening at a section: real heights above it (see app.js) */
+/* while a page is pressed or opening, it shows as it will be: no fade-ins, no growing chart bars (the observers in
+   app.js mark what is on screen meanwhile, so nothing changes when it settles) */
+.reveal-on .page.is-opening .reveal, .reveal-on .page.is-preparing .reveal { opacity: 1; transform: none; transition: none; }
+.reveal-on .page.is-opening .pub-chart .bar-fill, .reveal-on .page.is-preparing .pub-chart .bar-fill { transform: none; transition: none; }
+.page.is-deep * { content-visibility: visible; } /* opening at a section: real heights above it (see app.js) */
 .open-dim { position: fixed; inset: 0; z-index: 44; pointer-events: none; background: rgba(3, 5, 15, .42); }
+:root[data-theme="light"] .page.is-opening { box-shadow: 0 30px 80px -24px rgba(20, 28, 70, .35); }
 :root[data-theme="light"] .open-dim { background: rgba(20, 28, 70, .16); }
 .page.is-entering { animation: page-in .42s var(--ease-out) both; }
 /* a profile or photo that is shrinking away lets taps through to the page at once */
