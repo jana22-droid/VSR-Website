@@ -826,8 +826,10 @@ picture[data-defer] img { color: transparent; }
   }
 }
 
-/* ---- the 3D molecule only on desktop-class screens (same rule in app.js, which then does not download it) ---- */
-@media not all and (min-width: 1080px) and (hover: hover) and (pointer: fine) {
+/* ---- the 3D molecule on computers and tablets, not on phones (same rule in app.js, which then does not download it).
+   Left out: under 600 px wide; under 600 px tall and under 1080 px wide (a phone turned sideways);
+   and windows under 900 px wide that are wider than tall, which have room for neither layout. ---- */
+@media (max-width: 599.98px), (max-height: 599.98px) and (max-width: 1079.98px), (max-width: 899.98px) and (orientation: landscape) {
   .hero-canvas, .hero-legend, .hero-hint, .scroll-cue { display: none; }
 }
 
@@ -961,6 +963,17 @@ picture[data-defer] img { color: transparent; }
   .hero-cta .btn { padding: .68em .95em; font-size: .9rem; }
   .stat-num { font-size: 1.9rem; }
   .tab { font-size: .7rem; }
+}
+/* tablets held upright: the molecule gets its own space above the text.
+   hero.js reads --zone to draw it there instead of beside the text. */
+@media (min-width: 600px) and (max-width: 1079.98px) and (orientation: portrait) {
+  .hero { --zone: clamp(260px, 34vh, 420px); --zone: clamp(260px, 34svh, 420px); display: block; min-height: 0; max-height: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + var(--zone)); }
+  .hero-inner { padding-block: 0 52px; }
+  .stats { margin-top: -28px; }
+  .hero-canvas { bottom: auto; height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + var(--zone) + 8px); }
+  .hero-glow { right: 50%; top: calc(var(--topbar-h) + var(--zone) / 2); transform: translate(50%, -50%); width: min(92vw, 560px); height: min(92vw, 560px); }
+  .hero-legend { top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + var(--zone) - 30px); bottom: auto; }
+  .scroll-cue { display: none; }
 }
 
 /* ---- motion & print preferences ---- */

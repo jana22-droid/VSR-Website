@@ -268,7 +268,8 @@ export function initHero(canvas) {
     const same = key === sized;
     sized = key;
     if (!same) { canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); }
-    wide = W >= 900;
+    // beside the text, unless the page gives the molecule its own space above the text (--zone, on upright tablets)
+    wide = !getComputedStyle(hero).getPropertyValue('--zone').trim();
     const topH = (parseFloat(getComputedStyle(root).getPropertyValue('--topbar-h')) || 60) + 8;
     const cb = copy ? copy.getBoundingClientRect() : null;
     textBox = cb ? { l: cb.left - r.left, t: cb.top - r.top, r: cb.right - r.left, b: cb.bottom - r.top } : null;
