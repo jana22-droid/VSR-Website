@@ -761,8 +761,8 @@ function initNetwork(scope) {
 // ---------------------------------------------------------------------------
 //  Home: hero molecule + Jablonski diagram (loaded only when needed)
 // ---------------------------------------------------------------------------
-// same condition as the CSS that shows the molecule tile
-const moleculeScreen = window.matchMedia('(min-width: 1080px) and (hover: hover) and (pointer: fine)');
+// computers and tablets, not phones: the same condition as the CSS that shows the molecule
+const moleculeScreen = window.matchMedia('(min-width: 1080px), (min-width: 900px) and (min-height: 600px), (min-width: 600px) and (min-height: 600px) and (orientation: portrait)');
 let heroLoaded = false, jabLoaded = false;
 function maybeLoadHome() {
   if (current !== 'home' || !isLoaded('home')) return;
@@ -778,7 +778,7 @@ function maybeLoadHome() {
   }
 }
 window.addEventListener('vsr:route', maybeLoadHome);
-if (moleculeScreen.addEventListener) moleculeScreen.addEventListener('change', maybeLoadHome); // a narrow window made wider
+if (moleculeScreen.addEventListener) moleculeScreen.addEventListener('change', maybeLoadHome); // a window made bigger, a tablet turned
 
 // ---------------------------------------------------------------------------
 //  Per-page set-up, run once when a page's content is in the document

@@ -6,7 +6,7 @@ School of Chemistry, IISER Thiruvananthapuram.
 **Live site:** https://jana22-droid.github.io/VSR-Website/ (after the one-time setup below)
 
 * Instant page switching (all pages are pre-loaded; no waiting between pages)
-* Animated 3D nanohoop molecule you can spin and fire photons at (on computers; phones and tablets get a lighter page without it), interactive Jablonski (excitation-level) diagram, timescale explorer
+* Animated 3D nanohoop molecule you can spin and fire photons at (on computers and tablets; phones get a lighter page without it), interactive Jablonski (excitation-level) diagram, timescale explorer
 * Animated research diagrams (ESIPT & white light, intersystem crossing, ESIPT-induced triplets, nanohoops) drawn in code — a few kB each, sharp on every screen
 * App-style layout on phones and tablets (bottom tab bar, swipeable sheets and photo viewer); works offline and can be added to the home screen
 * 109 publications verified against Crossref, instant search and filters, one-click citation copy
