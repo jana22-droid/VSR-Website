@@ -288,6 +288,11 @@ sub, sup { font-size: .72em; line-height: 0; }
 .tag-cover { color: var(--pink); border-color: rgba(var(--pink-rgb), .4); box-shadow: var(--glass-hi), 0 0 16px rgba(var(--pink-rgb), .16); }
 :root[data-theme="light"] .tag-cover { color: #be185d; } /* a deeper pink keeps small text at 4.5:1 on white */
 
+/* a click whose pointer drifts a few pixels (common on a trackpad) must still count: internal links and the pictures
+   inside links and buttons are not dragged, and pressing the menu, tabs and panels selects no text */
+a[data-link], a[data-link] img, button img { -webkit-user-drag: none; }
+.mainnav a, .tab, .brand, .stat, .glance-card, .pi-strip, .subnav-item, .sheet-link, .member, .cover-card { -webkit-user-select: none; user-select: none; }
+
 /* ---- cards & spotlight ---- */
 .card { border-radius: var(--radius); padding: clamp(18px, 2.4vw, 28px); }
 .card-kicker { font-size: .88rem; font-weight: 600; color: var(--accent-text); margin-bottom: .5em; }
@@ -853,12 +858,15 @@ picture[data-defer] img { color: transparent; }
    card, and closes back into it; it is laid out exactly as in the page flow (same top offset) and painted with the
    page's own background light. While the panel is pressed, the page is laid out in the same place, unseen. */
 .page.is-opening, .page.is-preparing { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); }
-/* pressed: the page is laid out and drawn in advance, fully transparent, with the same layers it will have while it
-   opens (the page, and each of its blocks, which fade in), so the opening starts without a pause or a dropped frame */
+/* pressed: the page (and the card above it) is laid out and drawn in advance, fully transparent, as the same layer it
+   will be while it opens, so the opening starts without a pause or a dropped frame */
 .page.is-preparing { opacity: 0; z-index: -1; }
 .page.is-preparing, .page.is-opening { will-change: transform, opacity; }
-.page.is-preparing > *, .page.is-opening > * { will-change: opacity; }
-.page.is-opening { border-radius: 22px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .6);
+/* the card that grows (and shrinks) with the page: the page's own background, rounded, with a shadow */
+.open-veil { position: fixed; inset: 0; z-index: 46; pointer-events: none; border-radius: 22px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .6); will-change: transform, opacity; }
+:root[data-theme="light"] .open-veil { box-shadow: 0 30px 80px -24px rgba(20, 28, 70, .35); }
+.open-veil.is-ready { opacity: 0; z-index: -1; } /* drawn while a panel is pressed, unseen */
+.page.is-opening, .open-veil {
   background:
     radial-gradient(circle 36vmax at 18vmax 6vmax, var(--orb-a), transparent),
     radial-gradient(circle 31vmax at calc(100vw - 7vmax) calc(18vh + 31vmax), var(--orb-b), transparent),
@@ -870,7 +878,7 @@ picture[data-defer] img { color: transparent; }
 .reveal-on .page.is-opening .pub-chart .bar-fill, .reveal-on .page.is-preparing .pub-chart .bar-fill { transform: none; transition: none; }
 .page.is-deep * { content-visibility: visible; } /* opening at a section: real heights above it (see app.js) */
 .open-dim { position: fixed; inset: 0; z-index: 44; pointer-events: none; background: rgba(3, 5, 15, .42); }
-:root[data-theme="light"] .page.is-opening { box-shadow: 0 30px 80px -24px rgba(20, 28, 70, .35); }
+.open-dim.is-blocking { pointer-events: auto; } /* while a page opens, taps on the page behind wait */
 :root[data-theme="light"] .open-dim { background: rgba(20, 28, 70, .16); }
 .page.is-entering { animation: page-in .42s var(--ease-out) both; }
 /* a profile or photo that is shrinking away lets taps through to the page at once */
@@ -1053,7 +1061,7 @@ picture[data-defer] img { color: transparent; }
   .cover-card { scroll-snap-align: start; }
 }
 @media print {
-  .backdrop, .open-dim, .topbar, .tabbar, .sheet, .lightbox, .profile, .toast, .hero-canvas, .pub-toolbar, .pub-chart, .cover-strip, .footer { display: none !important; }
+  .backdrop, .open-dim, .open-veil, .topbar, .tabbar, .sheet, .lightbox, .profile, .toast, .hero-canvas, .pub-toolbar, .pub-chart, .cover-strip, .footer { display: none !important; }
   body { background: #fff; color: #000; padding: 0; }
   main { padding: 0; }
   .reveal-on .reveal:not(.is-in) { opacity: 1; transform: none; }

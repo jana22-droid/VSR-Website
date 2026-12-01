@@ -35,7 +35,9 @@ export function safeUrl(u) {
   return s.replace(/^\.?\//, '');
 }
 const ext = (u) => /^https?:/i.test(u) ? ' target="_blank" rel="noopener"' : '';
-const link = (key) => `href="${ROUTES[key].path}" data-link`;
+// internal links are not draggable: a click whose pointer drifts a few pixels (a trackpad) would otherwise start
+// dragging the link, and the browser would drop the click
+const link = (key) => `href="${ROUTES[key].path}" data-link draggable="false"`;
 
 function pic(img, { alt = '', sizes = '100vw', cls = '', eager = false, full = false, defer = false } = {}) {
   if (!img) return '';
@@ -314,7 +316,7 @@ function pageHome(d) {
     <p class="block-lead">${rich(d.descriptions.research)}</p>
   </div>
   <div class="glance">
-    ${d.research.map((t, i) => `<a class="glance-card spot reveal" style="--i:${i}" href="research/#theme-${i + 1}" data-link>
+    ${d.research.map((t, i) => `<a class="glance-card spot reveal" style="--i:${i}" href="research/#theme-${i + 1}" data-link draggable="false">
       <span class="glance-num">0${i + 1}</span>
       <h3>${rich(t.title)}</h3>
       <p>${rich(t.short)}</p>
@@ -378,7 +380,7 @@ ${covers.length ? `<section class="block covers-block" aria-labelledby="h-covers
       </div>
       <ol class="pub-mini">
         ${recentPubs.map((p, i) => `<li class="pub-mini-item reveal" style="--i:${i}">
-          <a href="${p.doi ? 'https://doi.org/' + esc(p.doi) : 'publications/'}"${p.doi ? ' target="_blank" rel="noopener"' : ' data-link'}>
+          <a href="${p.doi ? 'https://doi.org/' + esc(p.doi) : 'publications/'}"${p.doi ? ' target="_blank" rel="noopener"' : ' data-link draggable="false"'}>
             <span class="pub-mini-journal">${esc(p.journal)} · ${esc(p.year)}</span>
             <span class="pub-mini-title">${rich(p.title)}</span>
           </a>
