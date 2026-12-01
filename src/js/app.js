@@ -223,7 +223,10 @@ function updateNav(key = current) {
     s.classList.toggle('is-active', on);
   });
   placePill();
-  if (appTitle) appTitle.textContent = key === 'home' ? '' : (pages[key].dataset.short || '');
+  if (appTitle) {
+    appTitle.textContent = key === 'home' ? '' : (pages[key].dataset.short || '');
+    if (pages[key].dataset.tiny) appTitle.dataset.tiny = pages[key].dataset.tiny; else delete appTitle.dataset.tiny;
+  }
 }
 
 function placePill() {
@@ -608,6 +611,16 @@ function initPublications(page) {
   const bars = $$('.bar', page);
   const chips = $$('[data-filter]', page);
   let filter = 'all', year = null, timer;
+  const hints = [input.placeholder, 'Search title, author, year…', 'Search papers…'];
+  const ctx2d = document.createElement('canvas').getContext('2d');
+  const fitHint = () => {
+    const cs = getComputedStyle(input), room = input.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (room <= 0) return;
+    ctx2d.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    input.placeholder = hints.find((h) => ctx2d.measureText(h).width <= room) || hints[hints.length - 1];
+  };
+  if (window.ResizeObserver) new ResizeObserver(fitHint).observe(input);
+  if (document.fonts) document.fonts.ready.then(fitHint);
   // what each paper can be found by: title, authors, journal, volume/pages, year, notes, DOI
   const index = new Map(items.map((el) => [el, norm(['.pub-title', '.pub-authors', '.pub-venue', '.pub-tags'].map((s) => $(s, el)?.textContent || '').join(' ') + ' ' + (el.dataset.doi || '')).replace(/\*/g, '')]));
 
