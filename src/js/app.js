@@ -3,8 +3,8 @@
 //  Switching pages happens inside one document, so it is instant (no full
 //  page reload). Each page file carries its own content; the other pages are
 //  small "parts" fetched quietly in the background after the first page has
-//  loaded (on slow or data-saver connections: only when a link is pointed at
-//  or opened). URLs change normally and every page is also a real HTML file,
+//  loaded (on slow connections too; with data saver on, only when a link is
+//  pointed at or opened). URLs change normally and every page is also a real HTML file,
 //  so links, bookmarks, search engines and browsers without JavaScript work.
 // ===========================================================================
 const $ = (s, r = document) => r.querySelector(s);
@@ -37,6 +37,7 @@ const idle = (fn, delay = 0, wait = 2500) => setTimeout(() => ('requestIdleCallb
 //  Page parts: content of the pages that are not in this HTML file
 // ---------------------------------------------------------------------------
 const partText = {};
+const partHere = new Set(); // pages whose content has been downloaded (not necessarily built yet)
 const isLoaded = (key) => !pages[key].hasAttribute('data-part');
 
 function fetchPart(key, low = false) {
@@ -46,6 +47,7 @@ function fetchPart(key, low = false) {
     if (low) opts.priority = 'low';
     const p = fetch(new URL(pages[key].dataset.part, BASE), opts)
       .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .then((t) => { partHere.add(key); return t; })
       .catch(() => { if (partText[key] === p) delete partText[key]; return null; });
     partText[key] = p;
   }
@@ -107,17 +109,21 @@ window.addEventListener('online', () => { if (!isLoaded(current)) go(current, { 
 //  catches it with a small bounce. Only three plain layers move (the dimming, the
 //  page, and the card above it), by transforms and opacity alone, so the graphics chip
 //  does it all without extra drawing passes, on phones, tablets and computers alike.
-//  The page is laid out and drawn while the panel is pressed, so it opens at once, and
-//  a second click while a page opens or closes does not restart anything. Everything
-//  else switches pages directly. With "reduce motion" on, nothing moves.
+//  Safari (and every browser on an iPad or iPhone, all of which are Safari inside) only
+//  hands an animation to the graphics chip if its timing is a plain curve, so the spring
+//  is written out as keyframes (see SPRING), never as a CSS linear() curve, and nothing
+//  but transform and opacity is animated. While a panel is pressed, the page is laid out
+//  in advance but kept invisible to the browser's tap checks (see prepare), so a single
+//  tap opens it. A second click while a page opens or closes does not restart anything.
+//  Everything else switches pages directly. With "reduce motion" on, nothing moves.
 // ---------------------------------------------------------------------------
 const OPEN_MS = 560, CLOSE_MS = 400;
 const EASE_GROW = 'cubic-bezier(.2, .85, .25, 1)';
-/** A lightly damped spring that starts briskly, overshoots by about 2% and settles, as a CSS linear() curve;
- *  a close cubic-bezier in browsers that do not know linear(). */
+/** A lightly damped spring that starts briskly, overshoots by about 2% and settles: how far along it is (0 to 1) at 41
+ *  even steps in time. Animations follow it as keyframes with straight steps in between, which every browser hands to
+ *  the graphics chip; the same curve as a CSS linear() easing would make Safari run the whole page on the main thread,
+ *  frame by frame, where it stutters. */
 const SPRING = (() => {
-  const css = window.CSS;
-  if (!(css && css.supports && css.supports('transition-timing-function', 'linear(0, 1)'))) return 'cubic-bezier(.25, 1.12, .4, 1)';
   const w = 10, z = 0.78, n = 2400, pts = [];
   let x = 0, v = 2;
   for (let i = 0; i <= n; i++) {
@@ -125,8 +131,11 @@ const SPRING = (() => {
     const a = -w * w * (x - 1) - 2 * z * w * v;
     v += a / n; x += v / n;
   }
-  return `linear(${pts.join(', ')})`;
+  return pts;
 })();
+/** Keyframes that follow the spring, for a transform given by `at(p)` (p = 0 at the start, 1 at the end). */
+const springFrames = (at) => SPRING.map((p, i) => ({ offset: i / (SPRING.length - 1), transform: at(p) }));
+const r2 = (v) => Math.round(v * 100) / 100, r5 = (v) => Math.round(v * 1e5) / 1e5;
 const motionOK = () => !reduced.matches && typeof root.animate === 'function';
 const layer = (cls) => {
   const d = document.createElement('div');
@@ -144,6 +153,7 @@ let opened = null;   // the page opened out of a panel, while it is shown: { key
 let prepared = null; // a page laid out in advance while its panel is pressed: { el, timer }
 let pressed = null;  // the link a finger or the mouse button last went down on: { a, t }
 let lastDown = { x: -999, y: -999 }; // where a finger or the mouse button last went down
+let lastTapT = -1e9; // when a finger or the mouse button last went down, anywhere (see preparePages)
 let ghost = null;    // just after a page has opened: { x, y, until } (see the click guard below)
 
 /** Where something is on screen (with its corner radius), or null if it is not visible. */
@@ -159,11 +169,10 @@ const tileOf = (el) => (el && el.closest ? el.closest('.btn, .glance-card, .stat
 const originRect = (el) => rectOf(tileOf(el));
 /** Links that open their page out of themselves: everything on the home page, and the PI card on People. */
 const opensOut = (a) => !!a.closest('[data-page="home"], .pi-strip');
-/** Keyframes that take a full-screen layer from the panel's box `o` to the whole screen. */
-const boxToScreen = (o, W, H) => [
-  { transformOrigin: '0 0', transform: `translate(${o.l}px, ${o.t}px) scale(${o.w / W}, ${o.h / H})` },
-  { transformOrigin: '0 0', transform: 'none' },
-];
+/** The transform of a full-screen layer (its transform-origin is its top left corner, in the CSS) on the way from the
+ *  panel's box `o` (p = 0) to the whole screen (p = 1); always the same two functions, so every browser animates them
+ *  as they are. */
+const boxAt = (o, W, H) => (p) => `translate(${r2(o.l * (1 - p))}px, ${r2(o.t * (1 - p))}px) scale(${r5(o.w / W + (1 - o.w / W) * p)}, ${r5(o.h / H + (1 - o.h / H) * p)})`;
 
 /** Where page `el` (lifted out of the flow) must be scrolled to show section `hash`, as scrollIntoView would. */
 function scrollFor(el, hash) {
@@ -180,15 +189,21 @@ function scrollFor(el, hash) {
   return Math.max(0, Math.min(Math.round(y), el.scrollHeight - el.clientHeight));
 }
 
-/** Lays page `key` out (at section `hash`, if any) and draws it, unseen, while a finger or the mouse button is down
- *  on its panel. */
-function prepare(key, hash) {
+/** Safari on an iPhone or iPad (and so every browser there; the only ones that know -webkit-touch-callout) treats a
+ *  tap during which links appear on screen as a mere "hover" and sends no click; to its checks a page that is only
+ *  transparent does show its links (it looks no more than four levels up for a transparent parent). */
+const TAP_CHECK = !!(window.CSS && CSS.supports && CSS.supports('-webkit-touch-callout', 'none'));
+/** Lays page `key` out (at section `hash`, if any), unseen, while a finger or the mouse button is down on its panel:
+ *  laid out and drawn in advance, transparent; for a finger on an iPhone or iPad (`unseen`), laid out only and kept
+ *  `visibility: hidden` (see TAP_CHECK), so the tap is a click there. */
+function prepare(key, hash, unseen) {
   const el = pages[key];
   if (!el || key === current || !el.hidden || opening || closing || !isLoaded(key)) return;
   unprepare();
   el.hidden = false;
   el.setAttribute('aria-hidden', 'true'); // drawn but not shown yet
   el.classList.add('is-preparing');
+  el.classList.toggle('is-unseen', !!unseen);
   const y = scrollFor(el, hash);
   el.scrollTop = y;
   veil.hidden = false; // the card is drawn now too, unseen (see .open-veil.is-ready)
@@ -200,7 +215,7 @@ function unprepare() {
   const { el, timer } = prepared;
   prepared = null;
   clearTimeout(timer);
-  el.classList.remove('is-preparing');
+  el.classList.remove('is-preparing', 'is-unseen');
   el.removeAttribute('aria-hidden');
   veil.classList.remove('is-ready');
   if (!opening && !closing) veil.hidden = true;
@@ -211,13 +226,71 @@ document.addEventListener('pointerdown', (e) => {
   const a = e.target.closest && e.target.closest('a[href]');
   pressed = a ? { a, t: performance.now() } : null;
   lastDown = { x: e.clientX, y: e.clientY };
+  lastTapT = performance.now();
   if (!a || !motionOK() || !opensOut(a)) return;
   const r = routeOf(a.href);
-  // the pressed panel shows first; the page is prepared right after that frame, before the finger lifts
-  if (r && r.key !== current) nextFrame(() => setTimeout(() => { if (pressed && pressed.a === a) prepare(r.key, r.hash); }, 0));
+  // the pressed panel shows first; the page is prepared right after that frame, before the finger lifts (a frame
+  // callback, not a timer: Safari waits for timers set during a touch before it decides whether to send the click)
+  const unseen = TAP_CHECK && e.pointerType !== 'mouse';
+  if (r && r.key !== current) requestAnimationFrame(() => setTimeout(() => { if (pressed && pressed.a === a) prepare(r.key, r.hash, unseen); }, 0));
 }, { passive: true });
 document.addEventListener('pointercancel', () => { pressed = null; unprepare(); }, { passive: true }); // the finger scrolled instead
+
+// A tap on a link always does what a click on it does, even if the browser does not send the click (Safari on an
+// iPad or iPhone may take a tap for a mere "hover"; nothing on this site gives it cause to now, see prepare): when a
+// finger lifts on a link and no click follows, the link is clicked, 0.15 s after the browser has shown it as hovered
+// without pressing it (the mouse events it makes up for a tap), or at the latest 0.65 s after the finger lifted. A
+// long press (the link menu), a tap that stopped the page scrolling, a finger that moved and a second finger are
+// left alone; a late click after all is not done twice.
+let tapped = null;      // a finger lifted on a link and its click is due: { a, x, y, timer, done, fire }
+let lastScrollT = -1e9; // when anything on the page last scrolled
+window.addEventListener('scroll', (e) => {
+  if (e.target && e.target.classList && e.target.classList.contains('page')) return; // a page being opened, set by us
+  lastScrollT = performance.now();
+}, { passive: true, capture: true });
+document.addEventListener('pointerup', (e) => {
+  const p = pressed;
+  if (!p || e.pointerType === 'mouse' || !e.isPrimary || !p.a.isConnected) return;
+  const now = performance.now();
+  if (now - p.t > 600 || lastScrollT > p.t - 150) return;
+  if (Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) > 10) return;
+  if (p.a.hasAttribute('download') || p.a.target === '_blank') return;
+  let url;
+  try { url = new URL(p.a.href); } catch { return; }
+  if (url.origin !== location.origin) return;
+  if (tapped) clearTimeout(tapped.timer);
+  const rec = tapped = { a: p.a, x: e.clientX, y: e.clientY, done: 0, timer: 0, hovered: false };
+  rec.fire = () => {
+    if (tapped !== rec || rec.done || !rec.a.isConnected) return;
+    rec.done = performance.now();
+    rec.a.click(); // everything a click on it does (a page, a profile, a photo)
+  };
+  rec.timer = setTimeout(rec.fire, 650);
+}, { passive: true });
+// the browser's made-up mouse events for the tap: a move without a press means it settled for a hover
+document.addEventListener('mousemove', () => {
+  const t = tapped;
+  if (!t || t.done || t.hovered) return;
+  t.hovered = true;
+  clearTimeout(t.timer);
+  t.timer = setTimeout(t.fire, 150);
+}, { passive: true });
+document.addEventListener('mousedown', () => {
+  const t = tapped;
+  if (!t || t.done) return;
+  clearTimeout(t.timer); // the click is on its way
+  t.timer = setTimeout(t.fire, 650);
+}, { passive: true });
+
 window.addEventListener('click', (e) => {
+  if (tapped) {
+    const t = tapped;
+    // the click a tap made up for, arriving late after all: it has been done already
+    if (t.done && e.isTrusted && performance.now() - t.done < 1500 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 40) {
+      tapped = null; e.preventDefault(); e.stopPropagation(); return;
+    }
+    if (!(t.done && !e.isTrusted)) { clearTimeout(t.timer); tapped = null; } // the click came (or something else was clicked)
+  }
   if (ghost && performance.now() < ghost.until && Math.hypot(e.clientX - ghost.x, e.clientY - ghost.y) < 40) { e.preventDefault(); e.stopPropagation(); }
   else ghost = null;
 }, true);
@@ -235,7 +308,7 @@ function openFrom(o, key, hash, tile) {
   opened = { key, origin: current, tile, y: window.scrollY };
   el.hidden = false;
   el.removeAttribute('aria-hidden');
-  el.classList.remove('is-preparing');
+  el.classList.remove('is-preparing', 'is-unseen');
   el.classList.add('is-opening'); // on top of the current page, as tall as the screen, laid out exactly as it will be
   const y = ready ? ready.y : scrollFor(el, hash);
   el.scrollTop = y;
@@ -243,9 +316,9 @@ function openFrom(o, key, hash, tile) {
   // the page's observers mark what is on screen and ask for its pictures, without reading any positions here.
   // The card and the page grow together from the panel's box to the whole screen; the card shows first and the
   // page shows through it as it grows (its square corners stay behind the card's rounded ones meanwhile)
-  const spring = { duration: OPEN_MS, easing: SPRING };
-  const grow = el.animate(boxToScreen(o, W, H), spring);
-  const card = veil.animate(boxToScreen(o, W, H), spring);
+  const at = boxAt(o, W, H);
+  const grow = el.animate(springFrames(at), { duration: OPEN_MS });
+  const card = veil.animate(springFrames(at), { duration: OPEN_MS });
   const show = el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.06 }, { opacity: 1, offset: 0.3 }, { opacity: 1 }], { duration: OPEN_MS });
   const lift = veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.16 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], { duration: OPEN_MS, fill: 'forwards' });
   veil.hidden = false;
@@ -258,6 +331,22 @@ function openFrom(o, key, hash, tile) {
   for (const a of rec.anims) a.pause();
   nextFrame(() => nextFrame(() => { if (opening === rec) for (const a of rec.anims) a.play(); }));
   return grow.finished.then(finishOpen, finishOpen);
+}
+/** Opens page `key` out of a panel before its content has arrived (a slow connection): the page's own background
+ *  grows out of the panel at once, exactly as it always does, and the content fades in as soon as `arriving` brings
+ *  it; then the page goes to section `hash`, if any. */
+async function openArriving(o, key, hash, tile, arriving, token) {
+  progress(true);
+  const shown = openFrom(o, key, '', tile);
+  const ok = await arriving;
+  progress(false);
+  if (token !== navToken) return; // the visitor has gone somewhere else meanwhile (the page is ready for later)
+  const el = pages[key];
+  if (!ok) showFailed(key);
+  el.classList.add('is-arriving');
+  setTimeout(() => el.classList.remove('is-arriving'), 600);
+  await shown;
+  if (ok && hash && token === navToken) scrollToHash(hash, true);
 }
 /** Puts the opened page into the normal page flow at exactly the place it was shown, and hides the old page. */
 function finishOpen() {
@@ -291,15 +380,16 @@ function closeInto(rec) {
   const o = rectOf(tile);
   if (!o) { endClose(); return Promise.resolve(); } // the panel is not on screen: no animation
   const ease = { duration: CLOSE_MS, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }; // as a profile closes
-  const shrink = el.animate(boxToScreen(o, W, H).reverse(), ease);
-  const card = veil.animate(boxToScreen(o, W, H).reverse(), ease);
+  const at = boxAt(o, W, H);
+  const shrink = el.animate([{ transform: at(1) }, { transform: at(0) }], ease);
+  const card = veil.animate([{ transform: at(1) }, { transform: at(0) }], ease);
   const cover = veil.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' });
   const hide = el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.22 }, { opacity: 0, offset: 0.36 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' });
   veil.hidden = false;
   dim.hidden = false;
   const shade = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: 'ease-in', fill: 'forwards' });
   // the panel catches it with a small bounce, timed with the shrink (on the same clock, so it never drifts)
-  const bounce = tile.animate([{ transform: 'scale(.95)' }, { transform: 'none' }], { duration: 520, delay: CLOSE_MS * 0.6, easing: SPRING });
+  const bounce = tile.animate(springFrames((p) => `scale(${r5(0.95 + 0.05 * p)})`), { duration: 520, delay: CLOSE_MS * 0.6 });
   c.anims.push(shrink, card, cover, hide, shade);
   // the page underneath is laid out and drawn first, while the closing page still covers the screen unchanged;
   // the shrink starts with the frame after, so nothing is left to do while it moves
@@ -416,13 +506,19 @@ async function go(key, { hash = '', push = true, y = null, from = null, ua = fal
   }
   const token = ++navToken;
   if (key !== current) updateNav(key); // highlight moves at once, not after the page is ready
-  let ok = true;
+  let ok = true, arriving = null;
   if (!isLoaded(key)) {
-    progress(true);
-    ok = await ensure(key);
-    progress(false);
-    if (token !== navToken) return; // the visitor has gone somewhere else meanwhile
-    if (!ok) showFailed(key);
+    // still downloading (a slow connection: pages come in the background soon after the first one): a page opened
+    // out of a panel opens at once all the same and its content fades in the moment it arrives (see openArriving);
+    // any other page waits for it, with a thin progress line. Downloaded but not built yet: it is built at once.
+    if (!partHere.has(key) && key !== current && from && motionOK() && originRect(from)) arriving = ensure(key);
+    else {
+      progress(true);
+      ok = await ensure(key);
+      progress(false);
+      if (token !== navToken) return; // the visitor has gone somewhere else meanwhile
+      if (!ok) showFailed(key);
+    }
   }
   if (key === current) {
     updateNav();
@@ -439,7 +535,15 @@ async function go(key, { hash = '', push = true, y = null, from = null, ua = fal
   }
   // opened from a home-page panel: the page grows out of it
   const o = ok && from && motionOK() ? originRect(from) : null;
+  if (o && arriving) { await openArriving(o, key, hash, from, arriving, token); return; }
   if (o) { await openFrom(o, key, hash, from); return; }
+  if (arriving) { // the panel has gone from the screen meanwhile: wait for the page as usual
+    progress(true);
+    ok = await arriving;
+    progress(false);
+    if (token !== navToken) return;
+    if (!ok) showFailed(key);
+  }
   unprepare();
   // the moved menu highlight is shown first; the page swaps in the next frame, so the tap answers at once
   await afterPaint();
@@ -1168,8 +1272,10 @@ function hydrate(key) {
   if (INIT[key]) INIT[key](el);
 }
 
-// Fetch the other pages quietly once this one has loaded, so they open instantly.
-// On slow or data-saver connections only the page a visitor points at / touches is fetched.
+// Fetch the other pages quietly once this one has loaded, so they open instantly, in the same way on every
+// connection: on a slow one too (they are text only, about 70 kB in all; their pictures wait until they are seen),
+// one after another and after everything on this page. Only with data saver on does a page come just when it is
+// pointed at, touched or opened (and a panel's page then opens all the same, see openArriving).
 function preparePages() {
   const intent = (e) => {
     const a = e.target.closest && e.target.closest('a[href]');
@@ -1179,16 +1285,24 @@ function preparePages() {
   document.addEventListener('pointerover', intent, { passive: true });
   document.addEventListener('touchstart', intent, { passive: true });
   document.addEventListener('focusin', intent);
-  if (isSlow()) return;
-  const queue = ['research', 'people', 'publications', 'pi', 'alumni', 'collaborators', 'gallery', 'news', 'contact', 'funding', 'home'].filter((k) => pages[k] && !isLoaded(k));
+  if (navigator.connection && navigator.connection.saveData) return;
+  // the pages the home page's panels open come first
+  const queue = ['research', 'people', 'publications', 'pi', 'alumni', 'news', 'collaborators', 'gallery', 'contact', 'funding', 'home'].filter((k) => pages[k] && !isLoaded(k));
   const ready = [];
-  // Build fetched pages (still hidden) while the browser has nothing else to do and the visitor is
-  // not scrolling, so a later tap only has to show them: no long frame in the middle of the transition.
-  let lastScroll = 0;
+  // Build fetched pages (still hidden) while the browser has nothing else to do and the visitor is not scrolling, so
+  // a later tap only has to show them: no long frame in the middle of the transition. With something always moving
+  // (the molecule) the browser may never have a long enough quiet moment, so after a short wait it builds anyway
+  // (each build is short: a page that is still hidden is only read in, not laid out or drawn).
+  let lastScroll = 0, since = 0;
   window.addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
   const build = (deadline) => {
     if (!ready.length) return;
-    if (performance.now() - lastScroll < 800 || (deadline && deadline.timeRemaining() < 12 && !deadline.didTimeout)) { idle(build, 150, 900); return; }
+    const now = performance.now();
+    if (!since) since = now;
+    // never while a page opens or closes, a panel is pressed, or just after a tap (the page may be about to open)
+    const busy = opening || closing || prepared || (pressed && now - pressed.t < 1500) || now - lastTapT < 1200;
+    if (busy || now - lastScroll < 800 || (deadline && deadline.timeRemaining() < 12 && !deadline.didTimeout && now - since < 600)) { idle(build, 150, 900); return; }
+    since = 0;
     const k = ready.shift();
     if (!isLoaded(k) && k !== current) ensure(k);
     if (ready.length) idle(build, 120, 900);

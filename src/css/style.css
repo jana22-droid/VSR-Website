@@ -856,16 +856,21 @@ picture[data-defer] img { color: transparent; }
 /* ---- page change: the new page fades in ---- */
 /* "app opening" (see app.js): the next page, fully drawn, grows out of the home-page panel that was tapped like a
    card, and closes back into it; it is laid out exactly as in the page flow (same top offset) and painted with the
-   page's own background light. While the panel is pressed, the page is laid out in the same place, unseen. */
-.page.is-opening, .page.is-preparing { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); }
+   page's own background light. While the panel is pressed, the page is laid out in the same place, unseen. Its
+   transforms start from its top left corner (set here, not in the animations, which then hold nothing but transform
+   and opacity: what Safari and every other browser hand to the graphics chip). */
+.page.is-opening, .page.is-preparing { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); transform-origin: 0 0; }
 /* pressed: the page (and the card above it) is laid out and drawn in advance, fully transparent, as the same layer it
-   will be while it opens, so the opening starts without a pause or a dropped frame */
+   will be while it opens, so the opening starts without a pause or a dropped frame. For a finger on an iPhone or iPad
+   it is hidden, not merely transparent (laid out, not drawn): Safari sends no click for a tap during which links
+   appear, and to its checks links deep inside a transparent page do appear (see TAP_CHECK in app.js). */
 .page.is-preparing { opacity: 0; z-index: -1; }
+.page.is-preparing.is-unseen { visibility: hidden; }
 .page.is-preparing, .page.is-opening { will-change: transform, opacity; }
 /* the card that grows (and shrinks) with the page: the page's own background, rounded, with a shadow */
-.open-veil { position: fixed; inset: 0; z-index: 46; pointer-events: none; border-radius: 22px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .6); will-change: transform, opacity; }
+.open-veil { position: fixed; inset: 0; z-index: 46; pointer-events: none; border-radius: 22px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .6); will-change: transform, opacity; transform-origin: 0 0; }
 :root[data-theme="light"] .open-veil { box-shadow: 0 30px 80px -24px rgba(20, 28, 70, .35); }
-.open-veil.is-ready { opacity: 0; z-index: -1; } /* drawn while a panel is pressed, unseen */
+.open-veil.is-ready { opacity: 0; z-index: -1; } /* drawn while a panel is pressed, unseen (it holds no links) */
 .page.is-opening, .open-veil {
   background:
     radial-gradient(circle 36vmax at 18vmax 6vmax, var(--orb-a), transparent),
@@ -881,6 +886,8 @@ picture[data-defer] img { color: transparent; }
 .open-dim.is-blocking { pointer-events: auto; } /* while a page opens, taps on the page behind wait */
 :root[data-theme="light"] .open-dim { background: rgba(20, 28, 70, .16); }
 .page.is-entering { animation: page-in .42s var(--ease-out) both; }
+.page.is-arriving > * { animation: fade .45s var(--ease) both; } /* content that arrived after its page had begun to open */
+.page[data-part]:not([hidden]) { min-height: 100vh; } /* shown before its content has arrived: the footer stays below */
 /* a profile or photo that is shrinking away lets taps through to the page at once */
 .profile.is-closing, .lightbox.is-closing { pointer-events: none; }
 @keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
