@@ -76,6 +76,7 @@ async function ensure(key) {
     el.removeAttribute('data-part');
     el.removeAttribute('data-failed');
     hydrate(key);
+    warmFonts(el);
   }
   return true;
 }
@@ -319,17 +320,41 @@ function openFrom(o, key, hash, tile) {
   const at = boxAt(o, W, H);
   const grow = el.animate(springFrames(at), { duration: OPEN_MS });
   const card = veil.animate(springFrames(at), { duration: OPEN_MS });
-  const show = el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.06 }, { opacity: 1, offset: 0.3 }, { opacity: 1 }], { duration: OPEN_MS });
-  const lift = veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.16 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], { duration: OPEN_MS, fill: 'forwards' });
+  // the fades last only as long as they change anything (the page: 6 % to 30 % of the way; the card: 16 % to 50 %):
+  // a layer whose opacity is animating is drawn separately and hides nothing beneath it, so once these are over the
+  // opaque page simply covers what is under it, and the faded card is not drawn at all
+  const show = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN_MS * 0.24, delay: OPEN_MS * 0.06, fill: 'backwards' });
+  const lift = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: OPEN_MS * 0.34, delay: OPEN_MS * 0.16, fill: 'both' });
   veil.hidden = false;
   dim.hidden = false;
   dim.classList.add('is-blocking'); // taps on the page behind wait until this one is open
   const shade = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN_MS * 0.6, easing: 'ease-out', fill: 'forwards' });
-  const rec = opening = { el, key, y, w: W, x: lastDown.x, y0: lastDown.y, anims: [grow, card, shade, show, lift] };
+  // on computers (where pictures are fetched and decoded ahead, see warm), a picture that is not here yet waits,
+  // unseen, until the page is in place: nothing arrives, is decoded and is drawn in the middle of the motion
+  const later = hoverable.matches ? $$('img', el).filter((i) => !(i.complete && i.naturalWidth)) : [];
+  for (const i of later) i.classList.add('is-later');
+  const rec = opening = { el, key, y, w: W, x: lastDown.x, y0: lastDown.y, later, anims: [grow, card, shade, show, lift] };
+  // once the card covers the whole screen, only the page's own plain top is behind the floating bars: they stop
+  // redoing their blur in every frame until it settles (the same look; see .is-bar-still), and the dim under the page
+  // has nothing left to show. Not when the page opens part way down, where its content passes behind the bars. Timed
+  // on the motion's own clock (an animation without keyframes), so it always matches what is on screen.
+  const gap = Math.max(o.l, o.t, W - o.r, H - o.b, 1);
+  let covered = -1;
+  if (y === 0) for (let i = SPRING.length - 1; i >= 0 && gap * (1 - SPRING[i]) <= 2; i--) covered = i;
+  if (covered > 0) {
+    const still = dim.animate([], { duration: (covered / (SPRING.length - 1)) * OPEN_MS + 16 });
+    rec.anims.push(still);
+    still.finished.then(() => {
+      if (opening !== rec) return;
+      root.classList.add('is-bar-still');
+      dim.classList.add('is-clear'); // (it still holds taps back)
+    }, () => {});
+  }
   // the first frame shows the card on the panel while the browser does its first-frame work; it grows from the
   // next, so the motion itself starts smoothly
   for (const a of rec.anims) a.pause();
   nextFrame(() => nextFrame(() => { if (opening === rec) for (const a of rec.anims) a.play(); }));
+  lift.finished.then(() => { if (opening === rec) veil.hidden = true; }, () => {}); // faded out: nothing left to draw
   return grow.finished.then(finishOpen, finishOpen);
 }
 /** Opens page `key` out of a panel before its content has arrived (a slow connection): the page's own background
@@ -343,6 +368,8 @@ async function openArriving(o, key, hash, tile, arriving, token) {
   if (token !== navToken) return; // the visitor has gone somewhere else meanwhile (the page is ready for later)
   const el = pages[key];
   if (!ok) showFailed(key);
+  // arrived while it still opens: its pictures, too, wait until it is in place
+  if (opening && opening.el === el && hoverable.matches) for (const i of $$('img', el)) if (!(i.complete && i.naturalWidth)) { i.classList.add('is-later'); opening.later.push(i); }
   el.classList.add('is-arriving');
   setTimeout(() => el.classList.remove('is-arriving'), 600);
   await shown;
@@ -355,14 +382,20 @@ function finishOpen() {
   opening = null;
   // an impatient second click on the same spot right after the page has opened is not meant for the new page
   ghost = { x: o.x, y: o.y0, until: performance.now() + 350 };
+  root.classList.remove('is-bar-still');
   for (const a of o.anims) a.cancel();
   dim.hidden = true;
-  dim.classList.remove('is-blocking');
+  dim.classList.remove('is-blocking', 'is-clear');
   veil.hidden = true;
   o.el.classList.remove('is-opening', 'is-deep');
   o.el.scrollTop = 0;
   activate(o.key);
   window.scrollTo(0, o.y);
+  // the pictures held back meanwhile come in now, fading in (those still on their way, as they arrive)
+  for (const i of o.later) {
+    i.classList.remove('is-later');
+    if (i.complete && i.naturalWidth && motionOK()) i.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  }
 }
 
 /** Closes the page opened out of a panel back into it: the page underneath is shown where it was left, the card
@@ -384,9 +417,12 @@ function closeInto(rec) {
   const shrink = el.animate([{ transform: at(1) }, { transform: at(0) }], ease);
   const card = veil.animate([{ transform: at(1) }, { transform: at(0) }], ease);
   const cover = veil.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' });
-  const hide = el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.22 }, { opacity: 0, offset: 0.36 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' });
+  // the page fades under the card from 22 % to 36 % of the way, and is not drawn at all once it has
+  const hide = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS * 0.14, delay: CLOSE_MS * 0.22, fill: 'forwards' });
+  hide.finished.then(() => { if (closing === c) el.classList.add('is-gone'); }, () => {});
   veil.hidden = false;
   dim.hidden = false;
+  dim.classList.remove('is-clear');
   const shade = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: 'ease-in', fill: 'forwards' });
   // the panel catches it with a small bounce, timed with the shrink (on the same clock, so it never drifts)
   const bounce = tile.animate(springFrames((p) => `scale(${r5(0.95 + 0.05 * p)})`), { duration: 520, delay: CLOSE_MS * 0.6 });
@@ -411,7 +447,7 @@ function endClose() {
   for (const a of c.anims) a.cancel();
   dim.hidden = true;
   veil.hidden = true;
-  c.el.classList.remove('is-opening', 'is-closing', 'is-deep');
+  c.el.classList.remove('is-opening', 'is-closing', 'is-deep', 'is-gone');
   c.el.scrollTop = 0;
   if (pages[current] !== c.el) c.el.hidden = true;
   emit('vsr:settled', {});
@@ -739,6 +775,42 @@ function deferSetup(scope) {
   if (!deferIO) { pics.forEach(loadPicture); return; }
   const targets = new Set(pics.map((p) => p.closest('[data-hscroll]') || p));
   targets.forEach((t) => deferIO.observe(t));
+}
+
+// Warming a page that a panel opens, on computers (a mouse, a large screen): the pictures on its first screen are
+// fetched and decoded in advance, when its panel is pointed at or in a quiet moment once the page is built, so it
+// opens complete with nothing to fetch or decode in the middle of the motion. These are only the pictures its
+// opening would show anyway; nothing is warmed on slow or data-saver connections.
+const warmed = new Set();
+const saveData = () => !!(navigator.connection && navigator.connection.saveData);
+function warm(key) {
+  const el = pages[key];
+  if (!el || warmed.has(key) || !isLoaded(key) || !hoverable.matches || isSlow() || saveData()) return;
+  if (key === current || !el.hidden || opening || closing) return;
+  warmed.add(key);
+  // where its pictures fall on its first screen: laid out for a moment, unseen, as when its panel is pressed (in
+  // this one task, so nothing of it is ever drawn); a moving strip's next covers count too, as its own loader does
+  el.hidden = false;
+  el.classList.add('is-preparing', 'is-unseen', 'is-measuring'); // (long lists, which never reach the first screen, sit out)
+  const H = innerHeight, Wd = innerWidth;
+  const pics = $$('picture', el).filter((p) => {
+    const r = p.getBoundingClientRect();
+    return r.width > 0 && r.top < H && r.bottom > 0 && r.left < Wd + 640 && r.right > -640;
+  });
+  el.classList.remove('is-preparing', 'is-unseen', 'is-measuring');
+  el.hidden = true;
+  for (const p of pics) {
+    loadPicture(p);
+    const img = $('img', p);
+    if (img && img.decode) img.decode().catch(() => {});
+  }
+}
+// the font files a page's text needs (accented letters, Greek) are fetched as soon as the page is built, not when it
+// first shows, when a font arriving would change its text in the middle of an opening
+function warmFonts(el) {
+  if (!document.fonts || !document.fonts.load || saveData()) return;
+  const text = [...new Set(el.textContent)].join('');
+  for (const f of ['1em "Source Sans 3"', '1em "Source Serif 4"']) document.fonts.load(f, text).catch(() => {});
 }
 
 // ---------------------------------------------------------------------------
@@ -1281,14 +1353,16 @@ function preparePages() {
     const a = e.target.closest && e.target.closest('a[href]');
     const r = a && routeOf(a.href);
     if (r && !isLoaded(r.key)) fetchPart(r.key);
+    else if (r && e.type === 'pointerover' && opensOut(a)) warm(r.key); // a panel pointed at (computers only, see warm)
   };
   document.addEventListener('pointerover', intent, { passive: true });
   document.addEventListener('touchstart', intent, { passive: true });
   document.addEventListener('focusin', intent);
   if (navigator.connection && navigator.connection.saveData) return;
-  // the pages the home page's panels open come first
-  const queue = ['research', 'people', 'publications', 'pi', 'alumni', 'news', 'collaborators', 'gallery', 'contact', 'funding', 'home'].filter((k) => pages[k] && !isLoaded(k));
-  const ready = [];
+  // the pages the home page's panels open come first; on computers their first screens are then warmed (see warm)
+  const PANEL_PAGES = ['research', 'people', 'publications', 'pi', 'alumni', 'news'];
+  const queue = [...PANEL_PAGES, 'collaborators', 'gallery', 'contact', 'funding', 'home'].filter((k) => pages[k] && !isLoaded(k));
+  const ready = [], toWarm = [];
   // Build fetched pages (still hidden) while the browser has nothing else to do and the visitor is not scrolling, so
   // a later tap only has to show them: no long frame in the middle of the transition. With something always moving
   // (the molecule) the browser may never have a long enough quiet moment, so after a short wait it builds anyway
@@ -1296,16 +1370,19 @@ function preparePages() {
   let lastScroll = 0, since = 0;
   window.addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
   const build = (deadline) => {
-    if (!ready.length) return;
+    if (!ready.length && !toWarm.length) return;
     const now = performance.now();
     if (!since) since = now;
     // never while a page opens or closes, a panel is pressed, or just after a tap (the page may be about to open)
     const busy = opening || closing || prepared || (pressed && now - pressed.t < 1500) || now - lastTapT < 1200;
     if (busy || now - lastScroll < 800 || (deadline && deadline.timeRemaining() < 12 && !deadline.didTimeout && now - since < 600)) { idle(build, 150, 900); return; }
     since = 0;
-    const k = ready.shift();
-    if (!isLoaded(k) && k !== current) ensure(k);
-    if (ready.length) idle(build, 120, 900);
+    if (ready.length) {
+      const k = ready.shift();
+      if (!isLoaded(k) && k !== current) ensure(k);
+      if (PANEL_PAGES.includes(k)) toWarm.push(k);
+    } else warm(toWarm.shift());
+    if (ready.length || toWarm.length) idle(build, 120, 900);
   };
   const next = () => {
     const k = queue.shift();

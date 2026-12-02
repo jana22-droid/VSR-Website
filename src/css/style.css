@@ -850,8 +850,10 @@ picture[data-defer] img { color: transparent; }
 :root[data-theme="light"] .profile-close { color: var(--text); background: var(--surface-2); border-color: var(--border-2); }
 
 /* ---- toast ---- */
-.toast { position: fixed; left: 50%; bottom: calc(24px + var(--tabbar-h) + var(--tabbar-gap) + var(--safe-b)); z-index: 95; transform: translate(-50%, 140%); padding: 12px 20px; border-radius: 999px; font-size: 1rem; font-weight: 500; opacity: 0; transition: transform .6s var(--ease-out), opacity .35s var(--ease); pointer-events: none; max-width: calc(100vw - 32px); }
-.toast.is-on { transform: translate(-50%, 0); opacity: 1; }
+.toast { position: fixed; left: 50%; bottom: calc(24px + var(--tabbar-h) + var(--tabbar-gap) + var(--safe-b)); z-index: 95; transform: translate(-50%, 140%); padding: 12px 20px; border-radius: 999px; font-size: 1rem; font-weight: 500; opacity: 0; visibility: hidden; transition: transform .6s var(--ease-out), opacity .35s var(--ease), visibility 0s linear .6s; pointer-events: none; max-width: calc(100vw - 32px); }
+.toast.is-on { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .6s var(--ease-out), opacity .35s var(--ease), visibility 0s; }
+/* (hidden, not just transparent, while it is away: its frosted glass would otherwise be redone in every scroll and
+   transition frame, unseen) */
 
 /* ---- page change: the new page fades in ---- */
 /* "app opening" (see app.js): the next page, fully drawn, grows out of the home-page panel that was tapped like a
@@ -884,10 +886,23 @@ picture[data-defer] img { color: transparent; }
 .page.is-deep * { content-visibility: visible; } /* opening at a section: real heights above it (see app.js) */
 .open-dim { position: fixed; inset: 0; z-index: 44; pointer-events: none; background: rgba(3, 5, 15, .42); }
 .open-dim.is-blocking { pointer-events: auto; } /* while a page opens, taps on the page behind wait */
+.open-dim.is-clear, :root[data-theme="light"] .open-dim.is-clear { background: transparent; } /* covered by the opening page: nothing to draw */
+.page.is-closing.is-gone { visibility: hidden; } /* faded out under the card while it closes */
+.page.is-measuring .pubs { display: none; } /* finding a page's first screen (see warm in app.js): the long list sits out */
 :root[data-theme="light"] .open-dim { background: rgba(20, 28, 70, .16); }
 .page.is-entering { animation: page-in .42s var(--ease-out) both; }
 .page.is-arriving > * { animation: fade .45s var(--ease) both; } /* content that arrived after its page had begun to open */
 .page[data-part]:not([hidden]) { min-height: 100vh; } /* shown before its content has arrived: the footer stays below */
+/* while a page is pressed or opening, only the motion is drawn: its animated diagrams wait (they start once it is in
+   place), and pictures not here yet when it began to open come in once it is in place (see openFrom in app.js) */
+.page.is-preparing .dia *, .page.is-opening .dia * { animation-play-state: paused !important; }
+.page.is-opening img.is-later { visibility: hidden; }
+/* while a page opens, frosted glass with nothing but plain page background behind it shows the same without redoing
+   its blur in every frame: the bars inside the opening page throughout, and the floating bars once the growing card
+   has covered the whole screen (see .is-bar-still in openFrom) */
+.page.is-opening .pub-toolbar, .page.is-preparing .pub-toolbar,
+:root.is-bar-still .topbar .brand, :root.is-bar-still .mainnav, :root.is-bar-still .icon-btn, :root.is-bar-still .join-btn,
+:root.is-bar-still .appbar-title, :root.is-bar-still .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* a profile or photo that is shrinking away lets taps through to the page at once */
 .profile.is-closing, .lightbox.is-closing { pointer-events: none; }
 @keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
