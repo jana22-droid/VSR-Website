@@ -211,6 +211,7 @@ export function initHero(canvas) {
   let theme = root.dataset.theme === 'light' ? 'light' : 'dark';
   let W = 0, H = 0, dpr = 1, running = false, visible = true, raf = 0, last = 0, wide = true;
   let resting = false; // a page is opening over the home page: the molecule rests until the route changes
+  let fadeFrom = 1, fadeGrad = null; // the bottom of the picture fades out from this height on (see --fade in the CSS)
   let quality = coarse || (navigator.hardwareConcurrency || 4) <= 4 ? 1 : 2;
   const frameTimes = [];
 
@@ -290,6 +291,14 @@ export function initHero(canvas) {
       radiusPx = Math.max(40, Math.min(W * 0.4, (bottom - topH) / 2 * 0.92));
     }
     scale = radiusPx / hoop.radius;
+    // the fade at the bottom, drawn into the picture (as the CSS mask it replaces would show it)
+    const f = parseFloat(getComputedStyle(canvas).getPropertyValue('--fade'));
+    fadeFrom = f > 0 && f < 1 ? f : 1;
+    if (fadeFrom < 1) {
+      fadeGrad = ctx.createLinearGradient(0, fadeFrom * H, 0, H);
+      fadeGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      fadeGrad.addColorStop(1, 'rgba(0,0,0,1)');
+    }
     if (!same) { buildSprites(); makeDust(); }
   }
   const T = (dark, light) => (theme === 'light' ? light : dark);
@@ -487,6 +496,16 @@ export function initHero(canvas) {
     if (!reduced) {
       nextPhoton -= dt;
       if (nextPhoton <= 0 && photons.length < 4) { autoPhoton(); nextPhoton = 2.6 + Math.random() * 1.8; }
+    }
+    // the fade at the bottom: what is drawn there is taken away more and more towards the bottom edge ("destination-out"
+    // changes nothing outside the strip it fills)
+    if (fadeFrom < 1) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = fadeGrad;
+      ctx.fillRect(0, fadeFrom * H, W, H - fadeFrom * H);
+      ctx.globalCompositeOperation = 'source-over';
     }
   }
   const pendingEmit = [];

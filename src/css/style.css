@@ -367,7 +367,10 @@ main { display: block; padding-top: calc(var(--topbar-h) + env(safe-area-inset-t
 
 /* ---- HOME: hero. The 3D molecule on computers; phones and tablets get the text over a soft glow. ---- */
 .hero { position: relative; isolation: isolate; min-height: calc(100vh - 96px); min-height: calc(100svh - 96px); max-height: 980px; margin-top: calc(-1 * (var(--topbar-h) + env(safe-area-inset-top, 0px))); padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); display: flex; align-items: center; overflow: hidden; }
-.hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; touch-action: pan-y; cursor: grab; opacity: 0; transition: opacity 1.4s var(--ease); -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
+.hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; touch-action: pan-y; cursor: grab; opacity: 0; transition: opacity 1.4s var(--ease); --fade: .78; }
+/* --fade: the picture fades out over the bottom of the canvas from this height on (a fraction of it; 1: no fade). hero.js
+   draws the fade into the picture itself: as a CSS mask it would cost the screen an extra full drawing pass of the
+   canvas in every frame in which anything over it moves (a panel's page opening, the dimming behind it). */
 .hero-canvas.is-on, html:not(.js) .hero-canvas { opacity: 1; }
 .hero-canvas:active { cursor: grabbing; }
 .hero-glow { position: absolute; z-index: -2; width: 70vmin; height: 70vmin; right: 8%; top: 50%; transform: translateY(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(124, 58, 237, .35), rgba(34, 211, 238, .12) 55%, transparent); pointer-events: none; }
@@ -476,6 +479,9 @@ main { display: block; padding-top: calc(var(--topbar-h) + env(safe-area-inset-t
 .covers-block { overflow: hidden; }
 .marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); padding-block: 20px 24px; margin-top: -6px; }
 .marquee-track { display: flex; gap: 22px; width: max-content; animation: marquee 70s linear infinite; padding-left: 22px; }
+/* while a panel's page opens or closes over the home page, the slow strip holds still (a moment, unnoticed): the
+   screen redraws nothing for it meanwhile */
+:root[data-motion] .marquee-track { animation-play-state: paused; }
 /* it pauses under the mouse or with keyboard focus; on touch screens while a finger is on it
    (a tap's "hover" would otherwise stick and leave it paused) */
 @media (hover: hover) { .marquee:hover .marquee-track, .marquee:focus-within .marquee-track { animation-play-state: paused; } }
@@ -856,53 +862,40 @@ picture[data-defer] img { color: transparent; }
    transition frame, unseen) */
 
 /* ---- page change: the new page fades in ---- */
-/* "app opening" (see app.js): the next page, fully drawn, grows out of the home-page panel that was tapped like a
-   card, and closes back into it; it is laid out exactly as in the page flow (same top offset) and painted with the
-   page's own background light. While the panel is pressed, the page is laid out in the same place, unseen. Its
-   transforms start from its top left corner (set here, not in the animations, which then hold nothing but transform
-   and opacity: what Safari and every other browser hand to the graphics chip). */
-.page.is-opening, .page.is-preparing { position: fixed; inset: 0; z-index: 45; overflow: hidden; pointer-events: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); transform-origin: 0 0; }
-/* pressed: the page (and the card above it) is laid out and drawn in advance, fully transparent, as the same layer it
-   will be while it opens, so the opening starts without a pause or a dropped frame. For a finger on an iPhone or iPad
-   it is hidden, not merely transparent (laid out, not drawn): Safari sends no click for a tap during which links
-   appear, and to its checks links deep inside a transparent page do appear (see TAP_CHECK in app.js). */
-.page.is-preparing { opacity: 0; z-index: -1; }
-.page.is-preparing.is-unseen { visibility: hidden; }
-.page.is-preparing, .page.is-opening { will-change: transform, opacity; }
-/* the card that grows (and shrinks) with the page: the page's own background, rounded, with a shadow */
-.open-veil { position: fixed; inset: 0; z-index: 46; pointer-events: none; border-radius: 22px; box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .6); will-change: transform, opacity; transform-origin: 0 0; }
-:root[data-theme="light"] .open-veil { box-shadow: 0 30px 80px -24px rgba(20, 28, 70, .35); }
-.open-veil.is-ready { opacity: 0; z-index: -1; } /* drawn while a panel is pressed, unseen (it holds no links) */
-.page.is-opening, .open-veil {
+/* "app opening" (see app.js): a card in the page's own background light, rounded and with a shadow, grows out of the
+   home-page panel that was tapped until it covers the whole screen; the page is put in place underneath it, and the
+   card fades away to show it. Closing does the reverse. Covering the screen, the card reaches 24 px past each edge
+   (CARD_M in app.js), so its rounded corners and its shadow are off screen. Its transforms start from its top left
+   corner (set here, not in the animations, which then hold nothing but transform and opacity: what Safari and every
+   other browser hand to the graphics chip). */
+.open-veil {
+  position: fixed; inset: -24px; z-index: 46; pointer-events: none; border-radius: 22px;
+  box-shadow: 0 30px 80px -24px rgba(0, 0, 0, .6); will-change: transform, opacity; transform-origin: 0 0;
+  /* the light of .backdrop, exactly where it is on the screen (the card's box starts 24 px above and left of it) */
   background:
-    radial-gradient(circle 36vmax at 18vmax 6vmax, var(--orb-a), transparent),
-    radial-gradient(circle 31vmax at calc(100vw - 7vmax) calc(18vh + 31vmax), var(--orb-b), transparent),
-    radial-gradient(circle 27vmax at calc(18vw + 27vmax) calc(100vh + 7vmax), var(--orb-c), transparent),
-    var(--bg); }
-/* while a page is pressed or opening, it shows as it will be: no fade-ins, no growing chart bars (the observers in
-   app.js mark what is on screen meanwhile, so nothing changes when it settles) */
-.reveal-on .page.is-opening .reveal, .reveal-on .page.is-preparing .reveal { opacity: 1; transform: none; transition: none; }
-.reveal-on .page.is-opening .pub-chart .bar-fill, .reveal-on .page.is-preparing .pub-chart .bar-fill { transform: none; transition: none; }
-.page.is-deep * { content-visibility: visible; } /* opening at a section: real heights above it (see app.js) */
+    radial-gradient(circle 36vmax at calc(18vmax + 24px) calc(6vmax + 24px), var(--orb-a), transparent),
+    radial-gradient(circle 31vmax at calc(100vw - 7vmax + 24px) calc(18vh + 31vmax + 24px), var(--orb-b), transparent),
+    radial-gradient(circle 27vmax at calc(18vw + 27vmax + 24px) calc(100vh + 7vmax + 24px), var(--orb-c), transparent),
+    var(--bg);
+}
+:root[data-theme="light"] .open-veil { box-shadow: 0 30px 80px -24px rgba(20, 28, 70, .35); }
+.open-veil.is-ready { opacity: 0; z-index: -1; } /* drawn while a panel is pressed or pointed at, unseen (it holds no links) */
 .open-dim { position: fixed; inset: 0; z-index: 44; pointer-events: none; background: rgba(3, 5, 15, .42); }
-.open-dim.is-blocking { pointer-events: auto; } /* while a page opens, taps on the page behind wait */
-.open-dim.is-clear, :root[data-theme="light"] .open-dim.is-clear { background: transparent; } /* covered by the opening page: nothing to draw */
-.page.is-closing.is-gone { visibility: hidden; } /* faded out under the card while it closes */
-.page.is-measuring .pubs { display: none; } /* finding a page's first screen (see warm in app.js): the long list sits out */
 :root[data-theme="light"] .open-dim { background: rgba(20, 28, 70, .16); }
+.open-dim.is-blocking { pointer-events: auto; } /* while a page opens, taps on the page behind wait */
+.open-dim.is-clear, :root[data-theme="light"] .open-dim.is-clear { background: transparent; } /* covered by the card: nothing to draw */
+/* a page put in place under the card shows as it will be: no fade-ins, no growing chart bars (its observers mark what
+   is on screen meanwhile, so nothing changes when it settles); its animated diagrams start once it is shown */
+.reveal-on .page.is-landing .reveal, .reveal-on .page.is-measuring .reveal { opacity: 1; transform: none; transition: none; }
+.reveal-on .page.is-landing .pub-chart .bar-fill { transform: none; transition: none; }
+.page.is-landing .dia * { animation-play-state: paused !important; }
+.page.is-deep * { content-visibility: visible; } /* opening at a section: real heights above it (see app.js) */
+/* finding the pictures on a page's first screen (see warm in app.js): laid out for a moment where it will be shown,
+   unseen, within one task (so never drawn); the long publications list, which never reaches the first screen, sits out */
+.page.is-measuring { position: fixed; inset: 0; z-index: -1; overflow: hidden; visibility: hidden; pointer-events: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px)); }
+.page.is-measuring .pubs { display: none; }
 .page.is-entering { animation: page-in .42s var(--ease-out) both; }
-.page.is-arriving > * { animation: fade .45s var(--ease) both; } /* content that arrived after its page had begun to open */
 .page[data-part]:not([hidden]) { min-height: 100vh; } /* shown before its content has arrived: the footer stays below */
-/* while a page is pressed or opening, only the motion is drawn: its animated diagrams wait (they start once it is in
-   place), and pictures not here yet when it began to open come in once it is in place (see openFrom in app.js) */
-.page.is-preparing .dia *, .page.is-opening .dia * { animation-play-state: paused !important; }
-.page.is-opening img.is-later { visibility: hidden; }
-/* while a page opens, frosted glass with nothing but plain page background behind it shows the same without redoing
-   its blur in every frame: the bars inside the opening page throughout, and the floating bars once the growing card
-   has covered the whole screen (see .is-bar-still in openFrom) */
-.page.is-opening .pub-toolbar, .page.is-preparing .pub-toolbar,
-:root.is-bar-still .topbar .brand, :root.is-bar-still .mainnav, :root.is-bar-still .icon-btn, :root.is-bar-still .join-btn,
-:root.is-bar-still .appbar-title, :root.is-bar-still .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* a profile or photo that is shrinking away lets taps through to the page at once */
 .profile.is-closing, .lightbox.is-closing { pointer-events: none; }
 @keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
@@ -1066,7 +1059,7 @@ picture[data-defer] img { color: transparent; }
   .hero { --zone: clamp(260px, 34vh, 420px); --zone: clamp(260px, 34svh, 420px); display: block; min-height: 0; max-height: none; padding-top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + var(--zone)); }
   .hero-inner { padding-block: 0 52px; }
   .stats { margin-top: -28px; }
-  .hero-canvas { bottom: auto; height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + var(--zone) + 8px); -webkit-mask-image: none; mask-image: none; }
+  .hero-canvas { bottom: auto; height: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + var(--zone) + 8px); --fade: 1; }
   .hero-glow { right: 50%; top: calc(var(--topbar-h) + var(--zone) / 2); transform: translate(50%, -50%); width: min(92vw, 560px); height: min(92vw, 560px); }
   .hero-legend { top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + var(--zone) - 30px); bottom: auto; }
   .scroll-cue { display: none; }
