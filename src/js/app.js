@@ -103,26 +103,28 @@ window.addEventListener('online', () => { if (!isLoaded(current)) go(current, { 
 
 // ---------------------------------------------------------------------------
 //  "App opening": the home page's panels and buttons (and the PI card on the People
-//  page) open their page the way a member's profile opens out of its card. A card in
-//  the page's own background grows out of the panel to the whole screen with a light
-//  spring, while the page behind dims; once it covers the screen, the page is put in
-//  place underneath it (laid out and drawn there, unseen), and the card fades away to
-//  show it, complete and still. Back (and Home, for a page opened from the home page)
-//  does the reverse: the card fades in over the page, the page you came from is put back
-//  underneath, and the card shrinks into its panel, which catches it with a small
-//  bounce. Only the card and the dimming ever move: plain layers, moved and faded by the
-//  graphics chip alone, as light as the profile's card. The page itself never moves, so
-//  nothing has to be fetched, laid out, decoded or redrawn in the middle of a motion,
-//  whatever the page holds. The spring is written out as keyframes (see SPRING): Safari
-//  (and every browser on an iPad or iPhone) only hands a plain-curve animation to the
-//  graphics chip. A second click while a page opens or closes does not restart anything.
+//  page) open their page the way a member's profile opens out of its card: a card
+//  grows from the panel to the whole screen with a light spring and the page, laid
+//  out in full, shows through it as it grows, while the page behind dims. Back (and
+//  Home, for a page opened from the home page) closes it into the panel again, which
+//  catches it with a small bounce. Only three plain layers move (the dimming, the
+//  page, and the card above it), by transforms and opacity alone, so the graphics chip
+//  does it all without extra drawing passes, on phones, tablets and computers alike.
+//  Safari (and every browser on an iPad or iPhone, all of which are Safari inside) only
+//  hands an animation to the graphics chip if its timing is a plain curve, so the spring
+//  is written out as keyframes (see SPRING), never as a CSS linear() curve, and nothing
+//  but transform and opacity is animated. While a panel is pressed, the page is laid out
+//  in advance but kept invisible to the browser's tap checks (see prepare), so a single
+//  tap opens it. A second click while a page opens or closes does not restart anything.
 //  Everything else switches pages directly. With "reduce motion" on, nothing moves.
+//  On a computer (a mouse), a panel opens as a card instead (see openCard, below).
 // ---------------------------------------------------------------------------
-const OPEN_MS = 560, REVEAL_MS = 220, COVER_MS = 120, CLOSE_MS = 400;
+const OPEN_MS = 560, CLOSE_MS = 400;
 const EASE_GROW = 'cubic-bezier(.2, .85, .25, 1)';
 /** A lightly damped spring that starts briskly, overshoots by about 2% and settles: how far along it is (0 to 1) at 41
  *  even steps in time. Animations follow it as keyframes with straight steps in between, which every browser hands to
- *  the graphics chip; the same curve as a CSS linear() easing would make Safari run it on the main thread. */
+ *  the graphics chip; the same curve as a CSS linear() easing would make Safari run the whole page on the main thread,
+ *  frame by frame, where it stutters. */
 const SPRING = (() => {
   const w = 10, z = 0.78, n = 2400, pts = [];
   let x = 0, v = 2;
@@ -146,11 +148,11 @@ const layer = (cls) => {
   return d;
 };
 const dim = layer('open-dim');   // dims the page you were on
-const veil = layer('open-veil'); // the card: the page's own background, rounded and with a shadow, above the pages
-let opening = null;  // a page opening out of its panel: { key, hash, w, x, y0, anims, placed, arriving, resolve }
-let closing = null;  // a page closing into its panel: { rec, w, anims, placed, resolve }
+const veil = layer('open-veil'); // the card: the page's own background, rounded and with a shadow, above the page
+let opening = null;  // the page that is opening: { el, key, y, w, anims }
+let closing = null;  // the page that is closing into its panel: { el, w, anims }
 let opened = null;   // the page opened out of a panel, while it is shown: { key, origin, tile, y }
-let cardTimer = 0;   // the card, drawn in advance while a panel is pressed or pointed at, is put away again after this
+let prepared = null; // a page laid out in advance while its panel is pressed: { el, timer }
 let pressed = null;  // the link a finger or the mouse button last went down on: { a, t }
 let lastDown = { x: -999, y: -999 }; // where a finger or the mouse button last went down
 let lastTapT = -1e9; // when a finger or the mouse button last went down, anywhere (see preparePages)
@@ -169,30 +171,57 @@ const tileOf = (el) => (el && el.closest ? el.closest('.btn, .glance-card, .stat
 const originRect = (el) => rectOf(tileOf(el));
 /** Links that open their page out of themselves: everything on the home page, and the PI card on People. */
 const opensOut = (a) => !!a.closest('[data-page="home"], .pi-strip');
-/** How far the card reaches past each edge of the screen when it covers it (its inset in the CSS), so that its rounded
- *  corners and its shadow are off screen then. */
-const CARD_M = 24;
-/** The transform of the card (its transform-origin is its top left corner, in the CSS) on the way from the panel's box
- *  `o` (p = 0) to covering the whole screen (p = 1); always the same two functions, so every browser animates them as
- *  they are. */
-const boxAt = (o, W, H) => {
-  const w = W + 2 * CARD_M, h = H + 2 * CARD_M;
-  return (p) => `translate(${r2((o.l + CARD_M) * (1 - p))}px, ${r2((o.t + CARD_M) * (1 - p))}px) scale(${r5(o.w / w + (1 - o.w / w) * p)}, ${r5(o.h / h + (1 - o.h / h) * p)})`;
-};
+/** The transform of a full-screen layer (its transform-origin is its top left corner, in the CSS) on the way from the
+ *  panel's box `o` (p = 0) to the whole screen (p = 1); always the same two functions, so every browser animates them
+ *  as they are. */
+const boxAt = (o, W, H) => (p) => `translate(${r2(o.l * (1 - p))}px, ${r2(o.t * (1 - p))}px) scale(${r5(o.w / W + (1 - o.w / W) * p)}, ${r5(o.h / H + (1 - o.h / H) * p)})`;
 
-// While a panel is pressed (or, with a mouse, pointed at), the card is drawn in advance, unseen (it holds no links, so
-// a tap stays a tap everywhere), so the motion's first frame has nothing to draw but the card where it is
-function readyCard(ms = 1500) {
-  if (opening || closing) return;
-  clearTimeout(cardTimer);
-  veil.hidden = false;
-  veil.classList.add('is-ready');
-  cardTimer = setTimeout(putCardAway, ms);
+/** Where page `el` (lifted out of the flow) must be scrolled to show section `hash`, as scrollIntoView would. */
+function scrollFor(el, hash) {
+  const target = hash && hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+  if (!target || !el.contains(target)) return 0;
+  // parts skipped until seen (content-visibility) would only have estimated heights: lay them out for real,
+  // so the section lands exactly where it should
+  el.classList.add('is-deep');
+  // where it sits in the layout (not where a fade-in offset shows it), less the room for the menu bar
+  const pad = (parseFloat(getComputedStyle(root).scrollPaddingTop) || 0) + (parseFloat(getComputedStyle(target).scrollMarginTop) || 0);
+  let off = 0, n = target;
+  while (n && n !== el) { off += n.offsetTop; n = n.offsetParent; }
+  const y = (n === el ? off : target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop) - pad;
+  return Math.max(0, Math.min(Math.round(y), el.scrollHeight - el.clientHeight));
 }
-function putCardAway() {
-  clearTimeout(cardTimer);
+
+/** Safari on an iPhone or iPad (and so every browser there; the only ones that know -webkit-touch-callout) treats a
+ *  tap during which links appear on screen as a mere "hover" and sends no click; to its checks a page that is only
+ *  transparent does show its links (it looks no more than four levels up for a transparent parent). */
+const TAP_CHECK = !!(window.CSS && CSS.supports && CSS.supports('-webkit-touch-callout', 'none'));
+/** Lays page `key` out (at section `hash`, if any), unseen, while a finger or the mouse button is down on its panel:
+ *  laid out and drawn in advance, transparent; for a finger on an iPhone or iPad (`unseen`), laid out only and kept
+ *  `visibility: hidden` (see TAP_CHECK), so the tap is a click there. */
+function prepare(key, hash, unseen) {
+  const el = pages[key];
+  if (!el || key === current || !el.hidden || opening || closing || !isLoaded(key)) return;
+  unprepare();
+  el.hidden = false;
+  el.setAttribute('aria-hidden', 'true'); // drawn but not shown yet
+  el.classList.add('is-preparing');
+  el.classList.toggle('is-unseen', !!unseen);
+  const y = scrollFor(el, hash);
+  el.scrollTop = y;
+  veil.hidden = false; // the card is drawn now too, unseen (see .open-veil.is-ready)
+  veil.classList.add('is-ready');
+  prepared = { el, hash: hash || '', y, timer: setTimeout(unprepare, 1500) };
+}
+function unprepare() {
+  if (!prepared) return;
+  const { el, timer } = prepared;
+  prepared = null;
+  clearTimeout(timer);
+  el.classList.remove('is-preparing', 'is-unseen');
+  el.removeAttribute('aria-hidden');
   veil.classList.remove('is-ready');
   if (!opening && !closing) veil.hidden = true;
+  if (!el.classList.contains('is-opening') && pages[current] !== el) { el.classList.remove('is-deep'); el.scrollTop = 0; el.hidden = true; }
 }
 document.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
@@ -200,14 +229,21 @@ document.addEventListener('pointerdown', (e) => {
   pressed = a ? { a, t: performance.now() } : null;
   lastDown = { x: e.clientX, y: e.clientY };
   lastTapT = performance.now();
+  lastPointer = e.pointerType || 'mouse';
   if (!a || !motionOK() || !opensOut(a)) return;
   const r = routeOf(a.href);
-  if (r && r.key !== current) readyCard();
+  // the pressed panel shows first; the page is prepared right after that frame, before the finger lifts (a frame
+  // callback, not a timer: Safari waits for timers set during a touch before it decides whether to send the click)
+  const unseen = TAP_CHECK && e.pointerType !== 'mouse';
+  if (r && r.key !== current) {
+    if (cardMode()) readyCard(); // a computer: the card is drawn in advance (see openCard)
+    else requestAnimationFrame(() => setTimeout(() => { if (pressed && pressed.a === a) prepare(r.key, r.hash, unseen); }, 0));
+  }
 }, { passive: true });
-document.addEventListener('pointercancel', () => { pressed = null; putCardAway(); }, { passive: true }); // the finger scrolled instead
+document.addEventListener('pointercancel', () => { pressed = null; unprepare(); putCardAway(); }, { passive: true }); // the finger scrolled instead
 
 // A tap on a link always does what a click on it does, even if the browser does not send the click (Safari on an
-// iPad or iPhone may take a tap for a mere "hover"; nothing on this site gives it cause to now): when a
+// iPad or iPhone may take a tap for a mere "hover"; nothing on this site gives it cause to now, see prepare): when a
 // finger lifts on a link and no click follows, the link is clicked, 0.15 s after the browser has shown it as hovered
 // without pressing it (the mouse events it makes up for a tap), or at the latest 0.65 s after the finger lifted. A
 // long press (the link menu), a tap that stopped the page scrolling, a finger that moved and a second finger are
@@ -268,26 +304,218 @@ window.addEventListener('click', (e) => {
 // CSS for this, e.g. Firefox): the drag is cancelled and the click goes ahead
 document.addEventListener('dragstart', (e) => { if (e.target.closest && e.target.closest('a[data-link], button')) e.preventDefault(); });
 
-/** Opens page `key` out of the panel `tile` (its box is `o`), at section `hash` (if any). Resolves when it is shown. */
+/** Opens page `key` out of the panel `tile` (its box is `o`), scrolled to `hash` (if any). Resolves when it is in place. */
 function openFrom(o, key, hash, tile) {
-  const W = innerWidth, H = innerHeight;
-  clearTimeout(cardTimer);
+  const el = pages[key], W = innerWidth, H = innerHeight;
+  const ready = prepared && prepared.el === el && prepared.hash === (hash || '') ? prepared : null; // laid out while pressed
+  if (ready) { clearTimeout(ready.timer); prepared = null; } else unprepare();
   veil.classList.remove('is-ready');
+  emit('vsr:opening', { key }); // the home page's own animations rest meanwhile
+  opened = { key, origin: current, tile, y: window.scrollY };
+  el.hidden = false;
+  el.removeAttribute('aria-hidden');
+  el.classList.remove('is-preparing', 'is-unseen');
+  el.classList.add('is-opening'); // on top of the current page, as tall as the screen, laid out exactly as it will be
+  const y = ready ? ready.y : scrollFor(el, hash);
+  el.scrollTop = y;
+  // its first screen is complete from the start: while it opens, its fade-in blocks show as they will be (CSS), and
+  // the page's observers mark what is on screen and ask for its pictures, without reading any positions here.
+  // The card and the page grow together from the panel's box to the whole screen; the card shows first and the
+  // page shows through it as it grows (its square corners stay behind the card's rounded ones meanwhile)
+  const at = boxAt(o, W, H);
+  const grow = el.animate(springFrames(at), { duration: OPEN_MS });
+  const card = veil.animate(springFrames(at), { duration: OPEN_MS });
+  // the fades last only as long as they change anything (the page: 6 % to 30 % of the way; the card: 16 % to 50 %):
+  // a layer whose opacity is animating is drawn separately and hides nothing beneath it, so once these are over the
+  // opaque page simply covers what is under it, and the faded card is not drawn at all
+  const show = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN_MS * 0.24, delay: OPEN_MS * 0.06, fill: 'backwards' });
+  const lift = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: OPEN_MS * 0.34, delay: OPEN_MS * 0.16, fill: 'both' });
   veil.hidden = false;
+  dim.hidden = false;
+  dim.classList.add('is-blocking'); // taps on the page behind wait until this one is open
+  const shade = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN_MS * 0.6, easing: 'ease-out', fill: 'forwards' });
+  // on computers (where pictures are fetched and decoded ahead, see warm), a picture that is not here yet waits,
+  // unseen, until the page is in place: nothing arrives, is decoded and is drawn in the middle of the motion
+  const later = hoverable.matches ? $$('img', el).filter((i) => !(i.complete && i.naturalWidth)) : [];
+  for (const i of later) i.classList.add('is-later');
+  const rec = opening = { el, key, y, w: W, x: lastDown.x, y0: lastDown.y, later, anims: [grow, card, shade, show, lift] };
+  // once the card covers the whole screen, only the page's own plain top is behind the floating bars: they stop
+  // redoing their blur in every frame until it settles (the same look; see .is-bar-still), and the dim under the page
+  // has nothing left to show. Not when the page opens part way down, where its content passes behind the bars. Timed
+  // on the motion's own clock (an animation without keyframes), so it always matches what is on screen.
+  const gap = Math.max(o.l, o.t, W - o.r, H - o.b, 1);
+  let covered = -1;
+  if (y === 0) for (let i = SPRING.length - 1; i >= 0 && gap * (1 - SPRING[i]) <= 2; i--) covered = i;
+  if (covered > 0) {
+    const still = dim.animate([], { duration: (covered / (SPRING.length - 1)) * OPEN_MS + 16 });
+    rec.anims.push(still);
+    still.finished.then(() => {
+      if (opening !== rec) return;
+      root.classList.add('is-bar-still');
+      dim.classList.add('is-clear'); // (it still holds taps back)
+    }, () => {});
+  }
+  // the first frame shows the card on the panel while the browser does its first-frame work; it grows from the
+  // next, so the motion itself starts smoothly
+  for (const a of rec.anims) a.pause();
+  nextFrame(() => nextFrame(() => { if (opening === rec) for (const a of rec.anims) a.play(); }));
+  lift.finished.then(() => { if (opening === rec) veil.hidden = true; }, () => {}); // faded out: nothing left to draw
+  return grow.finished.then(finishOpen, finishOpen);
+}
+/** Opens page `key` out of a panel before its content has arrived (a slow connection): the page's own background
+ *  grows out of the panel at once, exactly as it always does, and the content fades in as soon as `arriving` brings
+ *  it; then the page goes to section `hash`, if any. */
+async function openArriving(o, key, hash, tile, arriving, token) {
+  progress(true);
+  const shown = openFrom(o, key, '', tile);
+  const ok = await arriving;
+  progress(false);
+  if (token !== navToken) return; // the visitor has gone somewhere else meanwhile (the page is ready for later)
+  const el = pages[key];
+  if (!ok) showFailed(key);
+  // arrived while it still opens: its pictures, too, wait until it is in place
+  if (opening && opening.el === el && hoverable.matches) for (const i of $$('img', el)) if (!(i.complete && i.naturalWidth)) { i.classList.add('is-later'); opening.later.push(i); }
+  el.classList.add('is-arriving');
+  setTimeout(() => el.classList.remove('is-arriving'), 600);
+  await shown;
+  if (ok && hash && token === navToken) scrollToHash(hash, true);
+}
+/** Puts the opened page into the normal page flow at exactly the place it was shown, and hides the old page. */
+function finishOpen() {
+  const o = opening;
+  if (!o || o.card) return;
+  opening = null;
+  // an impatient second click on the same spot right after the page has opened is not meant for the new page
+  ghost = { x: o.x, y: o.y0, until: performance.now() + 350 };
+  root.classList.remove('is-bar-still');
+  for (const a of o.anims) a.cancel();
+  dim.hidden = true;
+  dim.classList.remove('is-blocking', 'is-clear');
+  veil.hidden = true;
+  o.el.classList.remove('is-opening', 'is-deep');
+  o.el.scrollTop = 0;
+  activate(o.key);
+  window.scrollTo(0, o.y);
+  // the pictures held back meanwhile come in now, fading in (those still on their way, as they arrive)
+  for (const i of o.later) {
+    i.classList.remove('is-later');
+    if (i.complete && i.naturalWidth && motionOK()) i.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  }
+}
+
+/** Closes the page opened out of a panel back into it: the page underneath is shown where it was left, the card
+ *  covers the page and shrinks into the panel, and the panel catches it with a small bounce. */
+function closeInto(rec) {
+  const el = pages[rec.key], W = innerWidth, H = innerHeight, from = window.scrollY;
+  el.classList.add('is-opening', 'is-closing'); // lifted out of the page flow just as it is shown
+  el.scrollTop = from;
+  activate(rec.origin);
+  el.hidden = false;
+  window.scrollTo(0, rec.y);
+  emit('vsr:opening', { key: rec.origin }); // its own animations wait until the page has closed
+  const c = closing = { el, w: W, anims: [] };
+  const tile = tileOf(rec.tile);
+  const o = rectOf(tile);
+  if (!o) { endClose(); return Promise.resolve(); } // the panel is not on screen: no animation
+  const ease = { duration: CLOSE_MS, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' }; // as a profile closes
+  const at = boxAt(o, W, H);
+  const shrink = el.animate([{ transform: at(1) }, { transform: at(0) }], ease);
+  const card = veil.animate([{ transform: at(1) }, { transform: at(0) }], ease);
+  const cover = veil.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' });
+  // the page fades under the card from 22 % to 36 % of the way, and is not drawn at all once it has
+  const hide = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS * 0.14, delay: CLOSE_MS * 0.22, fill: 'forwards' });
+  hide.finished.then(() => { if (closing === c) el.classList.add('is-gone'); }, () => {});
+  veil.hidden = false;
+  dim.hidden = false;
+  dim.classList.remove('is-clear');
+  const shade = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: 'ease-in', fill: 'forwards' });
+  // the panel catches it with a small bounce, timed with the shrink (on the same clock, so it never drifts)
+  const bounce = tile.animate(springFrames((p) => `scale(${r5(0.95 + 0.05 * p)})`), { duration: 520, delay: CLOSE_MS * 0.6 });
+  c.anims.push(shrink, card, cover, hide, shade);
+  // the page underneath is laid out and drawn first, while the closing page still covers the screen unchanged;
+  // the shrink starts with the frame after, so nothing is left to do while it moves
+  for (const a of [...c.anims, bounce]) a.pause();
+  nextFrame(() => nextFrame(() => { if (closing === c) for (const a of [...c.anims, bounce]) a.play(); else bounce.cancel(); }));
+  return shrink.finished.then(endClose, endClose);
+}
+/** Calls `fn` at the next frame (or after 100 ms, e.g. in a background tab, where frames stop). */
+function nextFrame(fn) {
+  let called = false;
+  const go1 = () => { if (!called) { called = true; fn(); } };
+  const t = setTimeout(go1, 100);
+  requestAnimationFrame(() => { clearTimeout(t); go1(); });
+}
+function endClose() {
+  const c = closing;
+  if (!c || c.card) return;
+  closing = null;
+  for (const a of c.anims) a.cancel();
+  dim.hidden = true;
+  veil.hidden = true;
+  c.el.classList.remove('is-opening', 'is-closing', 'is-deep', 'is-gone');
+  c.el.scrollTop = 0;
+  if (pages[current] !== c.el) c.el.hidden = true;
+  emit('vsr:settled', {});
+}
+// ---------------------------------------------------------------------------
+//  On a computer (a mouse), a panel opens its page as a card instead: a card in the page's own background light,
+//  rounded and with a shadow, grows out of the panel with the same spring, quickly; once it covers the screen, the
+//  page is put in place underneath it (laid out and drawn there, unseen, its first-screen pictures decoded), and the
+//  card fades away to show it, complete and still. Back (and Home) does the reverse: the card fades in over the page,
+//  the page you came from is put back underneath, and the card shrinks into its panel, which catches it with the
+//  same small bounce. Only the card and the dimming move, so nothing of the page is laid out, decoded or redrawn
+//  while anything visible moves. Phones and tablets keep the page itself growing out of the panel (above).
+// ---------------------------------------------------------------------------
+let lastPointer = 'mouse'; // what last pressed (see pointerdown): a finger on any screen keeps the page growing out
+const cardMode = () => hoverable.matches && lastPointer === 'mouse';
+const CARD_OPEN_MS = 400, CARD_SHOW_MS = 150, CARD_COVER_MS = 80, CARD_CLOSE_MS = 280;
+/** How far the card reaches past each edge of the screen when it covers it (its inset in the CSS), so that its rounded
+ *  corners and its shadow are off screen then. */
+const CARD_M = 24;
+const cardLayer = layer('open-card'); // the card (see .open-card in the CSS)
+let cardTimer = 0; // the card, drawn in advance while a panel is pressed or pointed at, is put away again after this
+/** The card's transform (its transform-origin is its top left corner, in the CSS) on the way from the panel's box `o`
+ *  (p = 0) to covering the whole screen (p = 1). */
+const cardBoxAt = (o, W, H) => {
+  const w = W + 2 * CARD_M, h = H + 2 * CARD_M;
+  return (p) => `translate(${r2((o.l + CARD_M) * (1 - p))}px, ${r2((o.t + CARD_M) * (1 - p))}px) scale(${r5(o.w / w + (1 - o.w / w) * p)}, ${r5(o.h / h + (1 - o.h / h) * p)})`;
+};
+// While a panel is pressed or pointed at, the card is drawn in advance, unseen (it holds no links), so the motion's
+// first frame has nothing to draw but the card where it is
+function readyCard(ms = 1500) {
+  if (opening || closing) return;
+  clearTimeout(cardTimer);
+  cardLayer.hidden = false;
+  cardLayer.classList.add('is-ready');
+  cardTimer = setTimeout(putCardAway, ms);
+}
+function putCardAway() {
+  clearTimeout(cardTimer);
+  cardLayer.classList.remove('is-ready');
+  if (!(opening && opening.card) && !(closing && closing.card)) cardLayer.hidden = true;
+}
+/** Opens page `key` out of the panel `tile` (its box is `o`), at section `hash` (if any), as a card. Resolves when the
+ *  page is shown. */
+function openCard(o, key, hash, tile) {
+  const W = innerWidth, H = innerHeight;
+  unprepare();
+  clearTimeout(cardTimer);
+  cardLayer.classList.remove('is-ready');
+  cardLayer.hidden = false;
   dim.hidden = false;
   dim.classList.add('is-blocking'); // taps on the page behind wait until this one is shown
   emit('vsr:opening', { key }); // the home page's own animations rest meanwhile
-  opened = { key, origin: current, tile, y: window.scrollY };
+  opened = { key, origin: current, tile, y: window.scrollY, card: true };
   root.dataset.motion = 'opening';
-  const card = veil.animate(springFrames(boxAt(o, W, H)), { duration: OPEN_MS, fill: 'forwards' });
-  const shade = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN_MS * 0.4, easing: 'ease-out', fill: 'forwards' });
+  const grow = cardLayer.animate(springFrames(cardBoxAt(o, W, H)), { duration: CARD_OPEN_MS, fill: 'forwards' });
+  const shade = dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CARD_OPEN_MS * 0.4, easing: 'ease-out', fill: 'forwards' });
   // the moment the card first covers the whole screen, its rounded corners too (every edge at least 8 px past the
   // screen's, for good), on the motion's own clock (an animation without keyframes)
   const gap = Math.max(o.l, o.t, W - o.r, H - o.b, 1) + CARD_M;
   let covered = SPRING.length - 1;
   for (let i = SPRING.length - 1; i >= 0 && gap * (1 - SPRING[i]) <= CARD_M - 8; i--) covered = i;
-  const cover = veil.animate([], { duration: (covered / (SPRING.length - 1)) * OPEN_MS + 16 });
-  const rec = opening = { key, hash: hash || '', w: W, x: lastDown.x, y0: lastDown.y, anims: [card, shade, cover], placed: false, arriving: null };
+  const cover = cardLayer.animate([], { duration: (covered / (SPRING.length - 1)) * CARD_OPEN_MS + 16 });
+  const rec = opening = { card: true, key, hash: hash || '', w: W, x: lastDown.x, y0: lastDown.y, anims: [grow, shade, cover], placed: false, arriving: null };
   const done = new Promise((resolve) => { rec.resolve = resolve; });
   cover.finished.then(() => { if (opening === rec) placePage(rec); }, () => {});
   return done;
@@ -311,11 +539,10 @@ function placePage(rec) {
   };
   if (rec.arriving) rec.arriving.then(() => { if (opening === rec) place(); }); else place();
 }
-/** On a computer, the pictures on the screen are fetched and decoded before the card lifts (they normally are already,
- *  see warm), so the page shows complete; at most PICS_MS. Phones and tablets show the page at once, as always. */
+/** The pictures on the screen are fetched and decoded before the card lifts (they normally are already, see warm), so
+ *  the page shows complete; at most PICS_MS. */
 const PICS_MS = 300;
 function picturesReady(el) {
-  if (!hoverable.matches) return Promise.resolve();
   const H = innerHeight, W = innerWidth;
   const imgs = $$('img', el).filter((i) => {
     if (!i.currentSrc && !i.getAttribute('src')) return false; // not asked for yet
@@ -329,25 +556,25 @@ function picturesReady(el) {
   ]);
 }
 function showPage(rec) {
-  const fade = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL_MS, easing: 'ease-out', fill: 'forwards' });
+  const fade = cardLayer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CARD_SHOW_MS, easing: 'ease-out', fill: 'forwards' });
   rec.anims.push(fade);
-  fade.finished.then(finishOpen, () => {});
+  fade.finished.then(finishCard, () => {});
 }
 /** Opens page `key` out of a panel before its content has arrived (a slow connection): the card grows at once, exactly
  *  as it always does, and stays until the content is there. */
-async function openArriving(o, key, hash, tile, arriving) {
+async function openCardArriving(o, key, hash, tile, arriving) {
   progress(true);
-  const shown = openFrom(o, key, hash, tile);
-  if (opening) opening.arriving = arriving;
+  const shown = openCard(o, key, hash, tile);
+  if (opening && opening.card) opening.arriving = arriving;
   const ok = await arriving;
   progress(false);
   if (!ok) showFailed(key);
   await shown;
 }
-/** Ends an opening: the page in place (put there now if the opening was cut short), the card and the dimming gone. */
-function finishOpen() {
+/** Ends a card opening: the page in place (put there now if the opening was cut short), the card and the dimming gone. */
+function finishCard() {
   const o = opening;
-  if (!o) return;
+  if (!o || !o.card) return;
   if (!o.placed) { o.placed = true; activate(o.key); if (!scrollToHash(o.hash, false)) window.scrollTo(0, 0); }
   opening = null;
   // an impatient second click on the same spot right after the page has opened is not meant for the new page
@@ -356,21 +583,20 @@ function finishOpen() {
   for (const a of o.anims) a.cancel();
   dim.hidden = true;
   dim.classList.remove('is-blocking', 'is-clear');
-  veil.hidden = true;
+  cardLayer.hidden = true;
   pages[o.key].classList.remove('is-landing', 'is-deep');
   o.resolve();
 }
-
-/** Closes the page opened out of a panel back into it: the card fades in over the page, the page underneath is put
+/** Closes a page opened as a card back into its panel: the card fades in over the page, the page underneath is put
  *  back where it was left, and the card shrinks into the panel, which catches it with a small bounce. */
-function closeInto(rec) {
+function closeCard(rec) {
   clearTimeout(cardTimer);
-  veil.classList.remove('is-ready');
-  veil.hidden = false;
+  cardLayer.classList.remove('is-ready');
+  cardLayer.hidden = false;
   root.dataset.motion = 'closing';
-  const c = closing = { rec, w: innerWidth, anims: [], placed: false };
+  const c = closing = { card: true, rec, w: innerWidth, anims: [], placed: false };
   const done = new Promise((resolve) => { c.resolve = resolve; });
-  const cover = veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: COVER_MS, easing: 'ease-out', fill: 'forwards' });
+  const cover = cardLayer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: CARD_COVER_MS, easing: 'ease-out', fill: 'forwards' });
   c.anims.push(cover);
   cover.finished.then(() => { if (closing === c) placeBack(c); }, () => {});
   return done;
@@ -387,47 +613,43 @@ function placeBack(c) {
   nextFrame(() => nextFrame(() => {
     if (closing !== c) return;
     if (!o) { // the panel is not on screen: the card just lifts
-      const fade = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL_MS, easing: 'ease-out', fill: 'forwards' });
-      c.anims.push(fade, dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REVEAL_MS, fill: 'forwards' }));
-      fade.finished.then(endClose, () => {});
+      const fade = cardLayer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CARD_SHOW_MS, easing: 'ease-out', fill: 'forwards' });
+      c.anims.push(fade, dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CARD_SHOW_MS, fill: 'forwards' }));
+      fade.finished.then(endCardClose, () => {});
       return;
     }
-    const at = boxAt(o, W, H);
-    const shrink = veil.animate([{ transform: at(1) }, { transform: at(0) }], { duration: CLOSE_MS, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
-    const land = veil.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: CLOSE_MS, fill: 'forwards' });
-    const shade = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE_MS, easing: 'ease-in', fill: 'forwards' });
+    const at = cardBoxAt(o, W, H);
+    const shrink = cardLayer.animate([{ transform: at(1) }, { transform: at(0) }], { duration: CARD_CLOSE_MS, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+    const land = cardLayer.animate([{ opacity: 1 }, { opacity: 1, offset: 0.6 }, { opacity: 0 }], { duration: CARD_CLOSE_MS, fill: 'forwards' });
+    const shade = dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CARD_CLOSE_MS, easing: 'ease-in', fill: 'forwards' });
     // the panel catches it with a small bounce, timed with the shrink (on the same clock, so it never drifts)
-    tile.animate(springFrames((p) => `scale(${r5(0.95 + 0.05 * p)})`), { duration: 520, delay: CLOSE_MS * 0.6 });
+    tile.animate(springFrames((p) => `scale(${r5(0.95 + 0.05 * p)})`), { duration: 520, delay: CARD_CLOSE_MS * 0.6 });
     c.anims.push(shrink, land, shade);
-    shrink.finished.then(endClose, () => {});
+    shrink.finished.then(endCardClose, () => {});
   }));
 }
-function endClose() {
+function endCardClose() {
   const c = closing;
-  if (!c) return;
+  if (!c || !c.card) return;
   if (!c.placed) { c.placed = true; activate(c.rec.origin); window.scrollTo(0, c.rec.y); }
   closing = null;
   delete root.dataset.motion;
   for (const a of c.anims) a.cancel();
   dim.hidden = true;
-  veil.hidden = true;
+  cardLayer.hidden = true;
   emit('vsr:settled', {});
   c.resolve();
 }
-/** Calls `fn` at the next frame (or after 100 ms, e.g. in a background tab, where frames stop). */
-function nextFrame(fn) {
-  let called = false;
-  const go1 = () => { if (!called) { called = true; fn(); } };
-  const t = setTimeout(go1, 100);
-  requestAnimationFrame(() => { clearTimeout(t); go1(); });
-}
+/** Ends whatever opening or closing is under way at once (another page was asked for, or the width changed). */
+function endOpening() { if (opening) { if (opening.card) finishCard(); else finishOpen(); } }
+function endClosing() { if (closing) { if (closing.card) endCardClose(); else endClose(); } }
 // the home page's intro (headline words rising, text fading up) plays once: coming back, it is as it was left
 window.addEventListener('vsr:route', (e) => { if (e.detail.key !== 'home') { const h = $('[data-hero]'); if (h) h.classList.add('is-played'); } });
 // a new width would change the page's layout, so it goes straight into place (a phone's address bar
 // showing or hiding only changes the height, which the animations handle by themselves)
 window.addEventListener('resize', () => {
-  if (opening && innerWidth !== opening.w) finishOpen();
-  if (closing && innerWidth !== closing.w) endClose();
+  if (opening && innerWidth !== opening.w) endOpening();
+  if (closing && innerWidth !== closing.w) endClosing();
 }, { passive: true });
 
 /** A panel or picture opens as if it grew out of `o` (transforms and opacity only). */
@@ -499,8 +721,9 @@ const afterPaint = () => new Promise((resolve) => {
 async function go(key, { hash = '', push = true, y = null, from = null, ua = false } = {}) {
   if (!pages[key]) return;
   closeSheet(true);
-  if (opening) finishOpen(); // a page still opening or closing jumps to the end first
-  if (closing) endClose();
+  endOpening(); // a page still opening or closing jumps to the end first
+  endClosing();
+  if (prepared && prepared.el !== pages[key]) unprepare();
   if (push) {
     const st = history.state || {};
     if (!st.key || st.key === current) history.replaceState({ ...st, key: current, y: window.scrollY }, '');
@@ -535,12 +758,15 @@ async function go(key, { hash = '', push = true, y = null, from = null, ua = fal
   const rec = opened;
   if (rec && rec.key === current) {
     opened = null;
-    if (key === rec.origin && (!push || key === 'home') && !hash && !ua && motionOK()) { await closeInto(rec); return; }
+    if (key === rec.origin && (!push || key === 'home') && !hash && !ua && motionOK()) { await (rec.card ? closeCard(rec) : closeInto(rec)); return; }
   }
   // opened from a home-page panel: the page grows out of it
   const o = ok && from && motionOK() ? originRect(from) : null;
-  if (o && arriving) { await openArriving(o, key, hash, from, arriving); return; }
-  if (o) { await openFrom(o, key, hash, from); return; }
+  if (o && arriving) {
+    if (cardMode()) await openCardArriving(o, key, hash, from, arriving); else await openArriving(o, key, hash, from, arriving, token);
+    return;
+  }
+  if (o) { await (cardMode() ? openCard(o, key, hash, from) : openFrom(o, key, hash, from)); return; }
   if (arriving) { // the panel has gone from the screen meanwhile: wait for the page as usual
     progress(true);
     ok = await arriving;
@@ -548,6 +774,7 @@ async function go(key, { hash = '', push = true, y = null, from = null, ua = fal
     if (token !== navToken) return;
     if (!ok) showFailed(key);
   }
+  unprepare();
   putCardAway();
   // the moved menu highlight is shown first; the page swaps in the next frame, so the tap answers at once
   await afterPaint();
@@ -756,16 +983,16 @@ function warm(key) {
   if (!el || warmed.has(key) || !isLoaded(key) || !hoverable.matches || isSlow() || saveData()) return;
   if (key === current || !el.hidden || opening || closing) return;
   warmed.add(key);
-  // where its pictures fall on its first screen: laid out for a moment where it will be shown, unseen (in this one
-  // task, so nothing of it is ever drawn); a moving strip's next covers count too, as its own loader does
+  // where its pictures fall on its first screen: laid out for a moment, unseen, as when its panel is pressed (in
+  // this one task, so nothing of it is ever drawn); a moving strip's next covers count too, as its own loader does
   el.hidden = false;
-  el.classList.add('is-measuring'); // (long lists, which never reach the first screen, sit out)
+  el.classList.add('is-preparing', 'is-unseen', 'is-measuring'); // (long lists, which never reach the first screen, sit out)
   const H = innerHeight, Wd = innerWidth;
   const pics = $$('picture', el).filter((p) => {
     const r = p.getBoundingClientRect();
     return r.width > 0 && r.top < H && r.bottom > 0 && r.left < Wd + 640 && r.right > -640;
   });
-  el.classList.remove('is-measuring');
+  el.classList.remove('is-preparing', 'is-unseen', 'is-measuring');
   el.hidden = true;
   for (const p of pics) {
     loadPicture(p);
@@ -1322,7 +1549,7 @@ function preparePages() {
     const r = a && routeOf(a.href);
     if (r && !isLoaded(r.key)) fetchPart(r.key);
     else if (r && e.type === 'pointerover' && opensOut(a)) warm(r.key); // a panel pointed at (computers only, see warm)
-    if (r && e.type === 'pointerover' && e.pointerType === 'mouse' && r.key !== current && motionOK() && opensOut(a)) readyCard(4000);
+    if (r && e.type === 'pointerover' && e.pointerType === 'mouse' && hoverable.matches && r.key !== current && motionOK() && opensOut(a)) readyCard(4000);
   };
   document.addEventListener('pointerover', intent, { passive: true });
   document.addEventListener('touchstart', intent, { passive: true });
@@ -1343,7 +1570,7 @@ function preparePages() {
     const now = performance.now();
     if (!since) since = now;
     // never while a page opens or closes, a panel is pressed, or just after a tap (the page may be about to open)
-    const busy = opening || closing || (pressed && now - pressed.t < 1500) || now - lastTapT < 1200;
+    const busy = opening || closing || prepared || (pressed && now - pressed.t < 1500) || now - lastTapT < 1200;
     if (busy || now - lastScroll < 800 || (deadline && deadline.timeRemaining() < 12 && !deadline.didTimeout && now - since < 600)) { idle(build, 150, 900); return; }
     since = 0;
     if (ready.length) {
