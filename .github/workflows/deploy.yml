@@ -18,10 +18,10 @@ on:
   schedule:
     - cron: '17 */6 * * *'   # 00:17, 06:17, 12:17, 18:17 UTC (05:47, 11:47, 17:47, 23:47 IST)
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+# Each job below gets only the rights it needs; anything not listed is "none".
+# Actions are pinned to exact versions (the long code is the version's fingerprint),
+# so a changed or hijacked action cannot slip in; Dependabot proposes updates.
+permissions: {}
 
 concurrency:
   group: pages
@@ -39,13 +39,13 @@ jobs:
     outputs:
       changed: ${{ steps.update.outputs.changed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 22   # Node 20 reached end of life in April 2026
           cache: npm
 
       - name: Install image tools
@@ -82,21 +82,25 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.publications.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read    # to read the repository
+      pages: read       # configure-pages looks up the Pages settings
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
+          persist-credentials: false   # the build never pushes, so it keeps no GitHub key
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 22   # Node 20 reached end of life in April 2026
           cache: npm
 
       - name: Install image optimiser
-        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+        run: npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund   # test tools are not needed to build
 
       - name: Re-use optimised images from earlier builds
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: .cache
           key: img-${{ hashFiles('members/**', 'gallery/**', 'assets/**', 'content/*.jpg', 'content/*.png') }}
@@ -105,18 +109,22 @@ jobs:
       - name: Build site
         run: npm run build
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: _site
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write      # to publish the site
+      id-token: write   # to prove to GitHub Pages that this run is genuine
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
