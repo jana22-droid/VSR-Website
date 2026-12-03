@@ -7,26 +7,25 @@
 # Needs the Cloudflare key saved in the "production" environment (docs/CLOUDFLARE.md). Until then this workflow only
 # says "Cloudflare is not set up yet" and passes. Pull requests from other people's copies (forks) never get the key.
 #
-# Started by hand ("Actions" tab → "Cloudflare preview" → "Run workflow" → pick a branch), it publishes that branch
-# to the test site itself. It is used once, to create the test site before anything is merged (a preview needs the
-# test site to exist). Before the launch only: the launch stage removes this (build context E4).
+# A preview needs the test site to exist. The very first run, when there is no test site yet, creates it from the
+# pull request instead (once only: from then on every run makes a preview and the test site changes only when main
+# changes).
 name: Cloudflare preview
 
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-  workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: cloudflare-preview-${{ github.event.pull_request.number || github.ref }}
+  group: cloudflare-preview-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   preview:
     name: Publish a preview on Cloudflare
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -75,10 +74,10 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         run: npm run build
 
-      # a pull request: a new version of the gatekeeper and files, reachable only at its preview address
+      # a new version of the gatekeeper and files, reachable only at its preview address
       - name: Upload the preview
         id: upload
-        if: steps.ready.outputs.ok == 'true' && github.event_name == 'pull_request'
+        if: steps.ready.outputs.ok == 'true'
         continue-on-error: true   # the next step explains the one expected failure
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
@@ -94,17 +93,16 @@ jobs:
           ERR: ${{ steps.upload.outputs.command-stderr }}
         run: |
           if printf '%s' "$ERR" | grep -q 'does not yet exist'; then
-            echo "::warning title=The test site does not exist yet::A preview needs the test site. Create it once: Actions tab, Cloudflare preview, Run workflow (docs/CLOUDFLARE.md). Then push again or re-run this."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=First run::There is no test site yet, so this run creates it from this pull request."
+            echo "first=true" >> "$GITHUB_OUTPUT"
           else
             echo "::error::Cloudflare refused the preview; the step above says why."
             exit 1
           fi
 
-      # started by hand: publish this branch to the test site (before the launch only)
-      - name: Publish this branch to the test site
+      - name: Create the test site (first run only)
         id: deploy
-        if: steps.ready.outputs.ok == 'true' && github.event_name == 'workflow_dispatch'
+        if: steps.uploaded.outputs.first == 'true'
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -114,7 +112,7 @@ jobs:
 
       - name: Find the address
         id: url
-        if: steps.ready.outputs.ok == 'true' && steps.uploaded.outputs.skip != 'true'
+        if: steps.ready.outputs.ok == 'true'
         env:
           OUT: ${{ steps.upload.outputs.command-output }}
           VERSION_URL: ${{ steps.upload.outputs.deployment-url }}
@@ -134,19 +132,27 @@ jobs:
           node scripts/check-headers.mjs "$URL"
 
       - name: Write the address on the pull request
-        if: steps.url.outputs.url && github.event_name == 'pull_request'
+        if: steps.url.outputs.url
         env:
           GH_TOKEN: ${{ github.token }}
           URL: ${{ steps.url.outputs.url }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          FIRST: ${{ steps.uploaded.outputs.first }}
         run: |
           marker='<!-- cloudflare-preview -->'
-          body="$marker
-          **Cloudflare preview:** $URL
+          if [ "$FIRST" = "true" ]; then
+            what="**Cloudflare test site created:** $URL
+
+          There was no test site yet, so this first run created it from this pull request (commit \`${SHA:0:7}\`). From the next push on, this pull request gets its own preview address here, and the test site follows main. GitHub Pages is still the real site. Search engines do not list the test site. Security and caching headers: checked."
+          else
+            what="**Cloudflare preview:** $URL
 
           This is how the pull request looks on Cloudflare (commit \`${SHA:0:7}\`). It is a separate copy: the real site does not change, and search engines do not list it. Security and caching headers: checked."
+          fi
+          body="$marker
+          $what"
           id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null

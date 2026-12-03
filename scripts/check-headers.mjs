@@ -7,6 +7,8 @@
 //   node scripts/check-headers.mjs https://vsr-lab.<account>.workers.dev/
 //
 // The site must be at the root of the address (as on Cloudflare), not in a folder as on GitHub Pages.
+// On a real Cloudflare address (https://) it also checks the edge settings of the plan (E1): pages and scripts
+// arrive compressed, and HTTP/3 is offered. (The copy on this computer does neither, so it skips those.)
 // Addresses on workers.dev (the test site and previews) must carry "X-Robots-Tag: noindex"; any other address
 // must not (it would hide the real site from search engines).
 import { inlineHashes, securityHeaders, YEAR } from './lib/headers.mjs';
@@ -17,6 +19,7 @@ if (!base || !base.endsWith('/')) {
   process.exit(2);
 }
 const testSite = new URL(base).hostname.endsWith('.workers.dev');
+const edge = base.startsWith('https://');
 const ROUTES = ['', 'research/', 'funding/', 'people/', 'pi/', 'alumni/', 'publications/', 'collaborators/', 'gallery/', 'news/', 'contact/'];
 const SECURITY = securityHeaders('');
 delete SECURITY['Content-Security-Policy-Report-Only']; // checked on its own below
@@ -96,6 +99,13 @@ try {
   check(css.length === 1 && js.length === 1 && fonts.length >= 1 && img, 'home page names its style sheet, script, fonts and pictures');
   for (const f of css) await fixedFile(f, /^text\/css/);
   for (const f of fonts) await fixedFile(f, /^font\/woff2/);
+  if (edge) {
+    for (const f of ['', js[0]]) {
+      const { res } = await get(f, { headers: { 'Accept-Encoding': 'br, gzip' } });
+      check(/^(br|gzip|zstd)$/.test(h(res, 'Content-Encoding') || ''), `/${f}: arrives compressed (${h(res, 'Content-Encoding') || 'not compressed'})`);
+    }
+    check(/h3=/.test(h(first.res, 'Alt-Svc') || ''), `HTTP/3 offered (Alt-Svc: ${h(first.res, 'Alt-Svc') || 'none'})`);
+  }
   for (const f of js) {
     await fixedFile(f, /javascript/);
     // the scripts the main script loads later (3D molecule, diagram)
