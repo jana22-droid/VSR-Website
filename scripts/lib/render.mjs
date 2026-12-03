@@ -39,9 +39,11 @@ const blockLead = (html) => `<p${cls('block-lead', ragged(html, 'block'))}>${htm
 const paras = (s, kind) => String(s || '').split(/\n{2,}/).map((p) => `<p${kind ? cls(ragged(rich(p.trim()), kind)) : ''}>${rich(p.trim())}</p>`).join('');
 
 export function safeUrl(u) {
-  const s = String(u || '').trim();
+  // Browsers drop tabs, line breaks and control characters from an address ("java<tab>script:" is "javascript:"),
+  // and read "\" as "/", so those are removed first and both slashes count when looking for another website.
+  const s = String(u || '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
   if (/^(https?:|mailto:|tel:)/i.test(s)) return s;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(s) || s.startsWith('//')) return '#';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s) || /^[\\/]{2}/.test(s)) return '#';
   return s.replace(/^\.?\//, '');
 }
 const ext = (u) => /^https?:/i.test(u) ? ' target="_blank" rel="noopener"' : '';
