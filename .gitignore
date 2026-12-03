@@ -11,6 +11,8 @@ Thumbs.db
 # end-to-end test results
 test-results/
 playwright-report/
+test-results-cloudflare/
+playwright-report-cloudflare/
 
 # local secrets: never commit (see docs/SECURITY.md)
 .env
