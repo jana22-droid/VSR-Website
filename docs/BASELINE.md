@@ -22,6 +22,11 @@ kB here means 1024 bytes.
 
 GitHub Pages sends gzip (not brotli): `app.js` arrives as 13,790 bytes.
 
+**Stage 1:** the files now carry a fingerprint in their name (`js/app.8db7c0bb.js` instead of `js/app.js?v=…`)
+so that Cloudflare can let browsers keep them for a year. Their content is unchanged: `app.js` 40,790 B
+(4 bytes shorter, from the shorter import names), `hero.js` and `jablonski.js` byte for byte the same. `sw.js` grew
+by 500 B (about 150 B gzipped; it loads in the background after the page) for the `/api/` rule and the new names.
+
 What each page loads, as measured in the browser (medians of 5; "over the network" includes headers):
 
 | Page | Device | Files | Over the network | Unpacked |
@@ -103,12 +108,28 @@ npx lighthouse@13.7.0 https://jana22-droid.github.io/VSR-Website/ --only-categor
 npx lighthouse@13.7.0 https://jana22-droid.github.io/VSR-Website/ --preset=desktop
 ```
 
-Stage 1 runs the same commands against the Cloudflare test site from the same machine, and the domain moves
-only if Cloudflare is equal or faster (E3).
+Stage 1 runs the same measurement against GitHub Pages and the Cloudflare test site from the same machine, one
+straight after the other, and the domain moves only if Cloudflare is equal or faster (E3). The cloud machine
+used for Stage 0 cannot open workers.dev addresses, so the comparison runs on GitHub's machines instead: the
+**Speed comparison** workflow (`.github/workflows/speed-compare.yml`), started by the label `speed-check` on a pull
+request or by hand. It prints both tables and a side-by-side verdict (`scripts/compare-speed.mjs`: Cloudflare must
+be no more than 5 % or 20 ms slower anywhere, which covers run-to-run noise).
 
-## 5. From India (still to do)
+```bash
+node scripts/measure.mjs https://jana22-droid.github.io/VSR-Website/ --out github-pages.json
+node scripts/measure.mjs https://vsr-lab.<account>.workers.dev/ --out cloudflare.json
+node scripts/compare-speed.mjs github-pages.json cloudflare.json
+```
 
-The plan asks for time to first byte from India. The cloud machine used here is in the USA, and the free
-measurement network with machines in Indian cities (Globalping) is not reachable from it yet. Once it is
-allowed, the same first-byte test runs from several Indian cities, for GitHub Pages now and for Cloudflare in
-Stage 1.
+## 5. From India
+
+The plan asks for time to first byte from India. There are no India numbers: the machines available (this cloud
+machine and GitHub's) are in the USA and Europe, and the owner chose not to use an outside measurement network
+(3 December 2026). The comparison above is still fair, because both sites are measured from the same machine.
+Cloudflare serves from data centres in Chennai, Mumbai, New Delhi and other Indian cities, while GitHub Pages
+(Fastly) has fewer there, so a visitor in India should see at least the same gain as the machines abroad.
+
+## 6. Stage 1: GitHub Pages against Cloudflare
+
+To be filled in from the first **Speed comparison** run, once the owner has set up Cloudflare (docs/CLOUDFLARE.md)
+and the test site exists.

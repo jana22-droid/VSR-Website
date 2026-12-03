@@ -5,6 +5,9 @@ School of Chemistry, IISER Thiruvananthapuram.
 
 **Live site:** https://jana22-droid.github.io/VSR-Website/ (after the one-time setup below)
 
+**Cloudflare test site** (same files, hidden from search engines; becomes the real site at the launch):
+`https://vsr-lab.<account>.workers.dev/`, see [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)
+
 * Instant page switching (all pages are pre-loaded; no waiting between pages)
 * Animated 3D nanohoop molecule you can spin and fire photons at (on computers and tablets; phones get a lighter page without it), interactive Jablonski (excitation-level) diagram, timescale explorer
 * Animated research diagrams (ESIPT & white light, intersystem crossing, ESIPT-induced triplets, nanohoops) drawn in code — a few kB each, sharp on every screen
@@ -64,6 +67,7 @@ Needs [Node.js](https://nodejs.org) 22 (20.9 or newer works).
 ```bash
 npm install      # once
 npm start        # builds, then serves a preview at http://localhost:8080/VSR-Website/
+npm run cloudflare   # or: builds, then serves it as Cloudflare would at http://localhost:8787/
 ```
 
 ## Tests and checks
@@ -78,11 +82,14 @@ something failed — open **Details** to see what.
 | Browser tests | every page opens with zero errors on a computer and a phone, dark and light; menus, theme switch, profile dialog, works without JavaScript, works offline; short intros are not justified; the locked animations take the right path | `npm run build`, then `npm run test:e2e` |
 | npm audit | no known security problems in the libraries the site is built with | `npm audit --omit=dev` |
 | gitleaks | no password, key or token anywhere in the history | see `docs/SECURITY.md` |
+| Header check | on the Cloudflare copy, every page, file and `/api/` answer carries the security headers and the right caching, and the security policy allows exactly the inline code of each page (121 checks) | `npm run cloudflare`, then `npm run check-headers -- http://127.0.0.1:8787/` |
+| Browser tests on the Cloudflare copy | all of the browser tests again, as Cloudflare serves the site, failing on anything the security policy would block | `npm run cloudflare`, then `E2E_BASE=http://127.0.0.1:8787/ npm run test:e2e` |
 
 The browser tests need Playwright's Chromium once: `npx playwright install chromium`.
-Speed is measured with `node scripts/measure.mjs <site address>`; the numbers to beat are in
-[`docs/BASELINE.md`](docs/BASELINE.md). Security rules and the owner's checklist are in
-[`docs/SECURITY.md`](docs/SECURITY.md).
+Speed is measured with `node scripts/measure.mjs <site address>` (and compared with
+`node scripts/compare-speed.mjs`); the numbers to beat are in [`docs/BASELINE.md`](docs/BASELINE.md).
+Security rules and the owner's checklist are in [`docs/SECURITY.md`](docs/SECURITY.md); Cloudflare's set-up in
+[`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md).
 
 ## How it works
 
@@ -96,11 +103,19 @@ src/         design: css/style.css, js/app.js (navigation & interactions),
 scripts/     build.mjs turns all of the above into the finished site in _site/
              lib/diagrams.mjs draws the animated research diagrams
              update-publications.mjs brings in new papers from the IISER TVM page
-             measure.mjs measures page speed (first byte, LCP, load, JavaScript size)
+             lib/headers.mjs makes the security and caching headers for Cloudflare (_site/_headers)
+             measure.mjs measures page speed (first byte, LCP, load, JavaScript size);
+             compare-speed.mjs puts two measurements side by side
+             check-headers.mjs checks the headers of a running Cloudflare copy
+worker/      the gatekeeper on Cloudflare (src/index.ts) and its tests; only runs for /api/ addresses
+wrangler.jsonc   Cloudflare settings (no secrets)
 tests/       unit/ (node --test) and e2e/ (Playwright browser tests)
-docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to beat)
-.github/workflows/deploy.yml   builds and publishes on every push to main, checks IISER 4× a day
+docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to beat), CLOUDFLARE.md (set-up)
+.github/workflows/deploy.yml   builds and publishes on every push to main (GitHub Pages and the Cloudflare test
+                               site), checks IISER 4× a day
 .github/workflows/ci.yml       tests every change before it reaches main (read-only)
+.github/workflows/cloudflare-preview.yml   a Cloudflare preview address for every pull request
+.github/workflows/speed-compare.yml        GitHub Pages against Cloudflare, from the same machine
 .github/dependabot.yml         proposes tool updates once a month
 ```
 
@@ -129,6 +144,7 @@ if something in a text file looks wrong — the site is still built.
   The IISER check takes ~30 seconds and only rebuilds when something is new.
 * The published site is ~17 MB (GitHub Pages allows 1 GB) and pages are small and cached, far below the 100 GB/month soft bandwidth limit.
 * Keep individual uploads under 25 MB (GitHub web-upload limit); normal phone photos are 2–6 MB.
+* Cloudflare's free plan serves the files without limit; the gatekeeper (only `/api/`) has 100,000 free requests a day.
 
 ## Data sources and accuracy
 

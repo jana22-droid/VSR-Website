@@ -49,7 +49,7 @@ jobs:
             url="$GIVEN"
           elif [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
             sub=$(curl -sSf -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/subdomain" | jq -r '.result.subdomain // empty')
-            [ -n "$sub" ] || { echo "::error::Cloudflare has no workers.dev subdomain for this account yet (docs/CLOUDFLARE.md, step 2)"; exit 1; }
+            [ -n "$sub" ] || { echo "::error::Cloudflare has no workers.dev subdomain for this account yet (docs/CLOUDFLARE.md, step B)"; exit 1; }
             url="https://vsr-lab.$sub.workers.dev/"
           else
             echo "::error title=Cloudflare is not set up yet::Save CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the production environment (docs/CLOUDFLARE.md), or type an address."

@@ -1,0 +1,149 @@
+# Cloudflare: the test site, previews, and the one-time set-up
+
+Stage 1 of the build (build context, Part E). Last updated: 3 December 2026.
+
+## 1. What this is, in plain words
+
+* **The same website, served by Cloudflare as well.** Every time `main` changes, GitHub builds the site once and
+  publishes exactly the same files to two places:
+  * **GitHub Pages**: https://jana22-droid.github.io/VSR-Website/, still the real address;
+  * **the Cloudflare test site**: `https://vsr-lab.<your-name>.workers.dev/`, hidden from search engines.
+* **The real address moves to Cloudflare only at the launch**, on the lab's own domain, and only if Cloudflare is
+  at least as fast (build context E3 and E4). Until then nothing changes for visitors.
+* **Every pull request gets its own preview address** (`https://pr-<number>-vsr-lab.<your-name>.workers.dev/`),
+  written on the pull request, so a change can be seen exactly as Cloudflare will serve it before saying yes.
+* **Security and caching headers** come with every page and file on Cloudflare (docs/SECURITY.md, sections 2 and 7).
+  GitHub Pages cannot send them, which is one reason for the move.
+* **The gatekeeper** (a small program called a Worker) runs only for addresses starting with `/api/`. There is
+  nothing there yet; sign-in arrives in later stages. Everything else is served straight from Cloudflare's
+  network, free and without limits.
+
+## 2. The one-time set-up (the owner, about 15 minutes)
+
+You need: a computer with a web browser, your phone (for two-step sign-in), and about 15 minutes.
+**Golden rule: the key you make in step D is typed or pasted in exactly one place, the GitHub page in step E.
+Never into a chat (not even to Claude Code), an email, a file, or a screenshot.**
+
+Cloudflare sometimes renames its buttons. If a button below has a slightly different name, pick the one that
+means the same thing. If you get stuck, tell Claude Code which step and what you see (in words, never the key).
+
+### A. Make the Cloudflare account and protect it
+
+1. Open **https://dash.cloudflare.com/sign-up** in your browser.
+2. Type your email address and a new, strong password (a password manager is best). Click **Sign up**
+   (or **Create account**).
+3. Open your email. Cloudflare sends a message; click the link in it to confirm your address.
+4. Back in Cloudflare, click the **round profile icon at the top right** → **My Profile** → **Authentication**
+   (on the left).
+5. Under **Two-Factor Authentication**, click to set it up. Open your authenticator app on your phone
+   (for example Google Authenticator or Microsoft Authenticator), scan the square code on the screen, and type the
+   6-digit number the app shows.
+6. Cloudflare shows **backup codes**. Print them or save them in your password manager. Do not keep them in the
+   repository or in an email.
+
+### B. Choose your workers.dev name
+
+7. In the menu on the left, click **Workers & Pages** (it may sit under **Compute (Workers)**).
+8. Look for **Subdomain** (it ends in `.workers.dev`), usually on the right side of that page.
+   * If there is no name yet (it says **Set up**, or you are asked to choose one), type a short name, for example
+     `vsrgroup`, and confirm. Your test site will then be `https://vsr-lab.vsrgroup.workers.dev/`.
+   * If there already is a name, keep it.
+9. Write the name down. It is **not** a secret; you will tell it to Claude Code.
+
+### C. Copy your Account ID
+
+10. On the same **Workers & Pages** page (or on your account's home page), find **Account ID**, a long mix of
+    letters and numbers. Click the **copy** icon next to it. Keep this browser tab open; you paste it in step E.
+    (The Account ID is not a secret, but it is kept next to the key anyway.)
+
+### D. Make the deploy key (an "API token") that can only publish the website
+
+11. Click the **round profile icon at the top right** → **My Profile** → **API Tokens** (on the left).
+12. Click **Create Token**. At the bottom, next to **Create Custom Token**, click **Get started**.
+13. **Token name:** type `GitHub deploy (vsr-lab)`.
+14. **Permissions:** in the first row, choose these three, left to right:
+    **Account** → **Workers Scripts** → **Edit**. Add no other rows.
+15. **Account Resources:** **Include** → your account.
+16. **Client IP Address Filtering:** leave it empty (GitHub's machines change address).
+17. **TTL** (how long the key works): choose an end date **one year from today**. Write the date down; you will
+    put it in docs/SECURITY.md, section 5 (Claude Code can do this for you if you tell it the date).
+18. Click **Continue to summary**, check that it says *Workers Scripts: Edit* and nothing more, then click
+    **Create Token**.
+19. Cloudflare shows the key **once**. Click **Copy**. Do not close this tab yet, and do not paste the key anywhere
+    except in step E.
+
+### E. Give the key to GitHub (and only to GitHub)
+
+20. In a new browser tab, open **https://github.com/jana22-droid/VSR-Website** and sign in.
+21. Click **Settings** (the tab with the gear, at the top of the repository).
+22. In the menu on the left, click **Environments** → **New environment**.
+23. **Name:** type `production` exactly (all small letters) → **Configure environment**.
+24. Leave **Required reviewers** switched off and **Deployment branches and tags** on **No restriction**
+    (the previews for pull requests need the key too).
+25. Scroll down to **Environment secrets** → **Add environment secret**.
+    * **Name:** `CLOUDFLARE_API_TOKEN` (exactly; capitals and underscores)
+    * **Value:** paste the key from step 19 (Ctrl+V, or Cmd+V on a Mac)
+    * Click **Add secret**.
+26. Click **Add environment secret** again.
+    * **Name:** `CLOUDFLARE_ACCOUNT_ID`
+    * **Value:** paste the Account ID from step 10
+    * Click **Add secret**.
+27. Go back to the Cloudflare tab with the key and close it. From now on the key lives only inside GitHub. (If it is
+    ever needed again, Cloudflare can make a new one; there is no way to read the old one back, which is good.)
+28. Tell Claude Code: **"Cloudflare is set up, my workers.dev name is …"**. Never send the key itself.
+
+## 3. What happens next (Claude Code does this)
+
+1. It re-runs the Cloudflare preview on the open Stage 1 pull request. Because there is no test site yet, that
+   first run **creates the test site**, checks every header on it (about 120 checks), and writes its address on the
+   pull request.
+2. It puts the label `speed-check` on the pull request. GitHub then measures GitHub Pages and the test site one after
+   the other from the same machine (build context E3) and shows the two side by side with a verdict.
+3. It reports the numbers to you. The real address moves to Cloudflare only at the launch, and only if Cloudflare
+   is at least as fast.
+
+## 4. Every day afterwards
+
+* **A change to `main`** (you editing a text file, a new photo, a new paper found by the IISER check): about two
+  minutes later both GitHub Pages and the test site show it. The Actions tab shows a job **Cloudflare test site**
+  after **deploy**; a green tick means the files were published and their headers checked.
+* **A pull request**: a comment titled **Cloudflare preview** appears with the preview's address, and is updated on
+  each new push. The real site does not change until the pull request is merged.
+* **A speed check** at any time: Actions tab → **Speed comparison** → **Run workflow** → **Run workflow**
+  (leave the address empty for the test site). The result is on the run's page, under **Summary**.
+
+## 5. If something goes wrong
+
+| You see | What it means | What to do |
+|---|---|---|
+| A grey note **"Cloudflare is not set up yet"** | GitHub found no key in the `production` environment | Check step E: the environment must be called `production` and the two secrets exactly `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` |
+| **Authentication error** (code 10000), or **"Unable to authenticate request"** | The key is wrong, has expired, or lacks the permission | Make a new key (steps 11–19), then GitHub → Settings → Environments → production → `CLOUDFLARE_API_TOKEN` → ✏️ → paste → **Update secret** |
+| **"You need to register a workers.dev subdomain"** | Step B was skipped | Do step B, then ask Claude Code to re-run the job |
+| **Header check** failed (red cross) | A page or file is missing a security or caching header | Nothing to do: tell Claude Code; it fixes the cause. The real site (GitHub Pages) is not affected |
+| The key was pasted somewhere it should not be | Treat it as leaked | docs/SECURITY.md, section 6, "The Cloudflare key leaked" |
+
+## 6. For whoever looks after the site later
+
+| What | Where |
+|---|---|
+| Cloudflare settings (name `vsr-lab`, files from `_site`, 404 page, Worker only for `/api/*`, workers.dev and previews on) | `wrangler.jsonc` |
+| The gatekeeper and its tests | `worker/src/index.ts`, `worker/test/` (run by `npm test`) |
+| Security and caching headers, Content Security Policy (with the hashes of the inline code) | `scripts/lib/headers.mjs`, written to `_site/_headers` by `npm run build` |
+| Header check (run against any copy: `npm run check-headers -- <address ending in />`) | `scripts/check-headers.mjs` |
+| Publishing the test site after each build of `main` | `.github/workflows/deploy.yml`, job `cloudflare` |
+| Previews for pull requests (the first run creates the test site) | `.github/workflows/cloudflare-preview.yml` |
+| Speed comparison | `.github/workflows/speed-compare.yml`, `scripts/measure.mjs`, `scripts/compare-speed.mjs` |
+
+**The Cloudflare copy on your own computer:** `npm run cloudflare` builds the site and serves it at
+http://localhost:8787/ exactly as Cloudflare would (headers, 404 page, `/api/`), with no account needed. In a second
+window: `npm run check-headers -- http://127.0.0.1:8787/`, or
+`E2E_BASE=http://127.0.0.1:8787/ npm run test:e2e` for every browser test.
+
+**Caching (build context E1):** pages and page parts `public, max-age=0, must-revalidate` (Cloudflare's default:
+the browser asks each time and gets a tiny "not changed" answer when nothing changed); files whose names carry a
+fingerprint (`js/`, `css/`, `fonts/*.woff2`, `img/`) `public, max-age=31536000, immutable`; `/api/` `no-store`.
+Page parts live at `parts/<page>/` because Cloudflare would first redirect `parts/<page>.html` to
+`parts/<page>`, costing a round trip each.
+
+**Edge settings (E1):** HTTP/3 and automatic compression are on by default on workers.dev; the header check confirms
+both on the real Cloudflare addresses. For the lab's domain (Stage 4) they are switched on in its zone settings.
