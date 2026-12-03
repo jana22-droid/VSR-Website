@@ -1,4 +1,4 @@
-# Builds the website and publishes it on GitHub Pages.
+# Builds the website and publishes it on GitHub Pages, and the same build on the Cloudflare test site.
 #
 # Runs automatically
 #   - every time something is pushed/uploaded to the main branch
@@ -9,6 +9,11 @@
 #     and the site is rebuilt; if nothing is new, nothing happens.
 # Can also be started by hand: "Actions" tab → "Build & deploy website" → "Run workflow"
 # (this also checks IISER for new papers first).
+#
+# Cloudflare (build context E2): the "Cloudflare test site" job publishes exactly the same files to
+# https://vsr-lab.<account>.workers.dev (kept out of search engines), then checks its headers. It needs the
+# Cloudflare key saved in the "production" environment (docs/CLOUDFLARE.md); until then it only says
+# "Cloudflare is not set up yet" and passes. GitHub Pages stays the real site until the launch.
 name: Build & deploy website
 
 on:
@@ -109,6 +114,18 @@ jobs:
       - name: Build site
         run: npm run build
 
+      # the Cloudflare job publishes exactly these files, with Cloudflare's header rules (_headers)
+      - name: Keep the built site for Cloudflare
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: site
+          path: _site
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Leave Cloudflare's header rules out of the GitHub Pages copy
+        run: rm -f _site/_headers
+
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
 
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
@@ -128,3 +145,70 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+
+  cloudflare:
+    name: Cloudflare test site
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read    # to read wrangler.jsonc and the gatekeeper code
+    # the Cloudflare key lives only in this environment (Settings → Environments → production)
+    environment:
+      name: production
+      url: ${{ steps.publish.outputs.deployment-url }}
+    steps:
+      - name: Is Cloudflare set up yet?
+        id: ready
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Cloudflare is not set up yet::Nothing was published to Cloudflare. Save CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the production environment (docs/CLOUDFLARE.md). GitHub Pages was published as usual."
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Cloudflare's tool (wrangler)
+        if: steps.ready.outputs.ok == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Fetch the site built above
+        if: steps.ready.outputs.ok == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: site
+          path: _site
+
+      - name: Publish to Cloudflare
+        id: publish
+        if: steps.ready.outputs.ok == 'true'
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.171.0'
+          command: deploy
+
+      - name: Header check on the test site
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          URL: ${{ steps.publish.outputs.deployment-url }}
+        run: |
+          case "$URL" in https://*) ;; *) echo "::error::Cloudflare gave no address for the test site"; exit 1 ;; esac
+          URL="${URL%/}/"
+          for i in $(seq 1 30); do curl -sf -o /dev/null "$URL" && break; sleep 2; done
+          node scripts/check-headers.mjs "$URL"

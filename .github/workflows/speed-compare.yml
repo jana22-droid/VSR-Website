@@ -1,0 +1,66 @@
+# Speed comparison (build context E3): GitHub Pages against the Cloudflare test site, measured from the same GitHub
+# machine one straight after the other, with scripts/measure.mjs (Home, People and Gallery; phone and computer;
+# first and return visit; 5 runs each, medians). The tables and the verdict appear on the run's page ("Summary").
+#
+# Started by hand: "Actions" tab → "Speed comparison" → "Run workflow" → paste the test site's address → "Run".
+# GitHub's machines are in the USA or Europe, so this compares the two hosts fairly but does not show speed in India.
+name: Speed comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      cloudflare:
+        description: 'The Cloudflare test site address, starting with https:// and ending with / (e.g. https://vsr-lab.your-name.workers.dev/)'
+        required: true
+      runs:
+        description: 'Runs per page and device (the plan says 5)'
+        required: false
+        default: '5'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: GitHub Pages against Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Measure both sites
+        env:
+          CF: ${{ inputs.cloudflare }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          case "$CF" in https://*/) ;; *) echo "::error::The address must start with https:// and end with /"; exit 1 ;; esac
+          case "$RUNS" in ''|*[!0-9]*) echo "::error::Runs must be a number"; exit 1 ;; esac
+          node scripts/measure.mjs https://jana22-droid.github.io/VSR-Website/ --runs "$RUNS" --out github-pages.json > github-pages.md
+          node scripts/measure.mjs "$CF" --runs "$RUNS" --out cloudflare.json > cloudflare.md
+          {
+            echo "## Side by side"; node scripts/compare-speed.mjs github-pages.json cloudflare.json || true
+            echo; echo "## GitHub Pages"; cat github-pages.md
+            echo; echo "## Cloudflare"; cat cloudflare.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep every run's numbers
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: speed
+          path: |
+            github-pages.json
+            cloudflare.json
+          retention-days: 90
