@@ -74,6 +74,40 @@ test.describe('without JavaScript', () => {
   }
 });
 
+// a screen reader must be able to say what every link and button is (Lighthouse "link-name", WCAG 4.1.2)
+test('every visible link and button has a name a screen reader can read', async ({ page, theme }) => {
+  test.skip(theme !== 'dark', 'names do not depend on the theme');
+  for (const route of ROUTES) {
+    await page.goto(route, { waitUntil: 'networkidle' });
+    const nameless = await page.evaluate(() => {
+      const shownEl = (el) => el.checkVisibility({ visibilityProperty: true });
+      const hasName = (el) => {
+        if ((el.getAttribute('aria-label') || '').trim() || (el.getAttribute('title') || '').trim()) return true;
+        const by = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+        if (by.some((id) => (document.getElementById(id)?.textContent || '').trim())) return true;
+        // text on screen, not inside anything hidden from screen readers; or a picture with a description
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+          acceptNode: (n) => {
+            if (n.nodeType === Node.TEXT_NODE) return n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+            if (n.getAttribute('aria-hidden') === 'true' || !shownEl(n)) return NodeFilter.FILTER_REJECT;
+            return n.tagName === 'IMG' && (n.getAttribute('alt') || '').trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+          },
+        });
+        return !!walk.nextNode();
+      };
+      return [...document.querySelectorAll('a[href], button')]
+        .filter((el) => shownEl(el) && !el.closest('[aria-hidden="true"], [inert]') && !hasName(el))
+        .map((el) => el.outerHTML.slice(0, 140));
+    });
+    expect(nameless, `links or buttons without a name on "${route || 'home'}"`).toEqual([]);
+  }
+  // the section tabs once more, by the browser's own accessibility tree
+  for (const route of ['people/', 'research/']) {
+    await page.goto(route, { waitUntil: 'networkidle' });
+    for (const tab of await shown(page).locator('.subnav-item').all()) await expect(tab).toHaveAccessibleName(/\S/);
+  }
+});
+
 test('a member profile opens as a dialog; Esc closes it and focus returns to the card', async ({ page, errors }, testInfo) => {
   await page.goto('people/', { waitUntil: 'networkidle' });
   const card = shown(page).locator('[data-member]').first();

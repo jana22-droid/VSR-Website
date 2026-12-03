@@ -79,9 +79,11 @@ function pageHead(eyebrow, title, lead, extra = '') {
 </header>`;
 }
 
+// Each tab carries a long and a short name; the stylesheet shows exactly one of them at any screen width (short on
+// phones), so a screen reader reads the one on screen. Neither may be aria-hidden, or phones would get nameless links.
 function subnav(items, active) {
   return `<nav class="subnav reveal" aria-label="Section">
-  ${items.map(([k, label, ic, short]) => `<a ${link(k)} class="subnav-item${k === active ? ' is-active' : ''}"${k === active ? ' aria-current="page"' : ''}>${icon(ic)}<span class="sn-long">${label}</span><span class="sn-short" aria-hidden="true">${short}</span></a>`).join('')}
+  ${items.map(([k, label, ic, short]) => `<a ${link(k)} class="subnav-item${k === active ? ' is-active' : ''}"${k === active ? ' aria-current="page"' : ''}>${icon(ic)}<span class="sn-long">${label}</span><span class="sn-short">${short}</span></a>`).join('')}
 </nav>`;
 }
 const RESEARCH_TABS = [['research', 'Research themes', 'atom', 'Themes'], ['funding', 'Funding &amp; facilities', 'wallet', 'Funding']];
