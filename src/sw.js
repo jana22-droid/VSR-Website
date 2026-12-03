@@ -1,6 +1,7 @@
 /* Service worker: makes repeat visits instant and lets the site open offline.
    - Pages (HTML) are network-first, so updates always show up immediately.
    - Images, fonts, CSS and JS have unique hashed names → cached safely.
+   - The website's server functions (api/…) are never touched: they always go straight to the server.
    The build script fills in VERSION and CORE below. */
 const VERSION = '__VERSION__';
 const CORE = __CORE__;
@@ -8,17 +9,21 @@ const PARTS = __PARTS__; // the content of every page, kept for offline use
 const STATIC = `vsr-static-${VERSION}`;
 const RUNTIME = 'vsr-runtime-v1';
 const MAX_RUNTIME = 220;
+// a file whose name carries a fingerprint of its content ("app.3f2a9c1d.js") or whose address has ?v= never changes
+const FIXED = /\.[0-9a-f]{8}\.(?:js|css|woff2)$/;
+const fixed = (url) => FIXED.test(url.pathname) || url.searchParams.has('v');
+const API = new URL('api/', self.registration.scope).pathname;
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(STATIC);
-    // Files with ?v= in their address never change, so a copy the browser already has is reused
+    // Fingerprinted files never change, so a copy the browser already has is reused
     // (no second download); the page itself is checked with the server.
     // Slow or data-saver connections only keep the essentials; pages are then kept as they are visited.
     const net = self.navigator && self.navigator.connection;
     const slow = net && (net.saveData || /2g$/.test(net.effectiveType || '') || (net.downlink > 0 && net.downlink < 0.3));
     const list = slow ? CORE : CORE.concat(PARTS);
-    await Promise.all(list.map((u) => cache.add(new Request(u, { cache: /[?&]v=/.test(u) ? 'default' : 'no-cache' })).catch(() => null)));
+    await Promise.all(list.map((u) => cache.add(new Request(u, { cache: fixed(new URL(u, self.registration.scope)) ? 'default' : 'no-cache' })).catch(() => null)));
     await self.skipWaiting();
   })());
 });
@@ -41,9 +46,11 @@ async function trim(cache) {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // server functions (sign-in and the like, later stages): never stored, never answered from a copy
+  if (url.pathname.startsWith(API)) return;
+  if (req.method !== 'GET') return;
 
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
@@ -76,7 +83,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const immutable = /\/(img|fonts|icons)\//.test(url.pathname) || url.searchParams.has('v');
+  const immutable = /\/(img|fonts|icons)\//.test(url.pathname) || fixed(url);
   if (immutable) {
     event.respondWith((async () => {
       const hit = await caches.match(req);

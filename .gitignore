@@ -5,6 +5,9 @@ _site/
 Thumbs.db
 *.log
 
+# Cloudflare's local copy of the site (npx wrangler dev)
+.wrangler/
+
 # end-to-end test results
 test-results/
 playwright-report/
