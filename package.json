@@ -17,7 +17,7 @@
   },
   "optionalDependencies": {
     "esbuild": "0.28.2",
-    "sharp": "0.33.5",
+    "sharp": "0.35.6",
     "subset-font": "2.9.0"
   },
   "devDependencies": {
