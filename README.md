@@ -59,12 +59,30 @@ Optional: a custom domain (e.g. `vsrlab.in`) can be added under Settings → Pag
 
 ## Preview on your own computer (optional)
 
-Needs [Node.js](https://nodejs.org) 18 or newer.
+Needs [Node.js](https://nodejs.org) 22 (20.9 or newer works).
 
 ```bash
 npm install      # once
 npm start        # builds, then serves a preview at http://localhost:8080/VSR-Website/
 ```
+
+## Tests and checks
+
+Every pull request and every push to a branch other than `main` runs the **Checks** workflow
+(`.github/workflows/ci.yml`, read-only). A green tick means all of this passed; a red cross means
+something failed — open **Details** to see what.
+
+| Check | What it proves | Run it yourself |
+|---|---|---|
+| Unit tests | the text-file reader and the safe-HTML helpers (`esc`, `rich`, `safeUrl`) behave, including attack strings | `npm test` |
+| Browser tests | every page opens with zero errors on a computer and a phone, dark and light; menus, theme switch, profile dialog, works without JavaScript, works offline; short intros are not justified; the locked animations take the right path | `npm run build`, then `npm run test:e2e` |
+| npm audit | no known security problems in the libraries the site is built with | `npm audit --omit=dev` |
+| gitleaks | no password, key or token anywhere in the history | see `docs/SECURITY.md` |
+
+The browser tests need Playwright's Chromium once: `npx playwright install chromium`.
+Speed is measured with `node scripts/measure.mjs <site address>`; the numbers to beat are in
+[`docs/BASELINE.md`](docs/BASELINE.md). Security rules and the owner's checklist are in
+[`docs/SECURITY.md`](docs/SECURITY.md).
 
 ## How it works
 
@@ -78,7 +96,12 @@ src/         design: css/style.css, js/app.js (navigation & interactions),
 scripts/     build.mjs turns all of the above into the finished site in _site/
              lib/diagrams.mjs draws the animated research diagrams
              update-publications.mjs brings in new papers from the IISER TVM page
+             measure.mjs measures page speed (first byte, LCP, load, JavaScript size)
+tests/       unit/ (node --test) and e2e/ (Playwright browser tests)
+docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to beat)
 .github/workflows/deploy.yml   builds and publishes on every push to main, checks IISER 4× a day
+.github/workflows/ci.yml       tests every change before it reaches main (read-only)
+.github/dependabot.yml         proposes tool updates once a month
 ```
 
 The build optimises every photo automatically (any size from a phone is fine), counts

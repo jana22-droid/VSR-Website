@@ -8,14 +8,19 @@
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
     "start": "node scripts/build.mjs && node scripts/serve.mjs",
-    "update-publications": "node scripts/update-publications.mjs"
+    "update-publications": "node scripts/update-publications.mjs",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "playwright test"
   },
   "engines": {
     "node": ">=18"
   },
   "optionalDependencies": {
-    "sharp": "0.33.5",
     "esbuild": "0.28.2",
+    "sharp": "0.35.6",
     "subset-font": "2.9.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
   }
 }

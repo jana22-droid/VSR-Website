@@ -1,0 +1,29 @@
+# Dependabot: once a month, GitHub checks for newer versions of the tools this site uses
+# and opens a pull request for each group. The "Checks" workflow tests every such pull
+# request; nothing is merged without the owner's OK.
+# Security fixes come sooner: they arrive as soon as GitHub knows about a problem
+# (this needs "Dependabot alerts" and "Dependabot security updates" switched on in
+# Settings → Advanced Security, see docs/SECURITY.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      build-and-test-tools:
+        patterns: ['*']
+    commit-message:
+      prefix: 'Update'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ['*']
+    commit-message:
+      prefix: 'Update'

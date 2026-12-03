@@ -946,6 +946,9 @@ picture[data-defer] img { color: transparent; }
   .hero-lead, .theme-text p, .prose, .pi-spot-bio, .profile-about, .facility-text p, .join p, .net-info p, .block-lead, .lead {
     text-align: justify; text-justify: inter-word; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 7 3 3;
   }
+  /* one or two lines (marked "ragged" by the build, see render.mjs) and the small labels above headings: left-aligned
+     like on phones, so no stretched gaps */
+  p.ragged, p.eyebrow { text-align: start; -webkit-hyphens: manual; hyphens: manual; }
 }
 
 /* ---- the 3D molecule on computers and tablets, not on phones (same rule in app.js, which then does not download it).

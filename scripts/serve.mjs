@@ -23,7 +23,7 @@ http.createServer((req, res) => {
   if (url === '/' && PREFIX !== '/') { res.writeHead(302, { Location: PREFIX }); return res.end(); }
   if (!url.startsWith(PREFIX)) { res.writeHead(404); return res.end('Not found'); }
   let file = path.join(ROOT, url.slice(PREFIX.length));
-  if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
+  if (file !== ROOT && !file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end(); }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
     if (!url.endsWith('/')) { res.writeHead(301, { Location: url + '/' }); return res.end(); }
     file = path.join(file, 'index.html');
