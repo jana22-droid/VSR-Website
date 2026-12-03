@@ -1,0 +1,153 @@
+// Header check (build context F1, Stage 1): asks a running copy of the Cloudflare site for its pages, files and
+// /api/ addresses and checks every security and caching header. Prints one line per check and ends with
+// "All N checks passed" or the list of what is wrong (exit code 1).
+//
+//   npx wrangler dev                                       (the Cloudflare copy on this computer), then:
+//   node scripts/check-headers.mjs http://127.0.0.1:8787/
+//   node scripts/check-headers.mjs https://vsr-lab.<account>.workers.dev/
+//
+// The site must be at the root of the address (as on Cloudflare), not in a folder as on GitHub Pages.
+// Addresses on workers.dev (the test site and previews) must carry "X-Robots-Tag: noindex"; any other address
+// must not (it would hide the real site from search engines).
+import { inlineHashes, securityHeaders, YEAR } from './lib/headers.mjs';
+
+const base = process.argv.slice(2).find((a) => /^https?:\/\//.test(a));
+if (!base || !base.endsWith('/')) {
+  console.error('Usage: node scripts/check-headers.mjs <site address ending in />');
+  process.exit(2);
+}
+const testSite = new URL(base).hostname.endsWith('.workers.dev');
+const ROUTES = ['', 'research/', 'funding/', 'people/', 'pi/', 'alumni/', 'publications/', 'collaborators/', 'gallery/', 'news/', 'contact/'];
+const SECURITY = securityHeaders('');
+delete SECURITY['Content-Security-Policy-Report-Only']; // checked on its own below
+const HTML_CACHE = 'public, max-age=0, must-revalidate';
+
+const problems = [];
+let checks = 0;
+const check = (ok, what) => {
+  checks++;
+  if (!ok) problems.push(what);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
+};
+
+async function get(path, init = {}) {
+  const url = new URL(path, base).href;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, { redirect: 'manual', ...init, headers: { 'User-Agent': 'vsr-header-check', ...init.headers } });
+      return { url, res, text: init.method === 'HEAD' ? '' : await res.text() };
+    } catch (e) {
+      if (attempt >= 3) throw new Error(`could not reach ${url}: ${e.cause?.code || e.cause?.message || e.message}`);
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+  }
+}
+
+const h = (res, name) => res.headers.get(name);
+
+/** The security headers every answer from the files must carry, the report-only policy, and noindex where due. */
+function securityOf(label, res) {
+  const wrong = Object.entries(SECURITY).filter(([k, v]) => h(res, k) !== v).map(([k]) => k);
+  check(!wrong.length, `${label}: security headers${wrong.length ? ` (missing or different: ${wrong.join(', ')})` : ''}`);
+  check(!h(res, 'Content-Security-Policy'), `${label}: the policy is still "report only" (no enforcing policy yet)`);
+  const robots = h(res, 'X-Robots-Tag');
+  check(testSite ? robots === 'noindex' : !robots, `${label}: ${testSite ? 'kept out of search engines (X-Robots-Tag: noindex)' : 'visible to search engines (no X-Robots-Tag)'}`);
+}
+
+/** A page: 200, HTML, checked with the server each time, security headers, and a policy that allows its inline code. */
+async function page(path) {
+  const { res, text } = await get(path);
+  const label = `page /${path}`;
+  check(res.status === 200, `${label}: opens (status ${res.status})`);
+  check(/^text\/html/.test(h(res, 'Content-Type') || ''), `${label}: is HTML`);
+  check(h(res, 'Cache-Control') === HTML_CACHE, `${label}: browsers check for a new version every time (${h(res, 'Cache-Control')})`);
+  securityOf(label, res);
+  const csp = h(res, 'Content-Security-Policy-Report-Only') || '';
+  const { scripts, styles } = inlineHashes([text]);
+  const missing = [...scripts, ...styles].filter((x) => !csp.includes(x));
+  check(csp && !missing.length, `${label}: the policy allows each of its ${scripts.length + styles.length} inline scripts and styles, and nothing else inline${missing.length ? ` (missing ${missing.join(' ')})` : ''}`);
+  return text;
+}
+
+/** A fingerprinted file: 200, the right type, kept for a year. */
+async function fixedFile(path, type) {
+  const { res } = await get(path);
+  const label = `file /${path.split('?')[0]}`;
+  check(res.status === 200, `${label}: opens (status ${res.status})`);
+  check(type.test(h(res, 'Content-Type') || ''), `${label}: type ${h(res, 'Content-Type')}`);
+  check(h(res, 'Cache-Control') === YEAR, `${label}: kept for a year (${h(res, 'Cache-Control')})`);
+  check(h(res, 'X-Content-Type-Options') === 'nosniff', `${label}: nosniff`);
+}
+
+try {
+  // is the site there at all?
+  const first = await get('');
+  if (first.res.status !== 200) throw new Error(`the home page did not open at ${base} (status ${first.res.status}): is the site running at this address?`);
+
+  // every page, and the files the home page uses
+  const home = await page('');
+  for (const r of ROUTES.slice(1)) await page(r);
+  const attr = (re) => [...home.matchAll(re)].map((m) => m[1]);
+  const css = attr(/<link rel="stylesheet" href="([^"]+)"/g);
+  const js = attr(/<script type="module" src="([^"]+)"/g);
+  const fonts = attr(/<link rel="preload" href="([^"]+\.woff2)"/g);
+  const part = attr(/data-part="(parts\/[^"]+)"/g)[0];
+  const img = attr(/<img[^>]+?src="(img\/[^"]+)"/g)[0];
+  check(css.length === 1 && js.length === 1 && fonts.length >= 1 && img, 'home page names its style sheet, script, fonts and pictures');
+  for (const f of css) await fixedFile(f, /^text\/css/);
+  for (const f of fonts) await fixedFile(f, /^font\/woff2/);
+  for (const f of js) {
+    await fixedFile(f, /javascript/);
+    // the scripts the main script loads later (3D molecule, diagram)
+    const { text } = await get(f);
+    for (const [, lazy] of text.matchAll(/import\("\.\/([\w.-]+\.js)"\)/g)) await fixedFile(`js/${lazy}`, /javascript/);
+  }
+  if (img) await fixedFile(img, /^image\//);
+
+  // page parts (fetched in the background) and the offline helper: always checked with the server
+  if (part) {
+    const { res } = await get(part);
+    check(res.status === 200 && h(res, 'Cache-Control') === HTML_CACHE, `page part /${part.split('?')[0]}: opens and is checked with the server every time`);
+  } else check(false, 'home page names its page parts');
+  {
+    const { res } = await get('sw.js');
+    check(res.status === 200 && h(res, 'Cache-Control') === HTML_CACHE, `offline helper /sw.js: opens and is never kept for long (${h(res, 'Cache-Control')})`);
+  }
+
+  // an unknown address: the "not found" page, with every security header
+  {
+    const { res, text } = await get('no-such-page/');
+    check(res.status === 404 && /Lost in an excited state/.test(text), `unknown address: the "not found" page with status 404 (status ${res.status})`);
+    securityOf('unknown address', res);
+  }
+  // a folder without the final slash moves to the address with it
+  {
+    const { res } = await get('people');
+    check([301, 307, 308].includes(res.status) && /\/people\/$/.test(h(res, 'Location') || ''), `/people moves to /people/ (status ${res.status})`);
+  }
+  // the header rules file itself is never served
+  {
+    const { res } = await get('_headers');
+    check(res.status === 404, `/_headers is not served (status ${res.status})`);
+  }
+  // signed-in pages (later stages) are never stored and pass no address on
+  {
+    const { res } = await get('profile/');
+    check(h(res, 'Cache-Control') === 'no-store' && h(res, 'Referrer-Policy') === 'no-referrer', `/profile/: never stored, no referrer (${h(res, 'Cache-Control')}; ${h(res, 'Referrer-Policy')})`);
+  }
+  // the gatekeeper: every /api/ address answers "not found" as JSON, never stored, with the security headers
+  for (const [path, method] of [['api/anything', 'GET'], ['api/x', 'POST']]) {
+    const { res, text } = await get(path, { method });
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* not JSON */ }
+    check(res.status === 404 && body?.error === 'not_found', `${method} /${path}: the gatekeeper answers "not found" as JSON (status ${res.status})`);
+    check(h(res, 'Cache-Control') === 'no-store', `${method} /${path}: never stored (${h(res, 'Cache-Control')})`);
+    const wrong = Object.entries(SECURITY).filter(([k, v]) => h(res, k) !== v).map(([k]) => k);
+    check(!wrong.length && /default-src 'none'/.test(h(res, 'Content-Security-Policy') || ''), `${method} /${path}: security headers${wrong.length ? ` (missing or different: ${wrong.join(', ')})` : ''}`);
+  }
+} catch (e) {
+  check(false, e.message);
+}
+
+console.log(problems.length ? `\n${problems.length} of ${checks} checks FAILED:\n  - ${problems.join('\n  - ')}` : `\nAll ${checks} checks passed (${base}).`);
+process.exit(problems.length ? 1 : 0);
