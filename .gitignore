@@ -4,3 +4,16 @@ _site/
 .DS_Store
 Thumbs.db
 *.log
+
+# end-to-end test results
+test-results/
+playwright-report/
+
+# local secrets: never commit (see docs/SECURITY.md)
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+supabase/.env.local
+supabase/.temp/
+!.env.example
