@@ -26,7 +26,17 @@ export const ROUTES = {
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const rich = (s) => esc(s).replace(/&lt;(\/?)(i|b|em|strong|sub|sup)&gt;/gi, '<$1$2>');
 export const plain = (s) => String(s ?? '').replace(/<[^>]+>/g, '');
-const paras = (s) => String(s || '').split(/\n{2,}/).map((p) => `<p>${rich(p.trim())}</p>`).join('');
+
+// Justified text needs three lines or more: in a paragraph of one or two lines the gaps of the first line stretch.
+// LINE is the most characters one line of each kind of paragraph holds on a computer (its widest layout, measured
+// with the site's own text). A text that two such lines can hold is marked "ragged" and stays left-aligned
+// (end of style.css). tests/e2e/layout.spec.js checks every paragraph of the site from 900 to 2560 px wide.
+export const LINE = { lead: 78, block: 78, hero: 88, spot: 113, join: 71, theme: 90, facility: 84, prose: 88, about: 64, net: 71 };
+export const textLength = (html) => plain(html).replace(/&(#\d+|[a-z]+);/gi, '_').replace(/­/g, '').replace(/\s+/g, ' ').trim().length;
+export const ragged = (html, kind) => (textLength(html) <= 2 * LINE[kind] ? 'ragged' : '');
+const cls = (...names) => { const s = names.filter(Boolean).join(' '); return s ? ` class="${s}"` : ''; };
+const blockLead = (html) => `<p${cls('block-lead', ragged(html, 'block'))}>${html}</p>`;
+const paras = (s, kind) => String(s || '').split(/\n{2,}/).map((p) => `<p${kind ? cls(ragged(rich(p.trim()), kind)) : ''}>${rich(p.trim())}</p>`).join('');
 
 export function safeUrl(u) {
   const s = String(u || '').trim();
@@ -63,7 +73,7 @@ function pageHead(eyebrow, title, lead, extra = '') {
   return `<header class="page-head reveal">
   <p class="eyebrow">${eyebrow}</p>
   <h1 class="page-title" data-page-title>${title}</h1>
-  ${lead ? `<p class="lead">${lead}</p>` : ''}${extra}
+  ${lead ? `<p${cls('lead', ragged(lead, 'lead'))}>${lead}</p>` : ''}${extra}
 </header>`;
 }
 
@@ -285,7 +295,7 @@ function pageHome(d) {
     <div class="hero-copy">
       <p class="eyebrow hero-eyebrow">${esc(L.group)}, ${esc(L.institute)}</p>
       <h1 class="hero-title">${headline}</h1>
-      <p class="hero-lead">${softHyphens(rich(L.intro))}</p>
+      <p${cls('hero-lead', ragged(rich(L.intro), 'hero'))}>${softHyphens(rich(L.intro))}</p>
       <div class="hero-cta">
         <a class="btn btn-primary" ${link('research')}>Explore our research ${icon('arrow')}</a>
         <a class="btn btn-ghost" ${link('people')}>Meet the team</a>
@@ -313,7 +323,7 @@ function pageHome(d) {
   <div class="block-head reveal">
     <p class="eyebrow">Research at a glance</p>
     <h2 id="h-glance" class="block-title">What happens in the <span class="grad-text">first trillionth</span> of a second?</h2>
-    <p class="block-lead">${rich(d.descriptions.research)}</p>
+    ${blockLead(rich(d.descriptions.research))}
   </div>
   <div class="glance">
     ${d.research.map((t, i) => `<a class="glance-card spot reveal" style="--i:${i}" href="research/#theme-${i + 1}" data-link draggable="false">
@@ -329,7 +339,7 @@ function pageHome(d) {
   <div class="block-head reveal">
     <p class="eyebrow">Excited states, explained</p>
     <h2 id="h-jab" class="block-title">The life of a molecule after it absorbs light</h2>
-    <p class="block-lead">Tap a step to see where the energy goes. These are the processes our simulations follow, one femtosecond at a time.</p>
+    ${blockLead('Tap a step to see where the energy goes. These are the processes our simulations follow, one femtosecond at a time.')}
   </div>
   <div class="jab reveal" data-jablonski>
     <div class="jab-figure" data-jab-figure></div>
@@ -349,7 +359,7 @@ ${covers.length ? `<section class="block covers-block" aria-labelledby="h-covers
   <div class="container"><div class="block-head reveal">
     <p class="eyebrow">On the cover</p>
     <h2 id="h-covers" class="block-title">${covers.length} journal covers and counting</h2>
-    <p class="block-lead">Cover and supplementary cover art featuring the group's work. Tap a cover to view it.</p>
+    ${blockLead('Cover and supplementary cover art featuring the group\'s work. Tap a cover to view it.')}
   </div></div>
   <div class="marquee" data-marquee data-hscroll>
     <div class="marquee-track">
@@ -398,7 +408,7 @@ ${covers.length ? `<section class="block covers-block" aria-labelledby="h-covers
       <p class="eyebrow">Principal Investigator</p>
       <h2 id="h-pi" class="block-title">${esc(d.pi.name)}</h2>
       <p class="pi-spot-role">${esc(d.pi.title)} · ${esc(d.pi.department)}</p>
-      <p class="pi-spot-bio">${rich(firstSentences(d.pi.bio, 2))}</p>
+      <p${cls('pi-spot-bio', ragged(rich(firstSentences(d.pi.bio, 2)), 'spot'))}>${rich(firstSentences(d.pi.bio, 2))}</p>
       <div class="btn-row">
         <a class="btn btn-primary" ${link('pi')}>Full profile ${icon('arrow')}</a>
         <a class="btn btn-ghost" href="mailto:${esc(d.pi.email)}">${icon('mail')} Email</a>
@@ -437,7 +447,7 @@ function joinCard(d) {
     <div class="join-body">
       <p class="eyebrow">Join us</p>
       <h2 class="block-title">Curious how molecules behave in their first femtoseconds?</h2>
-      <p>${esc(d.lab.join)}</p>
+      <p${cls(ragged(esc(d.lab.join), 'join'))}>${esc(d.lab.join)}</p>
       <div class="btn-row">
         <a class="btn btn-light" href="mailto:${esc(d.lab.email)}?subject=${encodeURIComponent('Joining the VSR group')}">${icon('mail')} ${esc(d.lab.email)}</a>
         <a class="btn btn-ghost-light" ${link('research')}>See our research</a>
@@ -481,7 +491,7 @@ function pageResearch(d) {
       <div class="theme-text">
         <span class="theme-num">0${i + 1}</span>
         <h2 class="theme-title">${rich(t.title)}</h2>
-        ${paras(t.text)}
+        ${paras(t.text, 'theme')}
         ${t.tags.length ? `<ul class="tags">${t.tags.map((g) => `<li>${rich(g)}</li>`).join('')}</ul>` : ''}
       </div>
       ${t.figure ? `<figure class="theme-fig" data-dia>
@@ -498,7 +508,7 @@ function pageResearch(d) {
     <div class="block-head reveal">
       <p class="eyebrow">Timescales</p>
       <h2 id="h-time" class="block-title">From femtoseconds to seconds</h2>
-      <p class="block-lead">Photophysical events span seventeen orders of magnitude in time. Hover or tap a band to explore.</p>
+      ${blockLead('Photophysical events span seventeen orders of magnitude in time. Hover or tap a band to explore.')}
     </div>
     <div class="timescale reveal" data-timescale>
       <div class="ts-axis">${Array.from({ length: 18 }, (_, k) => { const e = k - 15; return `<span style="--k:${k}">10<sup>${e < 0 ? '−' + -e : e}</sup> s</span>`; }).filter((_, k) => k % 3 === 0 || k === 17).join('')}</div>
@@ -558,7 +568,7 @@ function pageFunding(d) {
   ${F.facilities.map((f) => `<section class="block-tight facility reveal" aria-label="${esc(f.title)}">
     <div class="facility-text">
       <h2 class="section-h">${icon('server')} ${rich(f.title)}</h2>
-      ${paras(f.text)}
+      ${paras(f.text, 'facility')}
     </div>
     ${f.image ? `<button type="button" class="facility-img"${lightboxAttrs(f.image, f.title)} data-group="facility">${pic(f.image, { alt: f.title, sizes: '(min-width: 900px) 480px, 92vw' })}</button>` : ''}
   </section>`).join('\n')}
@@ -599,7 +609,7 @@ function memberTemplate(m) {
   <div class="profile-info">
     <p class="eyebrow">${esc(m.role)}</p>
     <h2 class="profile-name">${esc(m.name)}</h2>
-    ${m.about ? `<div class="profile-about">${paras(m.about)}</div>` : ''}
+    ${m.about ? `<div class="profile-about">${paras(m.about, 'about')}</div>` : ''}
     ${rows.length ? `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
     ${m.awards.length ? `<ul class="award-list">${m.awards.map((a) => `<li>${icon('award')}<span>${rich(a)}</span></li>`).join('')}</ul>` : ''}
     <div class="btn-row">
@@ -676,7 +686,7 @@ function pagePI(d) {
   </div>
   <section class="block-tight reveal">
     <h2 class="section-h">${icon('quote')} Biography</h2>
-    <div class="prose">${paras(P.bio)}</div>
+    <div class="prose">${paras(P.bio, 'prose')}</div>
     ${P.interests.length ? `<ul class="tags tags-lg">${P.interests.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>` : ''}
   </section>
   <div class="cards-2 pi-columns">
@@ -836,6 +846,12 @@ function pubItem(p, d) {
 }
 
 // COLLABORATORS --------------------------------------------------------------
+// a collaborator's line in the network panel: joint papers and the latest one
+function netLine(c) {
+  const html = c.count ? `<b>${c.count}</b> joint ${c.count === 1 ? 'publication' : 'publications'}${c.papers[0] ? ` · latest: <i>${rich(c.papers[0].title)}</i> (${esc(c.papers[0].year)})` : ''}` : 'Ongoing collaboration';
+  return `<p${cls(ragged(html, 'net'))}>${html}</p>`;
+}
+
 function pageCollaborators(d) {
   const C = d.collaborators;
   return section('collaborators', `
@@ -866,7 +882,7 @@ function pageCollaborators(d) {
       </details>` : `<p class="muted collab-papers-none">Ongoing collaboration</p>`}
     </article>`).join('\n    ')}
   </div>
-  <template data-net-templates>${C.map((c, i) => `<div data-net-tpl="${i}"><p class="eyebrow">${esc(c.affiliation)}</p><h3>${esc(c.name)}</h3><p>${c.count ? `<b>${c.count}</b> joint ${c.count === 1 ? 'publication' : 'publications'}${c.papers[0] ? ` · latest: <i>${rich(c.papers[0].title)}</i> (${esc(c.papers[0].year)})` : ''}` : 'Ongoing collaboration'}</p><a class="link" href="collaborators/#collab-${i}" data-link data-scroll-to="collab-${i}">Details ${icon('arrow')}</a></div>`).join('')}</template>
+  <template data-net-templates>${C.map((c, i) => `<div data-net-tpl="${i}"><p class="eyebrow">${esc(c.affiliation)}</p><h3>${esc(c.name)}</h3>${netLine(c)}<a class="link" href="collaborators/#collab-${i}" data-link data-scroll-to="collab-${i}">Details ${icon('arrow')}</a></div>`).join('')}</template>
 </div>`);
 }
 

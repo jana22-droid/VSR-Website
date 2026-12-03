@@ -621,7 +621,7 @@ picture[data-defer] img { color: transparent; }
 /* profile sheet */
 .profile { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; }
 .profile-scrim, .sheet-scrim { position: absolute; inset: 0; background: rgba(3, 5, 15, .62); animation: fade .3s var(--ease) both; } /* no blur: blurring the whole page every frame made panels stutter as they opened */
-.profile-panel { position: relative; width: min(940px, 94vw); max-height: 90vh; overflow: auto; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--surface-solid) 90%, transparent); border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge); box-shadow: var(--glass-hi), 0 50px 100px -40px rgba(0, 0, 0, .7); animation: pop .5s var(--ease-out) both; overscroll-behavior: contain; }
+.profile-panel { position: relative; width: min(940px, 94vw); max-height: 90vh; overflow: auto; border-radius: var(--radius-lg); background: var(--surface-solid); /* solid: the cards and photos behind must not show through the text */ border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge); box-shadow: var(--glass-hi), 0 50px 100px -40px rgba(0, 0, 0, .7); animation: pop .5s var(--ease-out) both; overscroll-behavior: contain; }
 .profile-body { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
 .profile-photo { background: var(--bg-2); display: grid; place-items: center; padding: 18px; }
 .profile-photo picture { width: 100%; }
@@ -946,6 +946,9 @@ picture[data-defer] img { color: transparent; }
   .hero-lead, .theme-text p, .prose, .pi-spot-bio, .profile-about, .facility-text p, .join p, .net-info p, .block-lead, .lead {
     text-align: justify; text-justify: inter-word; -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 7 3 3;
   }
+  /* one or two lines (marked "ragged" by the build, see render.mjs) and the small labels above headings: left-aligned
+     like on phones, so no stretched gaps */
+  p.ragged, p.eyebrow { text-align: start; -webkit-hyphens: manual; hyphens: manual; }
 }
 
 /* ---- the 3D molecule on computers and tablets, not on phones (same rule in app.js, which then does not download it).
