@@ -2,7 +2,7 @@
 
 Measured in Stage 0 (3 December 2026) on the live GitHub Pages site,
 https://jana22-droid.github.io/VSR-Website/ (main at `c87107d`). Later stages compare against these numbers
-(build context D15 and E3). Stage 0 itself changes no JavaScript; its only visible changes are the A4 fixes.
+(build context D15 and E3). Stage 0 itself changes no JavaScript; its only visible change is the A4 short-intro fix.
 
 **Where it was measured:** a cloud machine near Washington DC, USA (GitHub's cache server answering was
 "IAD"). These numbers are a fair *before/after* yardstick when the next stage is measured from the same kind of
