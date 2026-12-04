@@ -210,5 +210,5 @@ jobs:
         run: |
           case "$URL" in https://*) ;; *) echo "::error::Cloudflare gave no address for the test site"; exit 1 ;; esac
           URL="${URL%/}/"
-          for i in $(seq 1 30); do curl -sf -o /dev/null "$URL" && break; sleep 2; done
+          for i in $(seq 1 60); do curl -sf -o /dev/null "$URL" && break; sleep 5; done   # up to 5 minutes for a new address
           node scripts/check-headers.mjs "$URL"

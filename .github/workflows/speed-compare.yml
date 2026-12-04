@@ -48,7 +48,8 @@ jobs:
           if [ -n "$GIVEN" ]; then
             url="$GIVEN"
           elif [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
-            sub=$(curl -sSf -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/subdomain" | jq -r '.result.subdomain // empty')
+            sub=$(curl -sSf --retry 3 -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/subdomain" | jq -r '.result.subdomain // empty') \
+              || { echo "::error title=Cloudflare refused the key::Could not look up the workers.dev name (docs/CLOUDFLARE.md, section 5)"; exit 1; }
             [ -n "$sub" ] || { echo "::error::Cloudflare has no workers.dev subdomain for this account yet (docs/CLOUDFLARE.md, step B)"; exit 1; }
             url="https://vsr-lab.$sub.workers.dev/"
           else
