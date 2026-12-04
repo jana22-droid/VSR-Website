@@ -6,7 +6,7 @@ School of Chemistry, IISER Thiruvananthapuram.
 **Live site:** https://jana22-droid.github.io/VSR-Website/ (after the one-time setup below)
 
 **Cloudflare test site** (same files, hidden from search engines; becomes the real site at the launch):
-`https://vsr-lab.<account>.workers.dev/`, see [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)
+https://vsr-lab.vsrgroup.workers.dev/ (once the first preview has created it), see [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)
 
 * Instant page switching (all pages are pre-loaded; no waiting between pages)
 * Animated 3D nanohoop molecule you can spin and fire photons at (on computers and tablets; phones get a lighter page without it), interactive Jablonski (excitation-level) diagram, timescale explorer

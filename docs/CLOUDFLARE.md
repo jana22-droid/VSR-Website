@@ -7,10 +7,10 @@ Stage 1 of the build (build context, Part E). Last updated: 4 December 2026.
 * **The same website, served by Cloudflare as well.** Every time `main` changes, GitHub builds the site once and
   publishes exactly the same files to two places:
   * **GitHub Pages**: https://jana22-droid.github.io/VSR-Website/, still the real address;
-  * **the Cloudflare test site**: `https://vsr-lab.<your-name>.workers.dev/`, hidden from search engines.
+  * **the Cloudflare test site**: https://vsr-lab.vsrgroup.workers.dev/, hidden from search engines.
 * **The real address moves to Cloudflare only at the launch**, on the lab's own domain, and only if Cloudflare is
   at least as fast (build context E3 and E4). Until then nothing changes for visitors.
-* **Every pull request gets its own preview address** (`https://pr-<number>-vsr-lab.<your-name>.workers.dev/`),
+* **Every pull request gets its own preview address** (`https://pr-<number>-vsr-lab.vsrgroup.workers.dev/`),
   written on the pull request, so a change can be seen exactly as Cloudflare will serve it before saying yes.
 * **Security and caching headers** come with every page and file on Cloudflare (docs/SECURITY.md, sections 2 and 7).
   GitHub Pages cannot send them, which is one reason for the move.

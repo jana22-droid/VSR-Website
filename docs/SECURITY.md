@@ -21,7 +21,7 @@ A *secret* is any password, key or token. The rules:
 ## 2. What protects the site today (Stage 1)
 
 The site is still a static site with no logins, no database and no forms. GitHub Pages is still the real address;
-since Stage 1 the same build is also served by Cloudflare at the test site (`vsr-lab.<account>.workers.dev`), and
+since Stage 1 the same build is also served by Cloudflare at the test site (`vsr-lab.vsrgroup.workers.dev`), and
 the protections marked "Cloudflare" only exist there (GitHub Pages cannot send its own headers). The test site
 becomes the real site at the launch. What is in place:
 
@@ -89,7 +89,7 @@ in the "Expires" column when he creates the key.
 
 | Secret | Lives only in | Used for | Created in | Expires |
 |---|---|---|---|---|
-| Cloudflare deploy token (`CLOUDFLARE_API_TOKEN`; permission: Account → Workers Scripts → Edit, nothing else) | GitHub Actions secret, `production` environment | publishing the test site and previews; looking up the test site's address for the speed check | Stage 1 | (one year from creation is recommended) |
+| Cloudflare deploy token (`CLOUDFLARE_API_TOKEN`; permission: Account → Workers Scripts → Edit, nothing else) | GitHub Actions secret, `production` environment | publishing the test site and previews; looking up the test site's address for the speed check | Stage 1 | 4 December 2027 (made 4 December 2026, valid one year) |
 | Cloudflare account ID (`CLOUDFLARE_ACCOUNT_ID`; not secret, kept next to the token) | same | telling Cloudflare which account to publish to | Stage 1 | never |
 | Supabase secret key (`sb_secret_…`) | Supabase Edge Function secrets | privileged database work in server functions | Stage 3 | |
 | Supabase publishable key (`sb_publishable_…`) | gatekeeper (Worker) settings; never in the browser | the gatekeeper talking to Supabase | Stage 3 | |

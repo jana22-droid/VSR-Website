@@ -117,7 +117,7 @@ be no more than 5 % or 20 ms slower anywhere, which covers run-to-run noise).
 
 ```bash
 node scripts/measure.mjs https://jana22-droid.github.io/VSR-Website/ --out github-pages.json
-node scripts/measure.mjs https://vsr-lab.<account>.workers.dev/ --out cloudflare.json
+node scripts/measure.mjs https://vsr-lab.vsrgroup.workers.dev/ --out cloudflare.json
 node scripts/compare-speed.mjs github-pages.json cloudflare.json
 ```
 
