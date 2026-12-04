@@ -137,8 +137,7 @@ jobs:
         env:
           URL: ${{ steps.url.outputs.url }}
         run: |
-          for i in $(seq 1 60); do curl -sf -o /dev/null "$URL" && break; sleep 5; done   # up to 5 minutes for a new address
-          node scripts/check-headers.mjs "$URL"
+          node scripts/check-headers.mjs "$URL" --wait 300   # a new site can take a minute to reach every Cloudflare server
 
       - name: Write the address on the pull request
         if: steps.url.outputs.url

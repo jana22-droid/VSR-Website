@@ -4,8 +4,10 @@
 //
 //   npx wrangler dev                                       (the Cloudflare copy on this computer), then:
 //   node scripts/check-headers.mjs http://127.0.0.1:8787/
-//   node scripts/check-headers.mjs https://vsr-lab.<account>.workers.dev/
+//   node scripts/check-headers.mjs https://vsr-lab.<account>.workers.dev/ --wait 300
 //
+// --wait N: first wait (up to N seconds) until every page answers, three rounds in a row. A site that Cloudflare
+// has only just published can answer "nothing here yet" from some of its servers for the first minute or so.
 // The site must be at the root of the address (as on Cloudflare), not in a folder as on GitHub Pages.
 // On a real Cloudflare address (https://) it also checks the edge settings of the plan (E1): pages and scripts
 // arrive compressed, and HTTP/3 is offered. (The copy on this computer does neither, so it skips those.)
@@ -16,6 +18,12 @@ import { inlineHashes, securityHeaders, YEAR } from './lib/headers.mjs';
 const base = process.argv.slice(2).find((a) => /^https?:\/\//.test(a));
 if (!base || !base.endsWith('/')) {
   console.error('Usage: node scripts/check-headers.mjs <site address ending in />');
+  process.exit(2);
+}
+const waitAt = process.argv.indexOf('--wait');
+const WAIT = waitAt > 0 ? Number(process.argv[waitAt + 1]) : 0;
+if (!Number.isFinite(WAIT) || WAIT < 0) {
+  console.error('--wait needs a number of seconds');
   process.exit(2);
 }
 const testSite = new URL(base).hostname.endsWith('.workers.dev');
@@ -47,6 +55,26 @@ async function get(path, init = {}) {
 }
 
 const h = (res, name) => res.headers.get(name);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Waits until every page answers 200, three rounds in a row (a newly published site reaches all servers in steps). */
+async function settle(seconds) {
+  const until = Date.now() + seconds * 1000;
+  let rounds = 0;
+  for (;;) {
+    const statuses = await Promise.all(ROUTES.map(async (r) => {
+      try {
+        return (await fetch(new URL(r, base), { redirect: 'manual', headers: { 'User-Agent': 'vsr-header-check' } })).status;
+      } catch {
+        return 0;
+      }
+    }));
+    rounds = statuses.every((x) => x === 200) ? rounds + 1 : 0;
+    if (rounds >= 3) return console.log(`Every page answers (checked three times in a row). Checking the headers now.\n`);
+    if (Date.now() > until) return console.log(`Not every page answered within ${seconds} s (last answers: ${statuses.join(' ')}). Checking anyway.\n`);
+    await pause(rounds ? 2000 : 10000);
+  }
+}
 
 /** The security headers every answer from the files must carry, the report-only policy, and noindex where due. */
 function securityOf(label, res) {
@@ -83,6 +111,7 @@ async function fixedFile(path, type) {
 }
 
 try {
+  if (WAIT) await settle(WAIT);
   // is the site there at all?
   const first = await get('');
   if (first.res.status !== 200) throw new Error(`the home page did not open at ${base} (status ${first.res.status}): is the site running at this address?`);
@@ -100,7 +129,7 @@ try {
   for (const f of css) await fixedFile(f, /^text\/css/);
   for (const f of fonts) await fixedFile(f, /^font\/woff2/);
   if (edge) {
-    for (const f of ['', js[0]]) {
+    for (const f of ['', ...js.slice(0, 1)]) {
       const { res } = await get(f, { headers: { 'Accept-Encoding': 'br, gzip' } });
       check(/^(br|gzip|zstd)$/.test(h(res, 'Content-Encoding') || ''), `/${f}: arrives compressed (${h(res, 'Content-Encoding') || 'not compressed'})`);
     }
