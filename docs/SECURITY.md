@@ -59,7 +59,7 @@ becomes the real site at the launch. What is in place:
 | Browser tests (`npm run test:e2e`) | same | a page shows an error, breaks a layout rule, or a locked animation takes the wrong path |
 | `npm audit --omit=dev --audit-level=high` | same, and every Monday | a library used to build the site has a known high or critical problem |
 | gitleaks (whole history) | same, and every Monday | anything that looks like a password, key or token is found in any commit |
-| Header check (`scripts/check-headers.mjs`, 121 checks) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
+| Header check (`scripts/check-headers.mjs`: 122 checks on a local copy, 125 on Cloudflare itself) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
 | Browser tests on the Cloudflare copy | every pull request and branch push | anything above, or anything the security policy would block (Chrome only notes such things quietly, so the tests listen for them) |
 
 To run gitleaks on your own computer: download it from https://github.com/gitleaks/gitleaks/releases,

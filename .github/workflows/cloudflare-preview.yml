@@ -137,7 +137,7 @@ jobs:
         env:
           URL: ${{ steps.url.outputs.url }}
         run: |
-          node scripts/check-headers.mjs "$URL" --wait 300   # a new site can take a minute to reach every Cloudflare server
+          node scripts/check-headers.mjs "$URL" --wait 300   # first waits until every server sends this build (up to 5 minutes)
 
       - name: Write the address on the pull request
         if: steps.url.outputs.url

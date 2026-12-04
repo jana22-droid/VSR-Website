@@ -142,3 +142,21 @@ export function headersFile(csp) {
   if (long) throw new Error(`_headers has a line of ${long.length} characters; Cloudflare allows ${MAX_LINE}: ${long.slice(0, 80)}…`);
   return text;
 }
+
+/**
+ * The headers one rule of a _headers text sets ("/*", every file, unless another rule is named): the reverse of
+ * headersFile. The header check uses it to tell this build's answers from a previous version's.
+ */
+export function headersOfRule(text, rule = '/*') {
+  const set = {};
+  let inRule = false;
+  for (const line of text.split('\n')) {
+    if (!line.trim() || line.startsWith('#')) inRule = false;
+    else if (!/^\s/.test(line)) inRule = line.trim() === rule;
+    else if (inRule) {
+      const m = line.match(/^\s+([A-Za-z0-9-]+):\s*(.*)$/);
+      if (m) set[m[1]] = m[2].trim();
+    }
+  }
+  return set;
+}

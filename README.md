@@ -82,7 +82,7 @@ something failed — open **Details** to see what.
 | Browser tests | every page opens with zero errors on a computer and a phone, dark and light; menus, theme switch, profile dialog, works without JavaScript, works offline; short intros are not justified; the locked animations take the right path | `npm run build`, then `npm run test:e2e` |
 | npm audit | no known security problems in the libraries the site is built with | `npm audit --omit=dev` |
 | gitleaks | no password, key or token anywhere in the history | see `docs/SECURITY.md` |
-| Header check | on the Cloudflare copy, every page, file and `/api/` answer carries the security headers and the right caching, and the security policy allows exactly the inline code of each page (121 checks) | `npm run cloudflare`, then `npm run check-headers -- http://127.0.0.1:8787/` |
+| Header check | on the Cloudflare copy, every page, file and `/api/` answer carries the security headers and the right caching, and the security policy allows exactly the inline code of each page (122 checks on a local copy, 125 on Cloudflare itself) | `npm run cloudflare`, then `npm run check-headers -- http://127.0.0.1:8787/` |
 | Browser tests on the Cloudflare copy | all of the browser tests again, as Cloudflare serves the site, failing on anything the security policy would block | `npm run cloudflare`, then `E2E_BASE=http://127.0.0.1:8787/ npm run test:e2e` |
 
 The browser tests need Playwright's Chromium once: `npx playwright install chromium`.

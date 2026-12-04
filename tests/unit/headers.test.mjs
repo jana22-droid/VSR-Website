@@ -2,7 +2,7 @@
 // for Cloudflare. The live check of a running copy is scripts/check-headers.mjs. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cspHash, inlineHashes, contentSecurityPolicy, securityHeaders, headersFile, PERMISSIONS, IMMUTABLE, YEAR, MAX_LINE } from '../../scripts/lib/headers.mjs';
+import { cspHash, inlineHashes, contentSecurityPolicy, securityHeaders, headersFile, headersOfRule, PERMISSIONS, IMMUTABLE, YEAR, MAX_LINE } from '../../scripts/lib/headers.mjs';
 
 test('cspHash gives the SHA-256 form browsers expect', () => {
   // the well-known hash of empty text, and of a short script (checked against Chrome's own report)
@@ -99,6 +99,16 @@ test('the _headers file: security headers everywhere, a year only for fingerprin
   assert.deepEqual(rules['https://:worker.:account.workers.dev/*'], { 'X-Robots-Tag': 'noindex' });
   // each rule has at most one *, as Cloudflare requires
   for (const p of Object.keys(rules)) assert.ok((p.match(/\*/g) || []).length <= 1, p);
+});
+
+test('headersOfRule reads back exactly what headersFile wrote (the header check waits for these)', () => {
+  const csp = contentSecurityPolicy({ scripts: [cspHash('a()')], styles: [cspHash('b{}')] });
+  const text = headersFile(csp);
+  assert.deepEqual(headersOfRule(text), securityHeaders(csp));
+  assert.deepEqual(headersOfRule(text, '/profile/*'), { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  assert.deepEqual(headersOfRule(text, '/js/*'), { 'Cache-Control': YEAR });
+  assert.deepEqual(headersOfRule(text, '/nothing/*'), {});
+  assert.deepEqual(headersOfRule(''), {});
 });
 
 test('_headers refuses a line longer than Cloudflare reads, instead of publishing a broken policy', () => {

@@ -7,13 +7,19 @@
 //   node scripts/check-headers.mjs https://vsr-lab.<account>.workers.dev/ --wait 300
 //
 // --wait N: first wait (up to N seconds) until every page answers, three rounds in a row. A site that Cloudflare
-// has only just published can answer "nothing here yet" from some of its servers for the first minute or so.
+// has only just published can answer "nothing here yet" from some of its servers for the first minute or so, and
+// right after an update some servers still answer with the previous version for a few seconds (seen on
+// 4 December 2026: two pages had the old headers 8 seconds after the upload). So when the build is on this computer
+// (_site/_headers), the wait also lasts until every page, the "not found" page and /api/ send exactly this build's
+// headers. The wait only decides when to start: the checks after it are the same, and if the new headers never
+// arrive, they fail.
 // The site must be at the root of the address (as on Cloudflare), not in a folder as on GitHub Pages.
 // On a real Cloudflare address (https://) it also checks the edge settings of the plan (E1): pages and scripts
 // arrive compressed, and HTTP/3 is offered. (The copy on this computer does neither, so it skips those.)
 // Addresses on workers.dev (the test site and previews) must carry "X-Robots-Tag: noindex"; any other address
 // must not (it would hide the real site from search engines).
-import { inlineHashes, securityHeaders, TRUSTED_TYPES_POLICY, YEAR } from './lib/headers.mjs';
+import fs from 'node:fs';
+import { headersOfRule, inlineHashes, securityHeaders, TRUSTED_TYPES_POLICY, YEAR } from './lib/headers.mjs';
 
 const base = process.argv.slice(2).find((a) => /^https?:\/\//.test(a));
 if (!base || !base.endsWith('/')) {
@@ -57,21 +63,56 @@ async function get(path, init = {}) {
 const h = (res, name) => res.headers.get(name);
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Waits until every page answers 200, three rounds in a row (a newly published site reaches all servers in steps). */
+/**
+ * The headers the build on this computer gives every file: the "/*" rule of _site/_headers, which is what was just
+ * published. null when there is no build here (the check then runs against a site built elsewhere).
+ */
+function builtHeaders() {
+  let text;
+  try {
+    text = fs.readFileSync(new URL('../_site/_headers', import.meta.url), 'utf8');
+  } catch {
+    return null;
+  }
+  const all = headersOfRule(text);
+  return Object.keys(all).length ? all : null;
+}
+
+const same = (a, b) => (a ?? '').replace(/\s+/g, ' ').trim() === (b ?? '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Waits until every page answers 200, three rounds in a row (a newly published site reaches all servers in steps),
+ * and, when the build is on this computer, until every page, the "not found" page and /api/ send exactly the headers
+ * of that build (an updated site replaces the previous version on all servers in steps, too).
+ */
 async function settle(seconds) {
+  const built = builtHeaders();
+  const { 'Content-Security-Policy': _pagePolicy, ...gatekeeper } = built || {}; // /api/ has its own policy
+  const wanted = built
+    ? [...ROUTES.map((r) => [r, 200, built]), ['no-such-page/', 404, built], ['api/anything', 404, gatekeeper]]
+    : ROUTES.map((r) => [r, 200, {}]);
   const until = Date.now() + seconds * 1000;
   let rounds = 0;
   for (;;) {
-    const statuses = await Promise.all(ROUTES.map(async (r) => {
+    const answers = await Promise.all(wanted.map(async ([path, status, headers]) => {
       try {
-        return (await fetch(new URL(r, base), { redirect: 'manual', headers: { 'User-Agent': 'vsr-header-check' } })).status;
-      } catch {
-        return 0;
+        const res = await fetch(new URL(path, base), { redirect: 'manual', headers: { 'User-Agent': 'vsr-header-check' } });
+        await res.body?.cancel();
+        if (res.status !== status) return `/${path} ${res.status}`;
+        const old = Object.keys(headers).filter((k) => !same(h(res, k), headers[k]));
+        return old.length ? `/${path} other headers (${old.join(', ')})` : '';
+      } catch (e) {
+        return `/${path} no answer (${e.cause?.code || e.message})`;
       }
     }));
-    rounds = statuses.every((x) => x === 200) ? rounds + 1 : 0;
-    if (rounds >= 3) return console.log(`Every page answers (checked three times in a row). Checking the headers now.\n`);
-    if (Date.now() > until) return console.log(`Not every page answered within ${seconds} s (last answers: ${statuses.join(' ')}). Checking anyway.\n`);
+    const waiting = answers.filter(Boolean);
+    rounds = waiting.length ? 0 : rounds + 1;
+    if (rounds >= 3) {
+      return console.log(built
+        ? `Every page, the "not found" page and /api/ answer with this build's headers (checked three times in a row). Checking the headers now.\n`
+        : `Every page answers (checked three times in a row). There is no build on this computer to compare with, so a server that still has the previous version could answer. Checking the headers now.\n`);
+    }
+    if (Date.now() > until) return console.log(`Not every address answered as expected within ${seconds} s (last round: ${waiting.join('; ')}). Checking anyway.\n`);
     await pause(rounds ? 2000 : 10000);
   }
 }
