@@ -1,0 +1,100 @@
+# Speed comparison (build context E3): GitHub Pages against the Cloudflare test site, measured from the same GitHub
+# machine one straight after the other, with scripts/measure.mjs (Home, People and Gallery; phone and computer;
+# first and return visit; 5 runs each, medians). The side-by-side table and the verdict appear on the run's page
+# ("Summary"); every run's numbers are kept for 90 days.
+#
+# Two ways to start it:
+#   - put the label "speed-check" on a pull request (works before anything is merged);
+#   - by hand, once this file is on main: "Actions" tab → "Speed comparison" → "Run workflow".
+# The test site's address is looked up from Cloudflare with the key in the "production" environment (read only),
+# unless an address is typed in by hand. GitHub's machines are in the USA or Europe, so this compares the two hosts
+# fairly but does not show the speed in India.
+name: Speed comparison
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      cloudflare:
+        description: 'Cloudflare address to measure, starting with https:// and ending with / (leave empty for the test site)'
+        required: false
+        default: ''
+      runs:
+        description: 'Runs per page and device (the plan says 5)'
+        required: false
+        default: '5'
+
+permissions: {}
+
+jobs:
+  compare:
+    name: GitHub Pages against Cloudflare
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'speed-check' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    environment:
+      name: production
+    steps:
+      - name: Find the test site's address
+        id: site
+        env:
+          GIVEN: ${{ inputs.cloudflare }}
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$GIVEN" ]; then
+            url="$GIVEN"
+          elif [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+            sub=$(curl -sSf --retry 3 -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/subdomain" | jq -r '.result.subdomain // empty') \
+              || { echo "::error title=Cloudflare refused the key::Could not look up the workers.dev name (docs/CLOUDFLARE.md, section 5)"; exit 1; }
+            [ -n "$sub" ] || { echo "::error::Cloudflare has no workers.dev subdomain for this account yet (docs/CLOUDFLARE.md, step B)"; exit 1; }
+            url="https://vsr-lab.$sub.workers.dev/"
+          else
+            echo "::error title=Cloudflare is not set up yet::Save CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the production environment (docs/CLOUDFLARE.md), or type an address."
+            exit 1
+          fi
+          case "$url" in https://*/) ;; *) echo "::error::The address must start with https:// and end with /"; exit 1 ;; esac
+          curl -sf -o /dev/null "$url" || { echo "::error::$url does not open (is the test site created yet?)"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Measure both sites
+        env:
+          CF: ${{ steps.site.outputs.url }}
+          RUNS: ${{ inputs.runs || '5' }}
+        run: |
+          case "$RUNS" in ''|*[!0-9]*) echo "::error::Runs must be a number"; exit 1 ;; esac
+          node scripts/measure.mjs https://jana22-droid.github.io/VSR-Website/ --runs "$RUNS" --out github-pages.json > github-pages.md
+          node scripts/measure.mjs "$CF" --runs "$RUNS" --out cloudflare.json > cloudflare.md
+          {
+            echo "## Side by side (first: GitHub Pages, second: Cloudflare)"; node scripts/compare-speed.mjs github-pages.json cloudflare.json || true
+            echo; echo "## GitHub Pages"; cat github-pages.md
+            echo; echo "## Cloudflare"; cat cloudflare.md
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep every run's numbers
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: speed
+          path: |
+            github-pages.json
+            cloudflare.json
+          retention-days: 90

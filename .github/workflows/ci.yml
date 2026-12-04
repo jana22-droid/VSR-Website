@@ -6,7 +6,10 @@
 #      (npm audit), and a scan of the whole history for leaked passwords, keys or tokens
 #      (gitleaks).
 #   2. "Browser tests": builds the site and opens every page in a real browser
-#      (computer and phone, dark and light) with Playwright.
+#      (computer and phone, dark and light) with Playwright. Then it starts the same site as
+#      Cloudflare serves it (npx wrangler dev, on the test machine itself, no Cloudflare account
+#      needed), checks every security and caching header, and runs every browser test again
+#      there, failing on anything the security policy would block.
 # A red cross on a pull request means one of these failed: open "Details" to see which.
 name: Checks
 
@@ -65,7 +68,7 @@ jobs:
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="--all" .
 
   browser:
-    name: Browser tests (Playwright)
+    name: Browser tests (Playwright; GitHub Pages and Cloudflare copies)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -98,6 +101,25 @@ jobs:
       - name: Browser tests
         run: npx playwright test
 
+      # the same site as Cloudflare serves it, on this machine (no Cloudflare account, no key)
+      - name: Start the Cloudflare copy (wrangler dev)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > "$RUNNER_TEMP/wrangler.log" 2>&1 &
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8787/ && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/wrangler.log"
+          exit 1
+
+      - name: Header check (security and caching)
+        run: node scripts/check-headers.mjs http://127.0.0.1:8787/
+
+      - name: Browser tests on the Cloudflare copy
+        env:
+          E2E_BASE: http://127.0.0.1:8787/
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-cloudflare
+        run: npx playwright test --output test-results-cloudflare
+
       - name: Keep the test report when something failed
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -106,4 +128,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            playwright-report-cloudflare/
+            test-results-cloudflare/
+            ${{ runner.temp }}/wrangler.log
           retention-days: 7

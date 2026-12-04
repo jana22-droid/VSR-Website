@@ -1,0 +1,115 @@
+<!doctype html>
+<!--
+  VSR Lab speed test (build context E3): which address answers faster from where you are, GitHub Pages or the
+  Cloudflare test site? Open this file in Chrome or Edge (double-click it), press Start, wait about a minute.
+  It asks each site for its home page 21 times, taking turns, and shows the results. Nothing is sent anywhere else.
+
+  What it measures: the time from asking for the home page until the answer starts to arrive. The first request
+  to each site includes setting up the connection (as on a first visit); the rest show a typical request.
+  The browser does not hand Cloudflare's answers to this page (the site's Cross-Origin-Resource-Policy forbids
+  it, which is correct), but the answer has arrived by then, so the time is still right. Because a blocked request
+  would look the same, the page afterwards asks Cloudflare's own status address (/cdn-cgi/trace) to prove that the
+  test site is reachable from this network, and shows no results if it is not.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VSR Lab speed test</title>
+<style>
+  body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #1d1d24; background: #fff; }
+  h1 { font-size: 1.5rem; margin-bottom: .25rem; }
+  button { font: inherit; font-weight: 600; padding: 10px 22px; border-radius: 8px; border: 0; background: #4a3fd8; color: #fff; cursor: pointer; }
+  button:disabled { background: #9a96c8; cursor: default; }
+  table { border-collapse: collapse; margin: 16px 0; width: 100%; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #ddd; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  #verdict { font-weight: 600; font-size: 1.1rem; }
+  .small { color: #555; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Which address answers faster from here?</h1>
+<p>GitHub Pages (the real site today) against the Cloudflare test site, measured from this computer. Takes about a
+minute. Please keep this tab in front while it runs.</p>
+<p><button id="go" type="button">Start</button></p>
+<p id="status" aria-live="polite"></p>
+<table id="out" hidden>
+  <thead><tr><th>Site</th><th>First request<br><span class="small">(new connection, like a first visit)</span></th><th>Typical request<br><span class="small">(middle value of 20)</span></th><th>Fastest</th></tr></thead>
+  <tbody></tbody>
+</table>
+<p id="verdict"></p>
+<p id="when" class="small"></p>
+<script>
+  'use strict';
+  const SITES = [
+    { name: 'GitHub Pages', url: 'https://jana22-droid.github.io/VSR-Website/', handsOver: true },
+    { name: 'Cloudflare test site', url: 'https://vsr-lab.vsrgroup.workers.dev/', handsOver: false },
+  ];
+  // For testing this page against copies on the same computer: ?a=<address>&b=<address>
+  const q = new URLSearchParams(location.search);
+  for (const [i, k] of [[0, 'a'], [1, 'b']]) if (/^https?:\/\/[^\s]+\/$/.test(q.get(k) || '')) SITES[i].url = q.get(k);
+  const ROUNDS = 21;
+  const PAUSE = 600; // ms between requests, so one answer never overlaps the next request
+
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const ms = (x) => `${Math.round(x)} ms`;
+
+  /** Time until the answer starts to arrive. Returns { ms, handed } (handed: the browser gave the answer to the page). */
+  async function ask(url) {
+    const t0 = performance.now();
+    try {
+      await fetch(url, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' });
+      return { ms: performance.now() - t0, handed: true };
+    } catch {
+      return { ms: performance.now() - t0, handed: false };
+    }
+  }
+
+  $('go').addEventListener('click', async () => {
+    $('go').disabled = true;
+    $('out').hidden = true;
+    $('verdict').textContent = '';
+    const times = SITES.map(() => []);
+    try {
+      for (let r = 0; r < ROUNDS; r++) {
+        $('status').textContent = `Measuring… round ${r + 1} of ${ROUNDS}`;
+        const order = r % 2 ? [1, 0] : [0, 1]; // take turns going first
+        for (const i of order) {
+          const a = await ask(SITES[i].url);
+          // GitHub Pages always hands its answer over; if it does not, the internet connection failed.
+          if (SITES[i].handsOver && !a.handed) throw new Error(`${SITES[i].name} could not be reached. Is the internet connection on?`);
+          times[i].push(a.ms);
+          await sleep(PAUSE);
+        }
+      }
+      // The browser does not hand Cloudflare's answers to this page, so a blocked or failed request would look the
+      // same as an answer. Cloudflare's own status address (no such restriction) proves the site is reachable from
+      // this network. It is asked only now, so that it cannot speed up the measured first request.
+      for (const s of SITES.filter((x) => !x.handsOver)) {
+        if (!(await ask(s.url + 'cdn-cgi/trace')).handed) throw new Error(`The ${s.name} could not be reached from this network, so there are no results. Open ${s.url} in a new tab: if it does not load, this network blocks it. If it loads, tell Claude Code.`);
+      }
+
+      const rows = SITES.map((s, i) => ({ name: s.name, first: times[i][0], typical: median(times[i].slice(1)), best: Math.min(...times[i].slice(1)) }));
+      $('out').querySelector('tbody').innerHTML = rows.map((x) => `<tr><td>${x.name}</td><td class="n">${ms(x.first)}</td><td class="n">${ms(x.typical)}</td><td class="n">${ms(x.best)}</td></tr>`).join('');
+      $('out').hidden = false;
+      const [gh, cf] = rows;
+      const d = cf.typical - gh.typical;
+      const close = Math.abs(d) <= Math.max(gh.typical * 0.05, 20);
+      $('verdict').textContent = close
+        ? `About the same: Cloudflare ${d <= 0 ? Math.round(-d) + ' ms faster' : Math.round(d) + ' ms slower'} than GitHub Pages on a typical request.`
+        : d < 0 ? `Cloudflare is faster: ${Math.round(-d)} ms quicker than GitHub Pages on a typical request.`
+          : `GitHub Pages is faster: Cloudflare is ${Math.round(d)} ms slower on a typical request.`;
+      $('when').textContent = `Measured ${new Date().toLocaleString()} · ${ROUNDS} requests to each site, taking turns · ${navigator.userAgent.match(/(Edg|Chrome|Firefox|Version)\/[\d.]+/)?.[0] || 'browser'}`;
+      $('status').textContent = 'Done. Please take a screenshot of this page and send it to Claude Code.';
+    } catch (e) {
+      $('status').textContent = e.message;
+    } finally {
+      $('go').disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

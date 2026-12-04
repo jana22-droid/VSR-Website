@@ -30,7 +30,7 @@ test('an unknown address shows the "not found" page', async ({ page }) => {
   await expect(page.locator('h1')).toContainText('Lost in an excited state');
 });
 
-test('the menu switches pages without reloading, and Back returns', async ({ page, errors }, testInfo) => {
+test('the menu switches pages without reloading, and Back returns', async ({ page, errors, baseURL }, testInfo) => {
   await page.goto('', { waitUntil: 'networkidle' });
   await page.evaluate(() => { window.__same = true; });
   const menu = isPhone(testInfo) ? page.locator('.tabbar a[data-tab="publications"]') : page.locator('.mainnav a[data-nav="publications"]');
@@ -40,7 +40,7 @@ test('the menu switches pages without reloading, and Back returns', async ({ pag
   await expect(shown(page).locator('h1')).toContainText('Publications');
   expect(await page.evaluate(() => window.__same)).toBe(true); // same document: no reload
   await page.goBack();
-  await expect(page).toHaveURL(/\/VSR-Website\/$/);
+  await expect(page).toHaveURL(baseURL); // the home page's address
   await expect(shown(page)).toHaveAttribute('data-page', 'home');
   expect(errors).toEqual([]);
 });

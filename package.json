@@ -9,8 +9,10 @@
     "serve": "node scripts/serve.mjs",
     "start": "node scripts/build.mjs && node scripts/serve.mjs",
     "update-publications": "node scripts/update-publications.mjs",
-    "test": "node --test tests/unit/*.test.mjs",
-    "test:e2e": "playwright test"
+    "test": "node --test tests/unit/*.test.mjs worker/test/*.test.ts",
+    "test:e2e": "playwright test",
+    "cloudflare": "node scripts/build.mjs && wrangler dev",
+    "check-headers": "node scripts/check-headers.mjs"
   },
   "engines": {
     "node": ">=18"
@@ -21,6 +23,7 @@
     "subset-font": "2.9.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0"
+    "@playwright/test": "1.63.0",
+    "wrangler": "4.171.0"
   }
 }

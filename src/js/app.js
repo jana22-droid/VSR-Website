@@ -33,6 +33,27 @@ function isSlow() {
 }
 const idle = (fn, delay = 0, wait = 2500) => setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: wait }) : fn()), delay);
 
+// Trusted Types (build context C8): the site's security policy lets only this one policy turn text into page
+// content, so any other code that tried would be stopped by the browser. It is used for the site's own page parts
+// (fetched from its own address) and its own fixed messages, and it only accepts this site's sw.js as the offline
+// helper. Browsers without Trusted Types, and copies without the policy (GitHub Pages), use the text as it is.
+const trusted = (() => {
+  try {
+    return window.trustedTypes?.createPolicy('vsr', {
+      createHTML: (html) => html,
+      createScriptURL: (url) => {
+        const u = new URL(url, BASE);
+        if (u.origin === location.origin && u.pathname.endsWith('/sw.js')) return u.href;
+        throw new TypeError(`Only the site's own sw.js may be the offline helper, not ${u.href}`);
+      },
+    }) || null;
+  } catch {
+    return null;
+  }
+})();
+const asHTML = (html) => (trusted ? trusted.createHTML(html) : html);
+const asScriptURL = (url) => (trusted ? trusted.createScriptURL(url) : url);
+
 // ---------------------------------------------------------------------------
 //  Page parts: content of the pages that are not in this HTML file
 // ---------------------------------------------------------------------------
@@ -64,7 +85,7 @@ async function ensure(key) {
     // Pictures further down wait until the visitor scrolls towards them, so the ones on screen come
     // first (a <template> does not load anything while we prepare it).
     const tpl = document.createElement('template');
-    tpl.innerHTML = html;
+    tpl.innerHTML = asHTML(html);
     for (const img of tpl.content.querySelectorAll('picture > img[loading="lazy"][src]')) {
       const pic = img.parentElement;
       pic.setAttribute('data-defer', '');
@@ -97,7 +118,7 @@ function showFailed(key) {
   const el = pages[key];
   if (isLoaded(key) || el.hasAttribute('data-failed')) return;
   el.setAttribute('data-failed', '');
-  el.innerHTML = '<div class="container"><p class="empty" style="padding:40vh 0 0">This page could not be loaded. Please check your internet connection; it will appear as soon as you are back online.</p></div>';
+  el.innerHTML = asHTML('<div class="container"><p class="empty" style="padding:40vh 0 0">This page could not be loaded. Please check your internet connection; it will appear as soon as you are back online.</p></div>');
 }
 window.addEventListener('online', () => { if (!isLoaded(current)) go(current, { push: false, hash: location.hash }); });
 
@@ -1621,7 +1642,7 @@ function healStoredRedirects() {
 function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-  const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
+  const reg = () => { try { navigator.serviceWorker.register(asScriptURL('sw.js')).catch(() => {}); } catch { /* not this site's sw.js */ } };
   if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg, { once: true });
 }
 

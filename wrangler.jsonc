@@ -1,0 +1,23 @@
+// Cloudflare settings for the website (build context E1 and E2). Used by `npx wrangler dev` (the site on your own
+// computer, as Cloudflare would serve it) and by the publishing workflows. No secrets live here.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vsr-lab",
+  // the gatekeeper code: it only runs for /api/... addresses (see run_worker_first); everything else is a file
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // the test site: https://vsr-lab.<your account's subdomain>.workers.dev (kept out of search engines by _headers)
+  "workers_dev": true,
+  // every pull request gets its own preview address (see .github/workflows/cloudflare-preview.yml)
+  "preview_urls": true,
+  "assets": {
+    // the finished website made by `npm run build`, including _headers (security and caching headers)
+    "directory": "_site",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  // error logs of the gatekeeper, kept by Cloudflare for a few days (no visitor data is logged)
+  "observability": { "enabled": true }
+}

@@ -17,6 +17,7 @@ import { initImages, processImage, IMAGE_EXT, makeIcons } from './lib/images.mjs
 import { ROUTES, layout, pages, plain } from './lib/render.mjs';
 import { APP_ICON_SVG } from './lib/icons.mjs';
 import { diagram } from './lib/diagrams.mjs';
+import { inlineHashes, contentSecurityPolicy, headersFile } from './lib/headers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, '_site');
@@ -61,6 +62,12 @@ function walk(dir) {
 }
 
 const hash = (s) => crypto.createHash('sha1').update(Buffer.isBuffer(s) ? s : String(s)).digest('hex');
+// "js/app.js" → "js/app.3f2a9c1d.js": the name carries a fingerprint of the content, so a new version always has a
+// new name and browsers may keep each file for a year (see scripts/lib/headers.mjs and src/sw.js).
+const fingerprinted = (dir, file, content) => {
+  const ext = path.extname(file);
+  return `${dir}/${path.basename(file, ext)}.${hash(content).slice(0, 8)}${ext}`;
+};
 function slug(s) {
   return String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'x';
@@ -453,14 +460,15 @@ async function main() {
   for (const f of [...jsFiles.filter((x) => x !== 'app.js'), ...jsFiles.filter((x) => x === 'app.js')]) {
     let code = jsSrc[f].replace(/(from\s+|import\()(['"])\.\/([\w-]+\.js)\2/g, (m, a, q, file) => `${a}${q}./${(jsURL[file] || file).replace(/^js\//, '')}${q}`);
     code = await minify(code, 'js', f);
-    fs.writeFileSync(path.join(SITE, 'js', f), code);
-    jsURL[f] = `js/${f}?v=${hash(code).slice(0, 8)}`;
+    jsURL[f] = fingerprinted('js', f, code);
+    fs.writeFileSync(path.join(SITE, jsURL[f]), code);
   }
   const css = await minify(cssSrc, 'css', 'style.css');
   fs.mkdirSync(path.join(SITE, 'css'), { recursive: true });
-  fs.writeFileSync(path.join(SITE, 'css/style.css'), css);
+  const cssURL = fingerprinted('css', 'style.css', css);
+  fs.writeFileSync(path.join(SITE, cssURL), css);
   const assets = {
-    css: `css/style.css?v=${hash(css).slice(0, 8)}`, js: jsURL['app.js'],
+    css: cssURL, js: jsURL['app.js'],
     preload: ['source-sans-3-latin-wght-normal.woff2', 'source-serif-4-latin-wght-normal.woff2'].filter((f) => fontURL[f]).map((f) => fontURL[f]),
   };
 
@@ -492,12 +500,14 @@ async function main() {
   // Each page file contains its own page; the other pages are small separate files (parts/) that the
   // browser fetches quietly in the background, so switching pages stays instant while the first
   // visit downloads far less. Without JavaScript every page still works as a normal web page.
+  // Each part is a folder's index page (parts/research/), an address every host serves directly: Cloudflare would
+  // first redirect parts/research.html to parts/research, costing a round trip on every background fetch.
   const partURL = {};
-  fs.mkdirSync(path.join(SITE, 'parts'), { recursive: true });
   for (const x of secs) {
     const inner = minHTML(x.inner);
-    fs.writeFileSync(path.join(SITE, 'parts', `${x.key}.html`), inner);
-    partURL[x.key] = `parts/${x.key}.html?v=${hash(inner).slice(0, 8)}`;
+    fs.mkdirSync(path.join(SITE, 'parts', x.key), { recursive: true });
+    fs.writeFileSync(path.join(SITE, 'parts', x.key, 'index.html'), inner);
+    partURL[x.key] = `parts/${x.key}/?v=${hash(inner).slice(0, 8)}`;
   }
   for (const [key, r] of Object.entries(ROUTES)) {
     const body = secs.map((x) => (x.key === key ? `${x.tag(true)}${x.inner}</section>` : `${x.tag(false, partURL[x.key])}</section>`)).join('\n');
@@ -519,6 +529,12 @@ async function main() {
   fs.writeFileSync(path.join(SITE, '.nojekyll'), '');
   fs.writeFileSync(path.join(SITE, 'robots.txt'), 'User-agent: *\nAllow: /\n');
 
+  // security and caching headers for Cloudflare (scripts/lib/headers.mjs): the policy allows exactly the inline
+  // scripts and styles of every page, page part and the "not found" page, found by reading the finished files
+  const htmlFiles = walk(SITE).filter((f) => f.endsWith('.html'));
+  const inline = inlineHashes(htmlFiles.map((f) => fs.readFileSync(f, 'utf8')));
+  fs.writeFileSync(path.join(SITE, '_headers'), headersFile(contentSecurityPolicy(inline)));
+
   // ---- report ---------------------------------------------------------------------------------------------
   const size = walk(SITE).reduce((a, f) => a + fs.statSync(f).size, 0);
   console.log(`\nDone in ${((Date.now() - t0) / 1000).toFixed(1)} s → _site/ (${(size / 1048576).toFixed(1)} MB)`);
@@ -537,7 +553,7 @@ function minHTML(html) {
 /**
  * Copies the fonts into _site/fonts, keeping only the characters that appear on the website
  * (needs the optional "subset-font" package; otherwise the full fonts are used).
- * Returns { file: 'fonts/file.woff2?v=hash' }.
+ * Returns { file: 'fonts/file.<fingerprint>.woff2' }.
  */
 async function buildFonts(dir, text) {
   const subset = (await import('subset-font').catch(() => null))?.default;
@@ -555,8 +571,8 @@ async function buildFonts(dir, text) {
         if (small && small.length > 100) buf = small;
       } catch (e) { warn(`font ${f}: could not be reduced (${e.message}) — the full font is used`); }
     }
-    fs.writeFileSync(path.join(SITE, 'fonts', f), buf);
-    out[f] = `fonts/${f}?v=${hash(buf).slice(0, 8)}`;
+    out[f] = fingerprinted('fonts', f, buf);
+    fs.writeFileSync(path.join(SITE, out[f]), buf);
   }
   if (!subset) warn('subset-font not installed — full fonts are published (site still works, downloads are larger)');
   return out;
