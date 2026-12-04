@@ -123,13 +123,45 @@ node scripts/compare-speed.mjs github-pages.json cloudflare.json
 
 ## 5. From India
 
-The plan asks for time to first byte from India. There are no India numbers: the machines available (this cloud
-machine and GitHub's) are in the USA and Europe, and the owner chose not to use an outside measurement network
-(3 December 2026). The comparison above is still fair, because both sites are measured from the same machine.
-Cloudflare serves from data centres in Chennai, Mumbai, New Delhi and other Indian cities, while GitHub Pages
-(Fastly) has fewer there, so a visitor in India should see at least the same gain as the machines abroad.
+The plan asks for time to first byte from India. The machines Claude Code can use (its cloud machine and GitHub's)
+are in the USA, and the owner chose not to use an outside measurement network (3 December 2026). So the owner
+measures from the lab's own computer with `tools/speed-test.html`: double-click the file (Chrome or Edge), press
+**Start**, wait about a minute. It asks both sites for the home page 21 times, taking turns, and shows for each the
+first request (a new connection, like a first visit) and a typical request (the middle value of the other 20). It
+shows no numbers if either site cannot be reached from that network. Results: section 6.
 
 ## 6. Stage 1: GitHub Pages against Cloudflare
 
-To be filled in from the first **Speed comparison** run, once the owner has set up Cloudflare (docs/CLOUDFLARE.md)
-and the test site exists.
+### From GitHub's machine in the USA (4 December 2026)
+
+The **Speed comparison** workflow on pull request 20 measured GitHub Pages (14:03 UTC) and then the test site
+https://vsr-lab.vsrgroup.workers.dev/ (14:07 UTC) from the same GitHub machine: 5 runs each, medians, in ms,
+GitHub Pages → Cloudflare.
+
+| Page | Device | Visit | First byte | LCP | Total load |
+|---|---|---|---:|---:|---:|
+| Home | phone | first visit | 51 → 148 | 2388 → 2428 | 2352 → 2376 |
+| Home | phone | return visit | 17 → 38 | 1688 → 1244 | 223 → 230 |
+| Home | computer | first visit | 45 → 104 | 1684 → 1456 | 171 → 314 |
+| Home | computer | return visit | 18 → 30 | 1564 → 1388 | 55 → 89 |
+| People | phone | first visit | 58 → 129 | 1660 → 1748 | 1694 → 1770 |
+| People | phone | return visit | 19 → 50 | 128 → 156 | 131 → 125 |
+| People | computer | first visit | 48 → 111 | 160 → 268 | 124 → 224 |
+| People | computer | return visit | 15 → 36 | 68 → 88 | 40 → 60 |
+| Gallery | phone | first visit | 92 → 112 | 1624 → 1712 | 1668 → 1753 |
+| Gallery | phone | return visit | 18 → 37 | 164 → 160 | 104 → 108 |
+| Gallery | computer | first visit | 52 → 126 | 232 → 376 | 114 → 231 |
+| Gallery | computer | return visit | 16 → 42 | 92 → 124 | 44 → 65 |
+
+**From this machine, Cloudflare is slower.** Its first byte comes 20 to 100 ms later on every page and visit
+(about twice GitHub Pages' time), which also makes the total load slower on the computer. LCP is better on Home
+(11 to 26 % sooner on three of its four visits) and later on People and Gallery. The JavaScript is the same; it
+weighs about 1 kB more over the network because Cloudflare sends the security headers with every file.
+
+GitHub's machines run in Microsoft's data centres in the USA, right next to GitHub Pages' network (Fastly), so this
+shows little about visitors in India. The plan's rule (E3: the real address moves to Cloudflare only if Cloudflare is
+at least as fast) is **not met from here**; the decision waits for the measurement from India below.
+
+### From India
+
+To be filled in from `tools/speed-test.html` on the owner's computer.

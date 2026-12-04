@@ -110,6 +110,7 @@ scripts/     build.mjs turns all of the above into the finished site in _site/
 worker/      the gatekeeper on Cloudflare (src/index.ts) and its tests; only runs for /api/ addresses
 wrangler.jsonc   Cloudflare settings (no secrets)
 tests/       unit/ (node --test) and e2e/ (Playwright browser tests)
+tools/       speed-test.html: GitHub Pages against Cloudflare, from your own computer (double-click it)
 docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to beat), CLOUDFLARE.md (set-up)
 .github/workflows/deploy.yml   builds and publishes on every push to main (GitHub Pages and the Cloudflare test
                                site), checks IISER 4× a day

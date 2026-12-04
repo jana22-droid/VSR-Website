@@ -140,6 +140,7 @@ These steps follow Cloudflare's new design (late 2026). The page is called **Cre
 | Publishing the test site after each build of `main` | `.github/workflows/deploy.yml`, job `cloudflare` |
 | Previews for pull requests (the first run creates the test site) | `.github/workflows/cloudflare-preview.yml` |
 | Speed comparison | `.github/workflows/speed-compare.yml`, `scripts/measure.mjs`, `scripts/compare-speed.mjs` |
+| Speed test from your own computer (for India: double-click, press Start) | `tools/speed-test.html` |
 
 **The Cloudflare copy on your own computer:** `npm run cloudflare` builds the site and serves it at
 http://localhost:8787/ exactly as Cloudflare would (headers, 404 page, `/api/`), with no account needed. In a second
