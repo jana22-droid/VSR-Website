@@ -164,20 +164,19 @@ at least as fast) is **not met from here**; the decision waits for the measureme
 
 ### From India (4 December 2026)
 
-The owner ran `tools/speed-test.html` on the lab's computer in India (Firefox 147, 19:49 local time): 21 requests to
-each site's home page, taking turns.
+The owner ran `tools/speed-test.html` on the lab's computer in India (Firefox 147) on two networks: 21 requests to
+each site's home page, taking turns. The Cloudflare data centre that answered was read from
+https://vsr-lab.vsrgroup.workers.dev/cdn-cgi/trace (the line `colo=`).
 
-| Site | First request (new connection) | Typical request (middle of 20) | Fastest |
-|---|---:|---:|---:|
-| GitHub Pages | 401 ms | 37 ms | 33 ms |
-| Cloudflare test site | 748 ms | 206 ms | 180 ms |
+| Network (time) | Site | First request (new connection) | Typical request (middle of 20) | Fastest |
+|---|---|---:|---:|---:|
+| IISER TVM network (19:49) | GitHub Pages | 401 ms | 37 ms | 33 ms |
+| | Cloudflare test site, answered from **MRS** (Marseille, France) | 748 ms | 206 ms | 180 ms |
+| Jio 5G+, phone hotspot (21:12) | GitHub Pages | 1267 ms | 102 ms | 83 ms |
+| | Cloudflare test site, answered from **EWR** (Newark, USA) | 1193 ms | 321 ms | 285 ms |
 
-**From India, Cloudflare is much slower:** a typical request takes 169 ms longer (about 5.5 times GitHub Pages'
-time), and a first visit about 350 ms longer. The plan's rule (E3) is **not met**, so the real address does not
-move to Cloudflare.
-
-Why (to be confirmed): an answer within about 35 ms comes from a data centre in India, while about 180 ms is typical
-of one in Singapore or Europe. Some Indian internet providers have no direct connection to Cloudflare, and their
-traffic to sites on Cloudflare's free plan is then served from abroad instead of from Mumbai, Chennai or New Delhi.
-Opening https://vsr-lab.vsrgroup.workers.dev/cdn-cgi/trace shows which Cloudflare data centre answers (the line
-`colo=`, a three-letter airport code; BOM, MAA and DEL are in India).
+**From India, Cloudflare is much slower on both networks:** a typical request takes 169 ms (IISER) and 220 ms (Jio)
+longer than on GitHub Pages. The cause is confirmed: neither network reaches Cloudflare's data centres in India
+(Mumbai, Chennai, New Delhi) for this site on Cloudflare's free plan; IISER's traffic goes to France and Jio's to the
+USA, while GitHub Pages answers from close by. The plan's rule (E3) is **not met**, so the real address does not move
+to Cloudflare. The owner's decision on what to do instead is recorded in docs/CLOUDFLARE.md.
