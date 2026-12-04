@@ -1,6 +1,6 @@
 # Cloudflare: the test site, previews, and the one-time set-up
 
-Stage 1 of the build (build context, Part E). Last updated: 3 December 2026.
+Stage 1 of the build (build context, Part E). Last updated: 4 December 2026.
 
 ## 1. What this is, in plain words
 
@@ -58,19 +58,26 @@ means the same thing. If you get stuck, tell Claude Code which step and what you
 
 ### D. Make the deploy key (an "API token") that can only publish the website
 
-11. Click the **round profile icon at the top right** → **My Profile** → **API Tokens** (on the left).
-12. Click **Create Token**. At the bottom, next to **Create Custom Token**, click **Get started**.
-13. **Token name:** type `GitHub deploy (vsr-lab)`.
-14. **Permissions:** in the first row, choose these three, left to right:
-    **Account** → **Workers Scripts** → **Edit**. Add no other rows.
-15. **Account Resources:** **Include** → your account.
-16. **Client IP Address Filtering:** leave it empty (GitHub's machines change address).
-17. **TTL** (how long the key works): choose an end date **one year from today**. Write the date down; you will
-    put it in docs/SECURITY.md, section 5 (Claude Code can do this for you if you tell it the date).
-18. Click **Continue to summary**, check that it says *Workers Scripts: Edit* and nothing more, then click
-    **Create Token**.
-19. Cloudflare shows the key **once**. Click **Copy**. Do not close this tab yet, and do not paste the key anywhere
-    except in step E.
+These steps follow Cloudflare's new design (late 2026). The page is called **Create token** and has a
+**Policies** list.
+
+11. Open **User settings** (from the person icon at the top right) → **API credentials** → **API tokens**, then
+    click the blue **Create token** button.
+12. **Token name:** type `GitHub deploy (vsr-lab)`.
+13. **Policies:** click **Start from scratch** (the row marked *Custom*). A small menu opens: click
+    **Start with an Account policy**. Do not pick the ready-made **Edit Cloudflare Workers** row: it gives the key
+    13 permissions, and it needs one.
+14. **Which account:** at the top of the policy it says **Include · All accounts**. If you can click it and pick
+    your own account, do so; if not, leave it (your new account is the only one).
+15. **Permissions:** click the search box, type `Workers Scripts`, and tick **Edit** on **Workers Scripts**
+    (if the word is **Write** instead of Edit, tick that). Tick nothing else.
+16. **Token expiration:** click **1 year**. Write the end date down; you will put it in docs/SECURITY.md,
+    section 5 (Claude Code can do this for you if you tell it the date).
+17. **Client IP address filtering:** leave it empty (GitHub's machines change address).
+18. Click **Continue to summary**. Check that it lists only *Workers Scripts* with *Edit* (and your account), then
+    click **Create Token**.
+19. Cloudflare shows the key **once**. Click **Copy**. Do not take a screenshot of this screen, do not close this tab
+    yet, and do not paste the key anywhere except in step E.
 
 ### E. Give the key to GitHub (and only to GitHub)
 
