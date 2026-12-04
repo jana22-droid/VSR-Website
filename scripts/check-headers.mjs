@@ -13,7 +13,7 @@
 // arrive compressed, and HTTP/3 is offered. (The copy on this computer does neither, so it skips those.)
 // Addresses on workers.dev (the test site and previews) must carry "X-Robots-Tag: noindex"; any other address
 // must not (it would hide the real site from search engines).
-import { inlineHashes, securityHeaders, YEAR } from './lib/headers.mjs';
+import { inlineHashes, securityHeaders, TRUSTED_TYPES_POLICY, YEAR } from './lib/headers.mjs';
 
 const base = process.argv.slice(2).find((a) => /^https?:\/\//.test(a));
 if (!base || !base.endsWith('/')) {
@@ -30,7 +30,7 @@ const testSite = new URL(base).hostname.endsWith('.workers.dev');
 const edge = base.startsWith('https://');
 const ROUTES = ['', 'research/', 'funding/', 'people/', 'pi/', 'alumni/', 'publications/', 'collaborators/', 'gallery/', 'news/', 'contact/'];
 const SECURITY = securityHeaders('');
-delete SECURITY['Content-Security-Policy-Report-Only']; // checked on its own below
+delete SECURITY['Content-Security-Policy']; // checked on its own below (each page has its own inline code)
 const HTML_CACHE = 'public, max-age=0, must-revalidate';
 
 const problems = [];
@@ -76,11 +76,20 @@ async function settle(seconds) {
   }
 }
 
-/** The security headers every answer from the files must carry, the report-only policy, and noindex where due. */
+// What the switched-on policy must always say, whatever the page (scripts/lib/headers.mjs, docs/SECURITY.md section 7)
+const MUST = ["default-src 'none'", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
+  "require-trusted-types-for 'script'", `trusted-types ${TRUSTED_TYPES_POLICY}`, 'upgrade-insecure-requests'];
+
+/** The security headers every answer from the files must carry, the switched-on policy, and noindex where due. */
 function securityOf(label, res) {
   const wrong = Object.entries(SECURITY).filter(([k, v]) => h(res, k) !== v).map(([k]) => k);
   check(!wrong.length, `${label}: security headers${wrong.length ? ` (missing or different: ${wrong.join(', ')})` : ''}`);
-  check(!h(res, 'Content-Security-Policy'), `${label}: the policy is still "report only" (no enforcing policy yet)`);
+  const csp = h(res, 'Content-Security-Policy') || '';
+  const missing = MUST.filter((d) => !csp.split(';').map((x) => x.trim()).includes(d));
+  const script = (csp.match(/(?:^|;)\s*script-src ([^;]*)/) || [])[1] || '';
+  const loose = /'unsafe-eval'|'unsafe-inline'|https?:|\*/.test(script) || /https?:\/\/|\*|data:|blob:/.test(csp);
+  check(csp && !missing.length && !loose && !h(res, 'Content-Security-Policy-Report-Only'),
+    `${label}: the policy is switched on and strict (only the site itself; no outside addresses, no eval)${missing.length ? ` (missing: ${missing.join(', ')})` : ''}${loose ? ' (allows something loose)' : ''}`);
   const robots = h(res, 'X-Robots-Tag');
   check(testSite ? robots === 'noindex' : !robots, `${label}: ${testSite ? 'kept out of search engines (X-Robots-Tag: noindex)' : 'visible to search engines (no X-Robots-Tag)'}`);
 }
@@ -93,7 +102,7 @@ async function page(path) {
   check(/^text\/html/.test(h(res, 'Content-Type') || ''), `${label}: is HTML`);
   check(h(res, 'Cache-Control') === HTML_CACHE, `${label}: browsers check for a new version every time (${h(res, 'Cache-Control')})`);
   securityOf(label, res);
-  const csp = h(res, 'Content-Security-Policy-Report-Only') || '';
+  const csp = h(res, 'Content-Security-Policy') || '';
   const { scripts, styles } = inlineHashes([text]);
   const missing = [...scripts, ...styles].filter((x) => !csp.includes(x));
   check(csp && !missing.length, `${label}: the policy allows each of its ${scripts.length + styles.length} inline scripts and styles, and nothing else inline${missing.length ? ` (missing ${missing.join(' ')})` : ''}`);
@@ -158,6 +167,10 @@ try {
     const { res, text } = await get('no-such-page/');
     check(res.status === 404 && /Lost in an excited state/.test(text), `unknown address: the "not found" page with status 404 (status ${res.status})`);
     securityOf('unknown address', res);
+    const csp = h(res, 'Content-Security-Policy') || '';
+    const { scripts, styles } = inlineHashes([text]);
+    const missing = [...scripts, ...styles].filter((x) => !csp.includes(x));
+    check(!missing.length, `unknown address: the policy allows the "not found" page's ${scripts.length + styles.length} inline scripts and styles (it sends visitors home)${missing.length ? ` (missing ${missing.join(' ')})` : ''}`);
   }
   // a folder without the final slash moves to the address with it
   {

@@ -39,12 +39,14 @@ becomes the real site at the launch. What is in place:
 | Safe HTML: text goes through `esc`, captions through `rich`, links through `safeUrl` | `scripts/lib/render.mjs` | on, covered by unit tests |
 | `safeUrl` ignores hidden tabs, line breaks and control characters and backslashes (they cannot disguise a `javascript:` link) | `scripts/lib/render.mjs` | on since Stage 0 |
 | The preview server never serves files outside `_site/` | `scripts/serve.mjs` | on since Stage 0 |
-| Security headers on every page and file: HTTPS only for two years (HSTS, ready for the browsers' preload list), no type guessing, no framing by other sites, referrer kept to the site's name, camera/microphone/location/payment/USB switched off, windows and files isolated from other sites | `_headers`, written by `scripts/lib/headers.mjs` at every build | Cloudflare, since Stage 1 |
-| Content Security Policy: only the site's own scripts, styles, pictures and fonts, plus exactly the inline scripts and styles the build found (by their SHA-256 hash); no plugins, no framing, forms only to the site itself (section 7) | same | Cloudflare, **report only** since Stage 1; switched on in Stage 2 |
+| Security headers on every page and file (OWASP's list, section 7): HTTPS only for two years (HSTS), no type guessing, no framing by other sites, referrer kept to the site's name, 30 browser features switched off (camera, microphone, location, payment, USB, Bluetooth and more), windows, pages and files isolated from other sites, no address look-ups before a click | `_headers`, written by `scripts/lib/headers.mjs` at every build | Cloudflare, since Stage 1; OWASP's full list since 4 December 2026 |
+| Content Security Policy: everything is blocked except the site's own scripts, styles, pictures and fonts, plus exactly the inline scripts and styles the build found (by their SHA-256 hash); no outside addresses, no `eval`, no plugins, no framing, forms only to the site itself (section 7) | same | Cloudflare, **switched on** since 4 December 2026 (report only before) |
+| Trusted Types: only the site's own code may turn text into page content, which stops DOM-based cross-site scripting (Chrome, Edge and browsers built on them; others ignore it) | the policy, and `src/js/app.js` | Cloudflare, since 4 December 2026 |
 | Pages are checked with the server on every visit; files whose names carry a fingerprint (`app.8db7c0bb.js`) are kept for a year; signed-in pages (`/profile/`, later stages) are never stored | same | Cloudflare, since Stage 1 |
 | The test site and pull-request previews are kept out of search engines (`X-Robots-Tag: noindex`); the real address will not be | same | Cloudflare, since Stage 1 |
 | The gatekeeper (Worker) runs only for `/api/` addresses; it answers "not found" (there are no functions yet), never lets an answer be stored, and sends the same security headers with a policy that allows nothing | `worker/src/index.ts` | Cloudflare, since Stage 1 |
 | The offline helper never stores or answers `/api/` addresses from a copy | `src/sw.js` | on since Stage 1 |
+| Pages the offline helper builds while offline keep the security headers of the stored copy | `src/sw.js` | on since 4 December 2026 |
 | The Cloudflare deploy key can only publish Workers (no DNS, no billing, no other settings), lives only in the GitHub `production` environment, and is never shown in logs | GitHub → Settings → Environments | on since 4 December 2026 (expires 4 December 2027, section 5) |
 | Pull requests from other people's copies of the repository (forks) never get the deploy key | `.github/workflows/cloudflare-preview.yml` | on since Stage 1 |
 | The repository is public: anyone can read the code and its whole history (checked 4 December 2026: no keys or passwords in it, and no location or camera data in any photo, past or present) | GitHub → Settings | **public until the owner decides, at the launch** (docs/CLOUDFLARE.md, section 1) |
@@ -143,17 +145,76 @@ Apart from the Cloudflare key, the GitHub Actions workflows use only GitHub's ow
 Checklists for a spam wave and for a website login that was taken over arrive with the stages that add forms
 and logins.
 
-## 7. The security policy (CSP)
+## 7. The security headers and the policy (CSP)
 
-The policy is the one in the build context (C8), written by `scripts/lib/headers.mjs` at every build, with these
-deliberate differences:
+Written by `scripts/lib/headers.mjs` at every build; the gatekeeper sends the same for `/api/` (its policy allows
+nothing at all). Checked on 4 December 2026 against OWASP's Secure Headers Project (its list of headers to add,
+updated 23 November 2026, and its HTTP Headers Cheat Sheet) and Mozilla's HTTP Observatory scoring. The header check
+(`scripts/check-headers.mjs`) confirms every value on each Cloudflare copy, on every pull request and after every
+publish.
+
+| Header | Value | What it does |
+|---|---|---|
+| `Content-Security-Policy` | below | the browser runs and loads only the site's own code, styles, pictures and fonts |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` | HTTPS only, for two years, on this address and every address under it |
+| `X-Content-Type-Options` | `nosniff` | every file is used only as the type it says it is |
+| `X-Frame-Options` | `DENY` | no other site may show the pages inside a frame (for old browsers; newer ones follow `frame-ancestors`) |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` (`no-referrer` on `/profile/`) | a site a visitor goes on to learns only this site's name, never the page |
+| `Permissions-Policy` | 30 features `()`, and `clipboard-write=(self)` | camera, microphone, location, payment, USB, Bluetooth, sensors, screen capture and the rest are off; only "Copy citation" may use the clipboard |
+| `Cross-Origin-Opener-Policy` | `same-origin` | a window another site opens cannot reach into the site |
+| `Cross-Origin-Embedder-Policy` | `require-corp` | the pages use only files that agree to it (all of the site's own do) |
+| `Cross-Origin-Resource-Policy` | `same-origin` | other sites cannot use the site's files inside their pages |
+| `X-DNS-Prefetch-Control` | `off` | the browser does not look up the addresses of links before they are clicked |
+| `X-Permitted-Cross-Domain-Policies` | `none` | old Flash and PDF readers may not load data from the site |
+
+**The policy**, one rule at a time: `default-src 'none'` (everything not listed below is blocked);
+`script-src 'self'` plus the hash of each inline script; `style-src-elem 'self'` plus the hash of each inline style;
+`style-src-attr 'unsafe-inline'` (the small `style="…"` attributes); `style-src 'self' 'unsafe-inline'` (read only by
+browsers that know neither of the two before it: Safari before 15.4, Firefox before 108); `img-src`, `font-src`,
+`connect-src`, `manifest-src` and `worker-src` `'self'`; `frame-ancestors 'none'`; `base-uri 'self'`;
+`form-action 'self'`; `object-src 'none'`; `require-trusted-types-for 'script'` with `trusted-types vsr` (the one policy
+in `src/js/app.js`, which accepts the site's own page parts and messages, and only its own `sw.js`);
+`upgrade-insecure-requests`.
+
+On 4 December 2026 a browser on the local Cloudflare copy confirmed that each of these is blocked: text turned into
+page content without the site's policy, a second Trusted Types policy, a script or picture from another site,
+inline code added later, `eval`, sending data to another site, and showing the site in another site's frame.
+Before and after pictures of every page (phone and computer, dark and light, opened directly and from inside the
+site) were identical to the pixel.
+
+**Differences from the plan's policy (C8), on purpose:**
 
 | Plan | Here | Why |
 |---|---|---|
-| `base-uri 'none'` | `base-uri 'self'` | every page uses `<base href>` so that it works in any folder (GitHub Pages' `/VSR-Website/`, the offline helper's copies); `'none'` would break every link once the policy is switched on. `'self'` still stops anyone pointing links at another site. |
-| `style-src 'self' 'sha256-…'` only | the same, plus `style-src-elem` with the same hashes and `style-src-attr 'unsafe-inline'` | the pages use small `style="…"` attributes (animation delays, picture shapes, about 125 different ones). Style elements still need an exact hash. Browsers from before 2022 do not know `style-src-attr`; once the policy is switched on they would ignore those attributes (a cosmetic loss only). |
-| `upgrade-insecure-requests` | left out while the policy is report-only | browsers ignore it in a report-only policy and say so in the console. It joins when the policy is switched on; every address is https already and HSTS forces https anyway. |
-| (reports) | no report address yet | browsers would send reports to an address on the gatekeeper; until there is one, the browser tests catch anything the policy would block, on every pull request. |
+| `default-src 'self'` | `default-src 'none'` plus each kind the site needs | stricter: a kind of file nobody thought of is blocked, not allowed |
+| `base-uri 'none'` | `base-uri 'self'` | every page uses `<base href>` so that it works in any folder (GitHub Pages' `/VSR-Website/`, the offline helper's copies); `'none'` would break every link. `'self'` still stops anyone pointing links at another site. |
+| `style-src 'self' 'sha256-…'` only; "remove inline style attributes or move them to classes" | style elements need their exact hash (`style-src-elem`); `style="…"` attributes are allowed (`style-src-attr 'unsafe-inline'`) | the pages use about 125 different small `style="…"` attributes (animation delays, picture shapes). Moving them into classes changes how every page is built and could change the locked animations, so it is a separate, later step with its own before/after pictures. Style attributes cannot run code; scripts stay strict. |
+| Turnstile (`challenges.cloudflare.com`) in `script-src` and `frame-src` | left out | no page uses it yet; it joins with the forms in Stage 9, on those pages only |
+| `img-src 'self' data: blob:` | `img-src 'self'` | the site uses neither; the gallery upload (Stage 8) adds what it needs on its own pages |
+| Trusted Types: "try; keep only if Turnstile and the site both still work" | on | every browser test passes with it; it is tried again with Turnstile in Stage 9 |
+| (reports) | no report address yet | the gatekeeper gets one in Stage 4; until then the browser tests catch anything the policy blocks, on every pull request |
+
+**Differences from OWASP's list, on purpose:**
+
+| OWASP | Here | Why |
+|---|---|---|
+| `Cache-Control: no-store, max-age=0` | only `/profile/` and `/api/`; pages are checked with the server each time, fingerprinted files kept a year | the public pages hold nothing private, and storing them keeps the site fast. Anything private is never stored. |
+| `Clear-Site-Data: "cache","cookies","storage"` | not yet | it belongs on the sign-out answer (Stage 4); on every page it would wipe each visitor's settings and offline copy |
+| `Referrer-Policy: no-referrer` | `strict-origin-when-cross-origin` (the cheat sheet's value), `no-referrer` on `/profile/` | with `no-referrer` browsers can send "Origin: null" with forms, and the sign-in protection (SES-2) requires the site's own Origin. Other sites still learn only the site's name. |
+| `interest-cohort=()` | left out | Chrome removed that feature (FLoC) and reports the name as an error |
+| `sync-xhr=(self)`, `local-fonts=(self)` | `()` | the site uses neither |
+| `clipboard-write=()` | `(self)` | the "Copy citation" button |
+| Cheat sheet: HSTS with `preload` | `preload` is added a week after the launch | `preload` means agreeing to be built into every browser, which anyone may request for an address that sends it; the plan (C8) waits until HTTPS on the lab's domain has proved stable. (workers.dev is built in already.) |
+| Remove the `Server` header | Cloudflare always sends `Server: cloudflare` | it cannot be removed on Cloudflare, and it tells nothing the address does not |
+
+Chrome on Linux does not have the Bluetooth and Web Share features, so it notes "Unrecognized feature" for those two
+names in its developer console (a warning, not an error). They stay in the list for the phones and computers that
+do have them.
+
+**Mozilla HTTP Observatory, by its published scoring:** about 75 (B) with the policy report-only; at least 110 (A+;
+100 is enough) with it switched on: no deductions, plus the bonuses for the referrer policy and for blocking frames
+through the policy.
 
 The hashes change whenever an inline script or style changes; the build recomputes them, and the header check and
-the browser tests fail if one is missing. Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`.
+the browser tests fail if one is missing. Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`, and never
+create a second Trusted Types policy.

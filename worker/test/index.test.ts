@@ -37,7 +37,7 @@ test('other addresses are handed to the website files untouched', async () => {
 test('the gatekeeper sends the same security headers as the website files (apart from the page policy)', async () => {
   const { securityHeaders } = await import('../../scripts/lib/headers.mjs');
   const files = securityHeaders('x');
-  delete files['Content-Security-Policy-Report-Only'];
+  delete files['Content-Security-Policy'];
   const own = { ...SECURITY_HEADERS };
   delete own['Content-Security-Policy'];
   assert.deepEqual(own, files);

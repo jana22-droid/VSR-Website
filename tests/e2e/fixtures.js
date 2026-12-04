@@ -13,9 +13,8 @@ export const test = base.extend({
     page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
     page.on('requestfailed', (r) => { if (!/net::ERR_ABORTED/.test(r.failure()?.errorText || '')) errors.push(`request failed: ${r.url()} ${r.failure()?.errorText}`); });
     page.on('response', (r) => { if (r.status() >= 400 && !r.request().isNavigationRequest()) errors.push(`HTTP ${r.status()}: ${r.url()}`); });
-    // Anything the Content Security Policy would block. While the policy is "report only", Chrome mentions a breach
-    // only as a quiet note, not an error, so the page reports each one here (Cloudflare copies only; the local
-    // test server sends no policy).
+    // Anything the Content Security Policy blocks (Cloudflare copies only; the local test server sends no policy).
+    // Chrome also prints each one as a console error; this records the exact rule and place.
     await page.exposeFunction('__vsrPolicyBreach', (what) => errors.push(`security policy: ${what}`));
     await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => {
       window.__vsrPolicyBreach(`${e.effectiveDirective} would block ${e.blockedURI || 'inline code'} in ${e.sourceFile || 'the page'}:${e.lineNumber}`);

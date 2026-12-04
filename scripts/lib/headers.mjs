@@ -5,9 +5,12 @@
 // GitHub Pages copy leaves it out.) The Worker's own answers (/api/...) set the same security headers in code,
 // because this file only applies to files.
 //
-// The Content Security Policy (CSP) tells the browser which scripts, styles, pictures and fonts the site may use.
-// It starts as "report only": the browser obeys nothing yet, it only notes what it would have blocked. Once a stage
-// has run without a single report, the next stage switches it on (build context C8).
+// The Content Security Policy (CSP) tells the browser which scripts, styles, pictures and fonts the site may use, and
+// the browser blocks everything else. It ran as "report only" through Stage 1 (build context C8) and is switched on
+// since 4 December 2026, after every browser test ran without a single report.
+//
+// The other headers follow OWASP's Secure Headers Project list (ci/headers_add.json, 23 November 2026), with the
+// differences explained in docs/SECURITY.md, section 7.
 import crypto from 'node:crypto';
 
 // Cloudflare's limits for _headers: at most 100 rules and 2,000 characters per line.
@@ -37,44 +40,73 @@ export function inlineHashes(htmls) {
   return { scripts: [...scripts].sort(), styles: [...styles].sort() };
 }
 
+/** The name of the site's only Trusted Types policy (src/js/app.js): no other code may turn text into page content. */
+export const TRUSTED_TYPES_POLICY = 'vsr';
+
 /**
- * The policy (build context C8), with two changes the site needs, both explained in docs/SECURITY.md:
+ * The policy (build context C8). Everything is blocked unless it is listed (default-src 'none'), and only the site
+ * itself is listed. The differences from the plan's example, all explained in docs/SECURITY.md, section 7:
  *  - base-uri 'self' instead of 'none': every page uses <base href> so that it works in any folder;
  *  - style-src-attr 'unsafe-inline': the pages use small style="…" attributes (animation delays, picture shapes);
- *    style elements still need an exact hash (style-src-elem).
- * upgrade-insecure-requests joins when the policy is switched on: browsers ignore it in a report-only policy
- * (and say so in the console). Every address is already https, and HSTS makes browsers use https anyway.
+ *    style elements still need an exact hash (style-src-elem). style-src itself is read only by old browsers that
+ *    know neither of the two (Safari before 15.4, Firefox before 108), so it allows inline styles for them;
+ *  - Cloudflare's bot check (Turnstile, challenges.cloudflare.com) is left out until the forms need it (Stage 9);
+ *  - Trusted Types: only the site's own policy may create page content from text, which stops a whole family of
+ *    attacks (DOM-based cross-site scripting) in the browsers that support it; the others ignore these two lines.
  */
 export function contentSecurityPolicy({ scripts = [], styles = [] } = {}) {
   const with_ = (base, hashes) => [base, ...hashes].join(' ');
   return [
-    "default-src 'self'",
-    with_("script-src 'self'", [...scripts, 'https://challenges.cloudflare.com']),
-    with_("style-src 'self'", styles),
+    "default-src 'none'",
+    with_("script-src 'self'", scripts),
+    "style-src 'self' 'unsafe-inline'",
     with_("style-src-elem 'self'", styles),
     "style-src-attr 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    "img-src 'self'",
     "font-src 'self'",
     "connect-src 'self'",
-    'frame-src https://challenges.cloudflare.com',
+    "manifest-src 'self'",
+    "worker-src 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
+    "require-trusted-types-for 'script'",
+    `trusted-types ${TRUSTED_TYPES_POLICY}`,
+    'upgrade-insecure-requests',
   ].join('; ');
 }
 
-/** The security headers every answer carries (the Worker uses the same list for its own answers). */
+/**
+ * Browser features no page of the site uses, switched off for the pages and anything they might embed: OWASP's list
+ * (ci/headers_add.json, 23 November 2026) with three changes: copying to the clipboard stays allowed for the site
+ * itself (the "Copy citation" button), sync-xhr and local-fonts are switched off completely (the site uses neither),
+ * and interest-cohort is left out (Chrome removed that feature and reports the name as an error).
+ */
+export const PERMISSIONS = [
+  'accelerometer', 'autoplay', 'bluetooth', 'camera', 'clipboard-read', 'compute-pressure', 'cross-origin-isolated',
+  'display-capture', 'encrypted-media', 'fullscreen', 'gamepad', 'geolocation', 'gyroscope', 'hid', 'idle-detection',
+  'keyboard-map', 'local-fonts', 'magnetometer', 'microphone', 'midi', 'payment', 'picture-in-picture',
+  'publickey-credentials-get', 'screen-wake-lock', 'serial', 'sync-xhr', 'unload', 'usb', 'web-share',
+  'xr-spatial-tracking',
+].map((f) => `${f}=()`).concat('clipboard-write=(self)').join(', ');
+
+/** The security headers every answer carries (the Worker sends the same, with its own policy, for /api/). */
 export function securityHeaders(csp) {
   return {
-    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
-    'Content-Security-Policy-Report-Only': csp,
+    // HTTPS only, for two years, on this address and every address under it. "preload" (asking browsers to build
+    // the rule in) is added only a week after the launch, once HTTPS on the lab's domain has proved stable (C8).
+    'Strict-Transport-Security': 'max-age=63072000; includeSubDomains',
+    'Content-Security-Policy': csp,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Permissions-Policy': PERMISSIONS,
     'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp',
     'Cross-Origin-Resource-Policy': 'same-origin',
     'X-Frame-Options': 'DENY',
+    'X-DNS-Prefetch-Control': 'off',
+    'X-Permitted-Cross-Domain-Policies': 'none',
   };
 }
 

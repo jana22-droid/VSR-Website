@@ -75,9 +75,16 @@ self.addEventListener('fetch', (event) => {
           const rest = new URL(req.url).pathname.slice(new URL(self.registration.scope).pathname.length);
           const depth = (rest.match(/\//g) || []).length;
           const html = (await home.text()).replace('<base href="./">', `<base href="${depth ? '../'.repeat(depth) : './'}">`);
-          return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+          // keep the stored copy's security headers (policy, framing, isolation), but not the ones that describe the
+          // stored body itself, which no longer apply to the changed text
+          const headers = new Headers(home.headers);
+          for (const h of ['Content-Length', 'Content-Encoding', 'ETag', 'Last-Modified']) headers.delete(h);
+          headers.set('Content-Type', 'text/html; charset=utf-8');
+          return new Response(html, { headers });
         }
-        return new Response('<h1>Offline</h1><p>Please check your connection.</p>', { headers: { 'Content-Type': 'text/html' } });
+        return new Response('<h1>Offline</h1><p>Please check your connection.</p>', {
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'", 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff' },
+        });
       }
     })());
     return;

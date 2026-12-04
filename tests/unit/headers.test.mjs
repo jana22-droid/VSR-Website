@@ -2,7 +2,7 @@
 // for Cloudflare. The live check of a running copy is scripts/check-headers.mjs. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cspHash, inlineHashes, contentSecurityPolicy, securityHeaders, headersFile, IMMUTABLE, YEAR, MAX_LINE } from '../../scripts/lib/headers.mjs';
+import { cspHash, inlineHashes, contentSecurityPolicy, securityHeaders, headersFile, PERMISSIONS, IMMUTABLE, YEAR, MAX_LINE } from '../../scripts/lib/headers.mjs';
 
 test('cspHash gives the SHA-256 form browsers expect', () => {
   // the well-known hash of empty text, and of a short script (checked against Chrome's own report)
@@ -20,36 +20,58 @@ test('inlineHashes counts each inline script and style once, and nothing loaded 
   assert.deepEqual(inlineHashes(['<p>no code here</p>']), { scripts: [], styles: [] });
 });
 
-test('the policy follows the plan: nothing inline without a hash, no eval, no framing, no plugins', () => {
+test('the policy blocks everything except the site itself: nothing inline without a hash, no eval, no framing', () => {
   const csp = contentSecurityPolicy({ scripts: [cspHash('a()')], styles: [cspHash('p{}')] });
   const dir = Object.fromEntries(csp.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)]));
-  assert.deepEqual(dir['default-src'], ["'self'"]);
-  assert.deepEqual(dir['script-src'], ["'self'", cspHash('a()'), 'https://challenges.cloudflare.com']);
-  assert.deepEqual(dir['style-src'], ["'self'", cspHash('p{}')]);
+  assert.deepEqual(dir['default-src'], ["'none'"]);
+  assert.deepEqual(dir['script-src'], ["'self'", cspHash('a()')]);
+  // style-src is read only by browsers that know neither style-src-elem nor style-src-attr (old Safari and Firefox)
+  assert.deepEqual(dir['style-src'], ["'self'", "'unsafe-inline'"]);
   assert.deepEqual(dir['style-src-elem'], ["'self'", cspHash('p{}')]);
   assert.deepEqual(dir['style-src-attr'], ["'unsafe-inline'"]);
+  assert.deepEqual(dir['img-src'], ["'self'"]);
+  for (const d of ['font-src', 'connect-src', 'manifest-src', 'worker-src', 'base-uri', 'form-action']) assert.deepEqual(dir[d], ["'self'"], d);
   assert.deepEqual(dir['frame-ancestors'], ["'none'"]);
   assert.deepEqual(dir['object-src'], ["'none'"]);
-  assert.deepEqual(dir['base-uri'], ["'self'"]);
-  assert.deepEqual(dir['form-action'], ["'self'"]);
-  assert.deepEqual(dir['connect-src'], ["'self'"]);
-  assert.deepEqual(dir['img-src'], ["'self'", 'data:', 'blob:']);
-  for (const d of ['script-src', 'style-src', 'style-src-elem', 'default-src']) {
+  assert.deepEqual(dir['require-trusted-types-for'], ["'script'"]);
+  assert.deepEqual(dir['trusted-types'], ['vsr']);
+  assert.deepEqual(dir['upgrade-insecure-requests'], []);
+  // no frames, no outside addresses (Cloudflare's bot check joins only with the forms, in Stage 9)
+  assert.equal(dir['frame-src'], undefined);
+  assert.doesNotMatch(csp, /https?:|data:|blob:|\*/);
+  for (const d of ['script-src', 'style-src-elem', 'default-src']) {
     assert.ok(!dir[d].includes("'unsafe-inline'") && !dir[d].includes("'unsafe-eval'"), d);
   }
+  assert.doesNotMatch(csp, /'unsafe-eval'|'unsafe-hashes'|'strict-dynamic'/);
 });
 
-test('the security headers are the ones in the plan, with the policy in report-only mode', () => {
+test('the security headers: OWASP\'s list, with the policy switched on and no HSTS preload before the launch', () => {
   const h = securityHeaders('P');
-  assert.equal(h['Content-Security-Policy-Report-Only'], 'P');
-  assert.equal(h['Content-Security-Policy'], undefined);
-  assert.equal(h['Strict-Transport-Security'], 'max-age=63072000; includeSubDomains; preload');
+  assert.equal(h['Content-Security-Policy'], 'P');
+  assert.equal(h['Content-Security-Policy-Report-Only'], undefined);
+  assert.equal(h['Strict-Transport-Security'], 'max-age=63072000; includeSubDomains');
   assert.equal(h['X-Frame-Options'], 'DENY');
   assert.equal(h['X-Content-Type-Options'], 'nosniff');
   assert.equal(h['Referrer-Policy'], 'strict-origin-when-cross-origin');
   assert.equal(h['Cross-Origin-Opener-Policy'], 'same-origin');
+  assert.equal(h['Cross-Origin-Embedder-Policy'], 'require-corp');
   assert.equal(h['Cross-Origin-Resource-Policy'], 'same-origin');
-  assert.match(h['Permissions-Policy'], /camera=\(\).*microphone=\(\).*geolocation=\(\).*payment=\(\).*usb=\(\)/);
+  assert.equal(h['X-DNS-Prefetch-Control'], 'off');
+  assert.equal(h['X-Permitted-Cross-Domain-Policies'], 'none');
+  assert.equal(h['Permissions-Policy'], PERMISSIONS);
+  assert.equal(Object.keys(h).length, 11);
+});
+
+test('Permissions-Policy: every feature off except copying to the clipboard from the site itself', () => {
+  const parts = PERMISSIONS.split(', ');
+  const owasp = ['accelerometer', 'autoplay', 'camera', 'cross-origin-isolated', 'display-capture', 'encrypted-media', 'fullscreen',
+    'geolocation', 'gyroscope', 'keyboard-map', 'magnetometer', 'microphone', 'midi', 'payment', 'picture-in-picture',
+    'publickey-credentials-get', 'screen-wake-lock', 'sync-xhr', 'usb', 'web-share', 'xr-spatial-tracking', 'clipboard-read',
+    'clipboard-write', 'gamepad', 'hid', 'idle-detection', 'serial', 'unload', 'local-fonts', 'bluetooth', 'compute-pressure'];
+  const named = parts.map((p) => p.split('=')[0]);
+  assert.deepEqual([...named].sort(), [...owasp].sort(), 'OWASP\'s list without interest-cohort');
+  assert.equal(new Set(named).size, named.length, 'each feature once');
+  for (const p of parts) assert.equal(p, p.startsWith('clipboard-write=') ? 'clipboard-write=(self)' : `${p.split('=')[0]}=()`);
 });
 
 // reads the rules the way Cloudflare does: a line starting with / or https:// opens a rule, indented lines are headers
