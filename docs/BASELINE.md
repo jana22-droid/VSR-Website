@@ -109,7 +109,8 @@ npx lighthouse@13.7.0 https://jana22-droid.github.io/VSR-Website/ --preset=deskt
 ```
 
 Stage 1 runs the same measurement against GitHub Pages and the Cloudflare test site from the same machine, one
-straight after the other, and the domain moves only if Cloudflare is equal or faster (E3). The cloud machine
+straight after the other; the plan moves the domain only if Cloudflare is equal or faster (E3; the outcome and the
+owner's decision are in section 6). The cloud machine
 used for Stage 0 cannot open workers.dev addresses, so the comparison runs on GitHub's machines instead: the
 **Speed comparison** workflow (`.github/workflows/speed-compare.yml`), started by the label `speed-check` on a pull
 request or by hand. It prints both tables and a side-by-side verdict (`scripts/compare-speed.mjs`: Cloudflare must
@@ -178,5 +179,7 @@ https://vsr-lab.vsrgroup.workers.dev/cdn-cgi/trace (the line `colo=`).
 **From India, Cloudflare is much slower on both networks:** a typical request takes 169 ms (IISER) and 220 ms (Jio)
 longer than on GitHub Pages. The cause is confirmed: neither network reaches Cloudflare's data centres in India
 (Mumbai, Chennai, New Delhi) for this site on Cloudflare's free plan; IISER's traffic goes to France and Jio's to the
-USA, while GitHub Pages answers from close by. The plan's rule (E3) is **not met**, so the real address does not move
-to Cloudflare. The owner's decision on what to do instead is recorded in docs/CLOUDFLARE.md.
+USA, while GitHub Pages answers from close by. The plan's rule (E3) is **not met**.
+
+**The owner's decision (4 December 2026):** everything moves to Cloudflare anyway, and the speed is measured again
+from India on the lab's domain before the real address moves (docs/CLOUDFLARE.md, section 1).

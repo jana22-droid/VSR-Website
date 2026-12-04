@@ -8,8 +8,8 @@ Stage 1 of the build (build context, Part E). Last updated: 4 December 2026.
   publishes exactly the same files to two places:
   * **GitHub Pages**: https://jana22-droid.github.io/VSR-Website/, still the real address;
   * **the Cloudflare test site**: https://vsr-lab.vsrgroup.workers.dev/, hidden from search engines.
-* **The real address moves to Cloudflare only at the launch**, on the lab's own domain, and only if Cloudflare is
-  at least as fast (build context E3 and E4). Until then nothing changes for visitors.
+* **The real address moves to Cloudflare at the launch**, on the lab's own domain (build context E4). Until then
+  nothing changes for visitors. Cloudflare is slower from India today; the owner chose it anyway (below).
 * **Every pull request gets its own preview address** (`https://pr-<number>-vsr-lab.vsrgroup.workers.dev/`),
   written on the pull request, so a change can be seen exactly as Cloudflare will serve it before saying yes.
 * **Security and caching headers** come with every page and file on Cloudflare (docs/SECURITY.md, sections 2 and 7).
@@ -17,6 +17,22 @@ Stage 1 of the build (build context, Part E). Last updated: 4 December 2026.
 * **The gatekeeper** (a small program called a Worker) runs only for addresses starting with `/api/`. There is
   nothing there yet; sign-in arrives in later stages. Everything else is served straight from Cloudflare's
   network, free and without limits.
+
+### The owner's decision (4 December 2026)
+
+* **Everything goes to Cloudflare:** the public pages and, from Stage 4, sign-in and the back office (`/api/`), on
+  the lab's own domain. The other option (public pages stay on GitHub Pages, Cloudflare only for `/api/`) was not
+  chosen.
+* **This sets the speed rule (build context E3) aside.** Measured from India on 4 December 2026, a typical request
+  to the Cloudflare test site took 206 ms on the IISER network and 321 ms on Jio, against 37 ms and 102 ms on
+  GitHub Pages (docs/BASELINE.md, section 6). The cause is the route, not the site: both networks reach Cloudflare
+  in France (MRS) or the USA (EWR) instead of India. Caching headers, compression and the number of files are not
+  the cause (the header check passes all 124 checks, with compression and HTTP/3).
+* **Before the real address moves,** the speed is measured again from India, on the lab's domain, with
+  `tools/speed-test.html`, so the switch is made knowing the numbers.
+* **The GitHub questions wait for the launch:** whether the repository becomes private, whether GitHub Pro is
+  needed, and the forwarding repository for the old address (E4). Until then the repository stays public and
+  GitHub Pages stays the real address.
 
 ## 2. The one-time set-up (the owner, about 15 minutes)
 
@@ -106,8 +122,8 @@ These steps follow Cloudflare's new design (late 2026). The page is called **Cre
    pull request.
 2. It puts the label `speed-check` on the pull request. GitHub then measures GitHub Pages and the test site one after
    the other from the same machine (build context E3) and shows the two side by side with a verdict.
-3. It reports the numbers to you. The real address moves to Cloudflare only at the launch, and only if Cloudflare
-   is at least as fast.
+3. It reports the numbers to you (docs/BASELINE.md, section 6). The real address moves to Cloudflare at the
+   launch, after one more measurement on the lab's domain (section 1, "The owner's decision").
 
 ## 4. Every day afterwards
 

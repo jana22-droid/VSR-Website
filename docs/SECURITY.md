@@ -1,7 +1,7 @@
 # Security: rules, checklist and what to do if something goes wrong
 
 Plain-English guide for the site's owner and anyone who looks after it later. It grows with each stage
-of the build (build context, Parts C and F). Last updated: Stage 1, 3 December 2026.
+of the build (build context, Parts C and F). Last updated: Stage 1, 4 December 2026.
 
 ## 1. Golden rules for secrets
 
@@ -45,8 +45,9 @@ becomes the real site at the launch. What is in place:
 | The test site and pull-request previews are kept out of search engines (`X-Robots-Tag: noindex`); the real address will not be | same | Cloudflare, since Stage 1 |
 | The gatekeeper (Worker) runs only for `/api/` addresses; it answers "not found" (there are no functions yet), never lets an answer be stored, and sends the same security headers with a policy that allows nothing | `worker/src/index.ts` | Cloudflare, since Stage 1 |
 | The offline helper never stores or answers `/api/` addresses from a copy | `src/sw.js` | on since Stage 1 |
-| The Cloudflare deploy key can only publish Workers (no DNS, no billing, no other settings), lives only in the GitHub `production` environment, and is never shown in logs | GitHub → Settings → Environments | **owner to create** (docs/CLOUDFLARE.md) |
+| The Cloudflare deploy key can only publish Workers (no DNS, no billing, no other settings), lives only in the GitHub `production` environment, and is never shown in logs | GitHub → Settings → Environments | on since 4 December 2026 (expires 4 December 2027, section 5) |
 | Pull requests from other people's copies of the repository (forks) never get the deploy key | `.github/workflows/cloudflare-preview.yml` | on since Stage 1 |
+| The repository is public: anyone can read the code and its whole history (checked 4 December 2026: no keys or passwords in it, and no location or camera data in any photo, past or present) | GitHub → Settings | **public until the owner decides, at the launch** (docs/CLOUDFLARE.md, section 1) |
 
 ## 3. Automatic checks (what a red cross means)
 
