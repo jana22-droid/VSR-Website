@@ -2,7 +2,7 @@
 // justified paragraphs. These helpers are the site's protection against broken or harmful text. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { esc, rich, plain, safeUrl, highlightAuthors, textLength, ragged, LINE } from '../../scripts/lib/render.mjs';
+import { esc, rich, plain, safeUrl, highlightAuthors, textLength, ragged, LINE, memberPeriod } from '../../scripts/lib/render.mjs';
 
 test('esc escapes the five HTML special characters', () => {
   assert.equal(esc(`<a href="x" onclick='y'>&</a>`), '&lt;a href=&quot;x&quot; onclick=&#39;y&#39;&gt;&amp;&lt;/a&gt;');
@@ -70,4 +70,11 @@ test('ragged: texts that fit in two lines are not justified; longer ones are', (
   assert.equal(ragged('x'.repeat(2 * LINE.lead), 'lead'), 'ragged');
   assert.equal(ragged('x'.repeat(2 * LINE.lead + 1), 'lead'), '');
   for (const kind of Object.keys(LINE)) assert.ok(LINE[kind] > 40 && LINE[kind] < 140, kind);
+});
+
+test('a member card shows "since ..." while the member is here, and the whole period once they have left', () => {
+  assert.equal(memberPeriod({ joined: 'August 2026', left: '', alumni: false }), 'since August 2026');
+  assert.equal(memberPeriod({ joined: 'August 2026', left: 'June 2027', alumni: true }), 'August 2026 – June 2027');
+  assert.equal(memberPeriod({ joined: '', left: 'June 2027', alumni: true }), 'until June 2027');
+  assert.equal(memberPeriod({ joined: '', left: '', alumni: false }), '');
 });

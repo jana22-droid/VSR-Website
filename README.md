@@ -27,7 +27,7 @@ commit, the site rebuilds itself and is live in about 2 minutes (progress: **Act
 | I want to… | Do this |
 |---|---|
 | **Add a lab member** | Upload `Name.jpg` + `Name.txt` into `members/<year>/` — see [members/README.md](members/README.md) |
-| Mark someone as alumni | Add `Left: April 2027` (and `Now: …`) to their `.txt` |
+| Mark someone as alumni | Add `Left: April 2027` (and `Now: …`) to their `.txt`. A month still ahead is fine: they stay a current member until that month ends and move to Alumni on the 1st by themselves |
 | Add a publication | **Nothing to do** — when it appears on the [IISER TVM publication page](https://www.iisertvm.ac.in/faculty/siva/publications) it is added here automatically (see below). By hand: copy a block to the top of [content/publications.txt](content/publications.txt) |
 | Post news / an award | Add a block to the top of [content/news.txt](content/news.txt) |
 | Add gallery photos | Upload into [gallery/](gallery) (name them `2027-01 Something.jpg`) |
@@ -44,6 +44,13 @@ reads the [PI's publication page on iisertvm.ac.in](https://www.iisertvm.ac.in/f
   (it then appears in the cover carousel, the cover strip and the "journal covers" count);
 * papers added before their volume/pages existed ("early view") get those filled in later;
 * counts, year chart, collaborator paper counts etc. update by themselves; the site is rebuilt only when something changed.
+
+## Rebuilt every night
+
+Every night at **00:20 India time** the site is rebuilt and published once more, even if no file changed. That is how
+a member whose `Left:` month has just ended moves to **Alumni** on the 1st of the next month without anyone editing a
+file. How long each kind of member usually stays is written in [content/tenure.txt](content/tenure.txt). The "Last
+updated" date at the bottom of every page is the day of the latest build, in India time.
 
 It never deletes or rewrites anything, and stops without changing files if the IISER page looks unusual
 (for example after a redesign) — the Actions tab then shows a red ✗ with the reason. A cover whose file name
@@ -78,7 +85,7 @@ something failed — open **Details** to see what.
 
 | Check | What it proves | Run it yourself |
 |---|---|---|
-| Unit tests | the text-file reader and the safe-HTML helpers (`esc`, `rich`, `safeUrl`) behave, including attack strings | `npm test` |
+| Unit tests | the text-file reader and writer (every member and gallery file reads and writes back byte for byte; a change touches only its own lines; a change that would not read back as intended is refused), end dates and tenure (in India time), and the safe-HTML helpers (`esc`, `rich`, `safeUrl`) behave, including attack strings | `npm test` |
 | Browser tests | every page opens with zero errors on a computer and a phone, dark and light; menus, theme switch, profile dialog, works without JavaScript, works offline; short intros are not justified; the locked animations take the right path | `npm run build`, then `npm run test:e2e` |
 | npm audit | no known security problems in the libraries the site is built with | `npm audit --omit=dev` |
 | gitleaks | no password, key or token anywhere in the history | see `docs/SECURITY.md` |
@@ -101,6 +108,7 @@ assets/      journal covers, research figures, logos
 src/         design: css/style.css, js/app.js (navigation & interactions),
              js/hero.js (3D molecule), js/jablonski.js (diagram), sw.js (offline), fonts
 scripts/     build.mjs turns all of the above into the finished site in _site/
+             lib/parse.mjs reads and writes the "Key: value" text files (also used by the website's editor later)
              lib/diagrams.mjs draws the animated research diagrams
              update-publications.mjs brings in new papers from the IISER TVM page
              lib/headers.mjs makes the security and caching headers for Cloudflare (_site/_headers)
@@ -113,7 +121,7 @@ tests/       unit/ (node --test) and e2e/ (Playwright browser tests)
 tools/       speed-test.html: GitHub Pages against Cloudflare, from your own computer (double-click it)
 docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to beat), CLOUDFLARE.md (set-up)
 .github/workflows/deploy.yml   builds and publishes on every push to main (GitHub Pages and the Cloudflare test
-                               site), checks IISER 4× a day
+                               site), checks IISER 4× a day, rebuilds every night at 00:20 India time
 .github/workflows/ci.yml       tests every change before it reaches main (read-only)
 .github/workflows/cloudflare-preview.yml   a Cloudflare preview address for every pull request
 .github/workflows/speed-compare.yml        GitHub Pages against Cloudflare, from the same machine
@@ -122,7 +130,8 @@ docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to b
 
 The build optimises every photo automatically (any size from a phone is fine), counts
 publications and joint papers, pairs photos with their text files, and prints friendly notes
-if something in a text file looks wrong — the site is still built.
+if something in a text file looks wrong — the site is still built. Every page names the commit it was built from
+(`<meta name="build-commit">` in the page source), so it is always clear which version of the content a page shows.
 
 ### Fast on slow connections (same look, same image sizes)
 

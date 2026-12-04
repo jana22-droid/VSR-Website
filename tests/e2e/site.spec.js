@@ -1,6 +1,6 @@
 // The public site works: every page opens with zero errors, nothing is wider than the screen, the menus switch
 // pages, the theme switch works, every page also works without JavaScript, and the member profile is a proper
-// dialog (Esc closes it and focus returns).
+// dialog (Esc closes it and focus returns). Every page names the commit it was built from (BLD-5).
 import { test, expect, ROUTES, KEY, shown, isPhone } from './fixtures.js';
 
 for (const route of ROUTES) {
@@ -8,6 +8,7 @@ for (const route of ROUTES) {
     await page.goto(route, { waitUntil: 'networkidle' });
     await expect(page.locator('html')).toHaveAttribute('data-route', KEY[route]);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.locator('meta[name="build-commit"]')).toHaveAttribute('content', /^[0-9a-f]{40}$/);
     await expect(shown(page)).toHaveCount(1);
     await expect(shown(page)).toHaveAttribute('data-page', KEY[route]);
     // a real heading on every page
@@ -28,6 +29,7 @@ test('an unknown address shows the "not found" page', async ({ page }) => {
   const res = await page.goto('no-such-page/');
   expect(res.status()).toBe(404);
   await expect(page.locator('h1')).toContainText('Lost in an excited state');
+  await expect(page.locator('meta[name="build-commit"]')).toHaveAttribute('content', /^[0-9a-f]{40}$/);
 });
 
 test('the menu switches pages without reloading, and Back returns', async ({ page, errors, baseURL }, testInfo) => {

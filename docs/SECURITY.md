@@ -18,7 +18,7 @@ A *secret* is any password, key or token. The rules:
    repository.
 5. If a secret was ever pasted somewhere it should not be, treat it as leaked (section 6).
 
-## 2. What protects the site today (Stage 1)
+## 2. What protects the site today (Stage 2)
 
 The site is still a static site with no logins, no database and no forms. GitHub Pages is still the real address;
 since Stage 1 the same build is also served by Cloudflare at the test site (`vsr-lab.vsrgroup.workers.dev`), and
@@ -39,6 +39,9 @@ becomes the real site at the launch. What is in place:
 | Safe HTML: text goes through `esc`, captions through `rich`, links through `safeUrl` | `scripts/lib/render.mjs` | on, covered by unit tests |
 | `safeUrl` ignores hidden tabs, line breaks and control characters and backslashes (they cannot disguise a `javascript:` link) | `scripts/lib/render.mjs` | on since Stage 0 |
 | The preview server never serves files outside `_site/` | `scripts/serve.mjs` | on since Stage 0 |
+| One writer for the text files: it changes only the fields asked for and leaves every other character as it was; it refuses names it does not know, text that would start a new field or member, and hidden control characters; and it reads its result back, so a change that would not read back exactly as asked is refused and nothing is written | `scripts/lib/parse.mjs` (the website's server functions will use this same file) | ready since Stage 2, covered by unit tests (and checked once against 300,000 made-up files); in use when edits from the website start (Stage 6) |
+| Every page names the version of the code it was built from (`<meta name="build-commit">`: the public fingerprint of a commit in this public repository, nothing secret) | `scripts/build.mjs`, `scripts/lib/render.mjs` | on since Stage 2 |
+| The test-only date setting (`SITE_TODAY`, to try a future day) is never set by the workflows; a wrongly written value stops the build instead of publishing a wrong site | `scripts/build.mjs` | on since Stage 2 |
 | Security headers on every page and file (OWASP's list, section 7): HTTPS only for two years (HSTS), no type guessing, no framing by other sites, referrer kept to the site's name, 30 browser features switched off (camera, microphone, location, payment, USB, Bluetooth and more), windows, pages and files isolated from other sites, no address look-ups before a click | `_headers`, written by `scripts/lib/headers.mjs` at every build | Cloudflare, since Stage 1; OWASP's full list since 4 December 2026 |
 | Content Security Policy: everything is blocked except the site's own scripts, styles, pictures and fonts, plus exactly the inline scripts and styles the build found (by their SHA-256 hash); no outside addresses, no `eval`, no plugins, no framing, forms only to the site itself (section 7) | same | Cloudflare, **switched on** since 4 December 2026 (report only before) |
 | Trusted Types: only the site's own code may turn text into page content, which stops DOM-based cross-site scripting (Chrome, Edge and browsers built on them; others ignore it) | the policy, and `src/js/app.js` | Cloudflare, since 4 December 2026 |
@@ -56,7 +59,7 @@ becomes the real site at the launch. What is in place:
 
 | Check | Runs | Fails when |
 |---|---|---|
-| Unit tests (`npm test`) | every pull request and branch push | the text reader or the safe-HTML helpers misbehave |
+| Unit tests (`npm test`) | every pull request and branch push | the text reader or writer, the end dates (`Left:` and `content/tenure.txt`), the nightly rebuild time or the safe-HTML helpers misbehave |
 | Browser tests (`npm run test:e2e`) | same | a page shows an error, breaks a layout rule, or a locked animation takes the wrong path |
 | `npm audit --omit=dev --audit-level=high` | same, and every Monday | a library used to build the site has a known high or critical problem |
 | gitleaks (whole history) | same, and every Monday | anything that looks like a password, key or token is found in any commit |

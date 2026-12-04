@@ -13,3 +13,5 @@ Caption: From left to right: …
 ```
 
 Without a text file, the title comes from the file name and the date from its `YYYY-MM` prefix.
+
+An optional `Added-by: Name` line records who added the photo. It is never shown on the website.

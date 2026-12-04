@@ -130,6 +130,8 @@ These steps follow Cloudflare's new design (late 2026). The page is called **Cre
 * **A change to `main`** (you editing a text file, a new photo, a new paper found by the IISER check): about two
   minutes later both GitHub Pages and the test site show it. The Actions tab shows a job **Cloudflare test site**
   after **deploy**; a green tick means the files were published and their headers checked.
+* **Every night at 00:20 India time** both copies are rebuilt from `main`, even if nothing changed, so a member
+  whose `Left:` month has just ended moves to Alumni by itself. The Actions tab shows it as a **scheduled** run.
 * **A pull request**: a comment titled **Cloudflare preview** appears with the preview's address, and is updated on
   each new push. The real site does not change until the pull request is merged.
 * **A speed check** at any time: Actions tab → **Speed comparison** → **Run workflow** → **Run workflow**
@@ -155,7 +157,7 @@ These steps follow Cloudflare's new design (late 2026). The page is called **Cre
 | Security and caching headers, Content Security Policy (with the hashes of the inline code) | `scripts/lib/headers.mjs`, written to `_site/_headers` by `npm run build` |
 | Header check (run against any copy: `npm run check-headers -- <address ending in />`) | `scripts/check-headers.mjs` |
 | Which TLS versions an address accepts (used by the header check; tested in `tests/unit/tls.test.mjs`) | `scripts/lib/tls.mjs` |
-| Publishing the test site after each build of `main` | `.github/workflows/deploy.yml`, job `cloudflare` |
+| Publishing the test site after each build of `main` (also the nightly rebuild at 00:20 India time) | `.github/workflows/deploy.yml`, job `cloudflare` |
 | Previews for pull requests (the first run creates the test site) | `.github/workflows/cloudflare-preview.yml` |
 | Speed comparison | `.github/workflows/speed-compare.yml`, `scripts/measure.mjs`, `scripts/compare-speed.mjs` |
 | Speed test from your own computer (for India: double-click, press Start) | `tools/speed-test.html` |
