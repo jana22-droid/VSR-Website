@@ -162,6 +162,22 @@ GitHub's machines run in Microsoft's data centres in the USA, right next to GitH
 shows little about visitors in India. The plan's rule (E3: the real address moves to Cloudflare only if Cloudflare is
 at least as fast) is **not met from here**; the decision waits for the measurement from India below.
 
-### From India
+### From India (4 December 2026)
 
-To be filled in from `tools/speed-test.html` on the owner's computer.
+The owner ran `tools/speed-test.html` on the lab's computer in India (Firefox 147, 19:49 local time): 21 requests to
+each site's home page, taking turns.
+
+| Site | First request (new connection) | Typical request (middle of 20) | Fastest |
+|---|---:|---:|---:|
+| GitHub Pages | 401 ms | 37 ms | 33 ms |
+| Cloudflare test site | 748 ms | 206 ms | 180 ms |
+
+**From India, Cloudflare is much slower:** a typical request takes 169 ms longer (about 5.5 times GitHub Pages'
+time), and a first visit about 350 ms longer. The plan's rule (E3) is **not met**, so the real address does not
+move to Cloudflare.
+
+Why (to be confirmed): an answer within about 35 ms comes from a data centre in India, while about 180 ms is typical
+of one in Singapore or Europe. Some Indian internet providers have no direct connection to Cloudflare, and their
+traffic to sites on Cloudflare's free plan is then served from abroad instead of from Mumbai, Chennai or New Delhi.
+Opening https://vsr-lab.vsrgroup.workers.dev/cdn-cgi/trace shows which Cloudflare data centre answers (the line
+`colo=`, a three-letter airport code; BOM, MAA and DEL are in India).
