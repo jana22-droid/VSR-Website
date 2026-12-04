@@ -154,7 +154,7 @@ GitHub Pages → Cloudflare.
 | Gallery | computer | first visit | 52 → 126 | 232 → 376 | 114 → 231 |
 | Gallery | computer | return visit | 16 → 42 | 92 → 124 | 44 → 65 |
 
-**From this machine, Cloudflare is slower.** Its first byte comes 20 to 100 ms later on every page and visit
+**From this machine, Cloudflare is slower.** Its first byte comes 12 to 97 ms later on every page and visit
 (about twice GitHub Pages' time), which also makes the total load slower on the computer. LCP is better on Home
 (11 to 26 % sooner on three of its four visits) and later on People and Gallery. The JavaScript is the same; it
 weighs about 1 kB more over the network because Cloudflare sends the security headers with every file.
