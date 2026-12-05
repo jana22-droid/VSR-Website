@@ -130,6 +130,8 @@ These steps follow Cloudflare's new design (late 2026). The page is called **Cre
 * **A change to `main`** (you editing a text file, a new photo, a new paper found by the IISER check): about two
   minutes later both GitHub Pages and the test site show it. The Actions tab shows a job **Cloudflare test site**
   after **deploy**; a green tick means the files were published and their headers checked.
+* **Every night at 00:20 India time** both copies are rebuilt from `main`, even if nothing changed, so a member
+  whose `Left:` month has just ended moves to Alumni by itself. The Actions tab shows it as a **scheduled** run.
 * **A pull request**: a comment titled **Cloudflare preview** appears with the preview's address, and is updated on
   each new push. The real site does not change until the pull request is merged.
 * **A speed check** at any time: Actions tab → **Speed comparison** → **Run workflow** → **Run workflow**
@@ -143,6 +145,7 @@ These steps follow Cloudflare's new design (late 2026). The page is called **Cre
 | **Authentication error** (code 10000), or **"Unable to authenticate request"** | The key is wrong, has expired, or lacks the permission | Make a new key (steps 11–19), then GitHub → Settings → Environments → production → `CLOUDFLARE_API_TOKEN` → ✏️ → paste → **Update secret** |
 | **"You need to register a workers.dev subdomain"** | Step B was skipped | Do step B, then ask Claude Code to re-run the job |
 | **Header check** failed (red cross) | A page or file is missing a security or caching header | Nothing to do: tell Claude Code; it fixes the cause. The real site (GitHub Pages) is not affected |
+| **Header check** failed on `connection: TLS 1.0 refused` or `TLS 1.1 refused` (on the lab's domain) | The domain still accepts the two oldest lock types (SSL Labs would give B) | Section 7, steps 1 to 6 |
 | The key was pasted somewhere it should not be | Treat it as leaked | docs/SECURITY.md, section 6, "The Cloudflare key leaked" |
 
 ## 6. For whoever looks after the site later
@@ -153,7 +156,8 @@ These steps follow Cloudflare's new design (late 2026). The page is called **Cre
 | The gatekeeper and its tests | `worker/src/index.ts`, `worker/test/` (run by `npm test`) |
 | Security and caching headers, Content Security Policy (with the hashes of the inline code) | `scripts/lib/headers.mjs`, written to `_site/_headers` by `npm run build` |
 | Header check (run against any copy: `npm run check-headers -- <address ending in />`) | `scripts/check-headers.mjs` |
-| Publishing the test site after each build of `main` | `.github/workflows/deploy.yml`, job `cloudflare` |
+| Which TLS versions an address accepts (used by the header check; tested in `tests/unit/tls.test.mjs`) | `scripts/lib/tls.mjs` |
+| Publishing the test site after each build of `main` (also the nightly rebuild at 00:20 India time) | `.github/workflows/deploy.yml`, job `cloudflare` |
 | Previews for pull requests (the first run creates the test site) | `.github/workflows/cloudflare-preview.yml` |
 | Speed comparison | `.github/workflows/speed-compare.yml`, `scripts/measure.mjs`, `scripts/compare-speed.mjs` |
 | Speed test from your own computer (for India: double-click, press Start) | `tools/speed-test.html` |
@@ -171,3 +175,38 @@ Page parts live at `parts/<page>/` because Cloudflare would first redirect `part
 
 **Edge settings (E1):** HTTP/3 and automatic compression are on by default on workers.dev; the header check confirms
 both on the real Cloudflare addresses. For the lab's domain (Stage 4) they are switched on in its zone settings.
+
+## 7. The lab's domain: the connection settings for an A+ at SSL Labs (at the launch)
+
+SSL Labs (https://www.ssllabs.com/ssltest/) grades the connection itself: which versions of the lock (TLS) the
+server accepts, the certificate, and the "HTTPS only" header. On 4 December 2026 the preview got **B** on all four
+Cloudflare servers, for one reason only: *"This server supports TLS 1.0 and TLS 1.1. Grade capped to B."* Everything
+else was already at the top: TLS 1.3 with post-quantum key exchange, a trusted certificate with no chain issues,
+forward secrecy ("ROBUST"), no known weakness, and HSTS "with long duration". On workers.dev the old versions are
+Cloudflare's own setting, which no account can change, so the test site and the previews stay at B. On the lab's
+domain it is one setting, and the grade becomes **A+** (the "+" comes from the HSTS header the site already sends).
+
+Switching the old versions off loses no real visitor: only browsers from about 2013 still need them (Android 4.3 and
+older, Internet Explorer 10 and older, Safari 6 on OS X 10.8), and those cannot run the site's scripts anyway.
+
+Once the lab's domain is on Cloudflare (Claude Code guides that step at the launch):
+
+1. Open https://dash.cloudflare.com and sign in.
+2. Click the lab's domain in the list.
+3. In the menu on the left, click **SSL/TLS**, then **Edge Certificates**. (Cloudflare moves its menus from time to
+   time. If you cannot find it, type **Minimum TLS** into the search box at the top of the page.)
+4. **Always Use HTTPS**: switch it **On**.
+5. **Minimum TLS Version**: choose **TLS 1.2**. If a **Save** button appears, press it.
+6. **TLS 1.3**: make sure it is **On**.
+7. **HTTP Strict Transport Security (HSTS)**: leave it as it is (off). The site already sends its own
+   (docs/SECURITY.md, section 7); a second setting could send a different value.
+8. Check: open https://www.ssllabs.com/ssltest/, type the lab's domain, press **Submit** and wait (about a minute per
+   server). Every row should show **A+**.
+
+The header check repeats the main part of step 8 after every publish: on the lab's domain it fails if TLS 1.0 or 1.1
+is accepted, or if TLS 1.2 or 1.3 is missing. On workers.dev it prints a note instead, because nobody can change it
+there.
+
+Not part of the grade, nothing to do: "DNS CAA: No"; "OCSP stapling: No" (the certificate publishes revocations as a
+list only, see "Revocation information: CRL" in the report, so there is nothing to staple); and the four TLS 1.2
+suites marked "WEAK" (older CBC suites Cloudflare keeps for old devices; they still have forward secrecy).

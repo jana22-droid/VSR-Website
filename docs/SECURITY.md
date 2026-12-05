@@ -18,7 +18,7 @@ A *secret* is any password, key or token. The rules:
    repository.
 5. If a secret was ever pasted somewhere it should not be, treat it as leaked (section 6).
 
-## 2. What protects the site today (Stage 1)
+## 2. What protects the site today (Stage 2)
 
 The site is still a static site with no logins, no database and no forms. GitHub Pages is still the real address;
 since Stage 1 the same build is also served by Cloudflare at the test site (`vsr-lab.vsrgroup.workers.dev`), and
@@ -39,6 +39,9 @@ becomes the real site at the launch. What is in place:
 | Safe HTML: text goes through `esc`, captions through `rich`, links through `safeUrl` | `scripts/lib/render.mjs` | on, covered by unit tests |
 | `safeUrl` ignores hidden tabs, line breaks and control characters and backslashes (they cannot disguise a `javascript:` link) | `scripts/lib/render.mjs` | on since Stage 0 |
 | The preview server never serves files outside `_site/` | `scripts/serve.mjs` | on since Stage 0 |
+| One writer for the text files: it changes only the fields asked for and leaves every other character as it was; it refuses names it does not know, text that would start a new field or member, and hidden control characters; and it reads its result back, so a change that would not read back exactly as asked is refused and nothing is written | `scripts/lib/parse.mjs` (the website's server functions will use this same file) | ready since Stage 2, covered by unit tests (and checked once against 300,000 made-up files); in use when edits from the website start (Stage 6) |
+| Every page names the version of the code it was built from (`<meta name="build-commit">`: the public fingerprint of a commit in this public repository, nothing secret) | `scripts/build.mjs`, `scripts/lib/render.mjs` | on since Stage 2 |
+| The test-only date setting (`SITE_TODAY`, to try a future day) is never set by the workflows; a wrongly written value stops the build instead of publishing a wrong site | `scripts/build.mjs` | on since Stage 2 |
 | Security headers on every page and file (OWASP's list, section 7): HTTPS only for two years (HSTS), no type guessing, no framing by other sites, referrer kept to the site's name, 30 browser features switched off (camera, microphone, location, payment, USB, Bluetooth and more), windows, pages and files isolated from other sites, no address look-ups before a click | `_headers`, written by `scripts/lib/headers.mjs` at every build | Cloudflare, since Stage 1; OWASP's full list since 4 December 2026 |
 | Content Security Policy: everything is blocked except the site's own scripts, styles, pictures and fonts, plus exactly the inline scripts and styles the build found (by their SHA-256 hash); no outside addresses, no `eval`, no plugins, no framing, forms only to the site itself (section 7) | same | Cloudflare, **switched on** since 4 December 2026 (report only before) |
 | Trusted Types: only the site's own code may turn text into page content, which stops DOM-based cross-site scripting (Chrome, Edge and browsers built on them; others ignore it) | the policy, and `src/js/app.js` | Cloudflare, since 4 December 2026 |
@@ -47,6 +50,7 @@ becomes the real site at the launch. What is in place:
 | The gatekeeper (Worker) runs only for `/api/` addresses; it answers "not found" (there are no functions yet), never lets an answer be stored, and sends the same security headers with a policy that allows nothing | `worker/src/index.ts` | Cloudflare, since Stage 1 |
 | The offline helper never stores or answers `/api/` addresses from a copy | `src/sw.js` | on since Stage 1 |
 | Pages the offline helper builds while offline keep the security headers of the stored copy | `src/sw.js` | on since 4 December 2026 |
+| The connection: TLS 1.3 with post-quantum key exchange, a trusted certificate, forward secrecy, no known weakness, HSTS (SSL Labs, 4 December 2026) | Cloudflare | on. On workers.dev Cloudflare also still accepts TLS 1.0 and 1.1, which no account can change (SSL Labs grade B); on the lab's domain they are switched off at the launch (A+; docs/CLOUDFLARE.md, section 7), and the header check fails if they are not |
 | The Cloudflare deploy key can only publish Workers (no DNS, no billing, no other settings), lives only in the GitHub `production` environment, and is never shown in logs | GitHub → Settings → Environments | on since 4 December 2026 (expires 4 December 2027, section 5) |
 | Pull requests from other people's copies of the repository (forks) never get the deploy key | `.github/workflows/cloudflare-preview.yml` | on since Stage 1 |
 | The repository is public: anyone can read the code and its whole history (checked 4 December 2026: no keys or passwords in it, and no location or camera data in any photo, past or present) | GitHub → Settings | **public until the owner decides, at the launch** (docs/CLOUDFLARE.md, section 1) |
@@ -55,11 +59,11 @@ becomes the real site at the launch. What is in place:
 
 | Check | Runs | Fails when |
 |---|---|---|
-| Unit tests (`npm test`) | every pull request and branch push | the text reader or the safe-HTML helpers misbehave |
+| Unit tests (`npm test`) | every pull request and branch push | the text reader or writer, the end dates (`Left:` and `content/tenure.txt`), the nightly rebuild time or the safe-HTML helpers misbehave |
 | Browser tests (`npm run test:e2e`) | same | a page shows an error, breaks a layout rule, or a locked animation takes the wrong path |
 | `npm audit --omit=dev --audit-level=high` | same, and every Monday | a library used to build the site has a known high or critical problem |
 | gitleaks (whole history) | same, and every Monday | anything that looks like a password, key or token is found in any commit |
-| Header check (`scripts/check-headers.mjs`: 122 checks on a local copy, 125 on Cloudflare itself) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
+| Header check (`scripts/check-headers.mjs`: 122 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
 | Browser tests on the Cloudflare copy | every pull request and branch push | anything above, or anything the security policy would block (Chrome only notes such things quietly, so the tests listen for them) |
 
 To run gitleaks on your own computer: download it from https://github.com/gitleaks/gitleaks/releases,

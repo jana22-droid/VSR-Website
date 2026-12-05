@@ -135,6 +135,7 @@ export function layout(d, route, body, assets) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(plain(desc)).slice(0, 300)}">
+<meta name="build-commit" content="${esc(d.commit || 'unknown')}">
 <meta name="theme-color" content="#070a1a">
 <meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
@@ -589,13 +590,19 @@ function pageFunding(d) {
 }
 
 // PEOPLE ---------------------------------------------------------------------
+// "since August 2026" for a current member; "August 2026 – June 2027" for one who has left (tenure moves project
+// students to the alumni, where they appear with this card)
+export function memberPeriod(m) {
+  if (m.alumni && m.left) return m.joined ? `${m.joined} – ${m.left}` : `until ${m.left}`;
+  return m.joined ? `since ${m.joined}` : '';
+}
 function memberCard(m, i) {
   return `<button type="button" class="member reveal" style="--i:${i % 8}" data-member="${esc(m.id)}" data-batch="${esc(m.batch)}" aria-label="${esc(m.name)}, ${esc(m.role)}, open profile">
   <span class="member-photo" style="--ph:${m.photo ? m.photo.color : 'transparent'}">${m.photo ? pic(m.photo, { alt: '', sizes: '(min-width: 1100px) 240px, (min-width: 700px) 30vw, 45vw' }) : avatar(m)}</span>
   <span class="member-body">
     <span class="member-name">${esc(m.name)}</span>
     <span class="member-role">${esc(m.role)}</span>
-    <span class="member-meta">${[m.idno, m.joined ? 'since ' + m.joined : ''].filter(Boolean).map(esc).join(' · ')}</span>
+    <span class="member-meta">${[m.idno, memberPeriod(m)].filter(Boolean).map(esc).join(' · ')}</span>
   </span>
 </button>`;
 }

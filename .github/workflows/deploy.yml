@@ -7,6 +7,9 @@
 #     publication page (https://www.iisertvm.ac.in/faculty/siva/publications).
 #     New papers (and their cover art) are added to content/publications.txt
 #     and the site is rebuilt; if nothing is new, nothing happens.
+#   - every night at 00:20 India time (BLD-4): the site is rebuilt and published, so a member whose
+#     "Left:" month has just ended moves to Alumni on the 1st without anyone changing a file
+#     (members/README.md). Later stages add the call to the lab's daily server job here.
 # Can also be started by hand: "Actions" tab → "Build & deploy website" → "Run workflow"
 # (this also checks IISER for new papers first).
 #
@@ -22,6 +25,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '17 */6 * * *'   # 00:17, 06:17, 12:17, 18:17 UTC (05:47, 11:47, 17:47, 23:47 IST)
+    - cron: '50 18 * * *'    # 18:50 UTC = 00:20 IST, the nightly rebuild (tenure); this exact text is used below
 
 # Each job below gets only the rights it needs; anything not listed is "none".
 # Actions are pinned to exact versions (the long code is the version's fingerprint),
@@ -35,7 +39,8 @@ concurrency:
 jobs:
   publications:
     name: Check IISER for new publications
-    if: github.event_name != 'push'
+    # not on pushes, and not at the nightly rebuild (the publication check stays at four times a day)
+    if: github.event_name != 'push' && github.event.schedule != '50 18 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -83,8 +88,8 @@ jobs:
 
   build:
     needs: publications
-    # pushes and manual runs always build; the timed check only when it found something new
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.publications.outputs.changed == 'true') }}
+    # pushes, manual runs and the nightly rebuild always build; the publication check only when it found something new
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || github.event.schedule == '50 18 * * *' || needs.publications.outputs.changed == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

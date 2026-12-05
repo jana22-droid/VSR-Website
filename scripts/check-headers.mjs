@@ -15,11 +15,15 @@
 // arrive, they fail.
 // The site must be at the root of the address (as on Cloudflare), not in a folder as on GitHub Pages.
 // On a real Cloudflare address (https://) it also checks the edge settings of the plan (E1): pages and scripts
-// arrive compressed, and HTTP/3 is offered. (The copy on this computer does neither, so it skips those.)
+// arrive compressed, and HTTP/3 is offered. (The copy on this computer does neither, so it skips those.) It also
+// checks the connection the way SSL Labs grades it: TLS 1.3 and 1.2 offered, TLS 1.1 and 1.0 refused (a server that
+// accepts them is capped at grade B). On workers.dev Cloudflare still accepts the old two and no account can change
+// that, so there they are printed as a note instead of a failure; on any other address they must be refused.
 // Addresses on workers.dev (the test site and previews) must carry "X-Robots-Tag: noindex"; any other address
 // must not (it would hide the real site from search engines).
 import fs from 'node:fs';
 import { headersOfRule, inlineHashes, securityHeaders, TRUSTED_TYPES_POLICY, YEAR } from './lib/headers.mjs';
+import { tlsVersion, TLS_NAMES } from './lib/tls.mjs';
 
 const base = process.argv.slice(2).find((a) => /^https?:\/\//.test(a));
 if (!base || !base.endsWith('/')) {
@@ -184,6 +188,22 @@ try {
       check(/^(br|gzip|zstd)$/.test(h(res, 'Content-Encoding') || ''), `/${f}: arrives compressed (${h(res, 'Content-Encoding') || 'not compressed'})`);
     }
     check(/h3=/.test(h(first.res, 'Alt-Svc') || ''), `HTTP/3 offered (Alt-Svc: ${h(first.res, 'Alt-Svc') || 'none'})`);
+    // the connection itself (what SSL Labs grades): TLS 1.3 and 1.2 offered, the old TLS 1.1 and 1.0 refused
+    const { hostname } = new URL(base);
+    const port = Number(new URL(base).port) || 443;
+    for (const v of ['TLSv1.3', 'TLSv1.2']) {
+      const r = await tlsVersion(hostname, port, v);
+      check(r.result === 'accepted', `connection: ${TLS_NAMES[v]} offered (${r.result}: ${r.detail})`);
+    }
+    for (const v of ['TLSv1.1', 'TLSv1']) {
+      const r = await tlsVersion(hostname, port, v);
+      if (testSite && r.result === 'accepted') {
+        // not counted: no account can change it on workers.dev, so it would fail every preview for good
+        console.log(`note connection: ${TLS_NAMES[v]} still accepted. On workers.dev this is Cloudflare's own setting, which no account can change (SSL Labs grade B there); the lab's domain must refuse it (docs/CLOUDFLARE.md, section 7)`);
+      } else {
+        check(r.result === 'refused', `connection: ${TLS_NAMES[v]} refused (${r.result}: ${r.detail})`);
+      }
+    }
   }
   for (const f of js) {
     await fixedFile(f, /javascript/);

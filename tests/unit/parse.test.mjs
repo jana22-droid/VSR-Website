@@ -75,5 +75,5 @@ test('isPresent: empty and "present"-like words mean the person is still here', 
   assert.equal(isPresent('April 2020'), false);
 });
 
-// Stage 2 (A4 "Future end dates"): a Left: date in the future must mean "current member until that month ends".
-test.todo('isPresent treats a future Left: month as still present (Stage 2)');
+// A4 "Future end dates", fixed in Stage 2: the alumni rule (hasLeft) and the tenure rules are tested in
+// tests/unit/tenure.test.mjs.

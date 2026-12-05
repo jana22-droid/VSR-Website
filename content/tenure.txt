@@ -1,0 +1,19 @@
+# How long each kind of member usually stays in the lab.
+#
+# When a new member is added through the website, their end date ("Left:") is filled in from this list, and can
+# be changed before saving. Example: joined August 2026 as a BS-MS major project student gives Left: June 2027.
+# A member stays a current member until the end of their "Left:" month and moves to Alumni on the 1st of the next
+# month (India time), by itself: the website is rebuilt every night just after midnight.
+#
+# One line per kind of member:   role words | month they end in | years after joining
+#   - role words: words from the member's Role. Several can be given with "/" between them.
+#     The first line whose words appear in the Role is used.
+#   - "none": no automatic end date (the Master or Submaster sets it when known)
+#   - "ask": the date is picked when the member is added
+# Lines starting with # are notes and are ignored.
+
+# Role words                   | ends in month | years after joining
+BS-MS Major Project            | June          | 1
+MSc Project                    | June          | 1
+PhD                            | none          (set by the Master or Submaster when known)
+Visiting / Intern              | ask           (picked when adding)

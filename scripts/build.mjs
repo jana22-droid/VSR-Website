@@ -11,8 +11,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseRecords, get, all, aliases, parseMonthYear, isPresent } from './lib/parse.mjs';
+import {
+  parseRecords, get, all, aliases, parseMonthYear, isPresent, hasLeft, indiaMonth, tenureRules, MEMBER_KEYS, GALLERY_KEYS,
+} from './lib/parse.mjs';
 import { initImages, processImage, IMAGE_EXT, makeIcons } from './lib/images.mjs';
 import { ROUTES, layout, pages, plain } from './lib/render.mjs';
 import { APP_ICON_SVG } from './lib/icons.mjs';
@@ -93,11 +96,38 @@ function initials(name) {
 // avatar colour: a hue picked from the name, from blue through violet to pink (first site)
 const hue = (s) => 190 + (parseInt(hash(s).slice(0, 6), 16) % 140);
 
+// The moment the site is built for. Normally now; SITE_TODAY=2027-07-01 builds the site as it will look on that day
+// (midday in India), to try out who becomes an alumnus when (members/README.md). Never set on GitHub.
+function buildMoment() {
+  const day = process.env.SITE_TODAY;
+  if (day === undefined || day === '') return { now: new Date(), test: false };
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  const d = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 6, 30)) : null;
+  if (!d || d.getUTCMonth() !== Number(m[2]) - 1 || d.getUTCDate() !== Number(m[3])) {
+    throw new Error(`SITE_TODAY must be a date written like 2027-07-01, not "${day}"`);
+  }
+  return { now: d, test: true };
+}
+// The commit the site is built from (40 hexadecimal characters), written into every page as
+// <meta name="build-commit">, so anyone can see which version of the content a page shows (BLD-5).
+function buildCommit() {
+  const ok = (s) => /^[0-9a-f]{40}$/.test(s || '');
+  let sha = '';
+  try { sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* not a git checkout */ }
+  if (!ok(sha)) sha = process.env.GITHUB_SHA || '';
+  return ok(sha) ? sha : 'unknown';
+}
+
 // ---------------------------------------------------------------------------
 async function main() {
   console.log('Building VSR lab website…');
   const sharpOK = await initImages();
   console.log(sharpOK ? '  image optimisation: on (sharp)' : '  image optimisation: OFF (sharp not installed) — originals will be used');
+  const { now, test: testDay } = buildMoment();
+  const month = indiaMonth(now); // this month in India: a "Left:" month counts until it has ended there
+  const commit = buildCommit();
+  if (testDay) console.log(`  TEST BUILD: the site is built as it will look on ${process.env.SITE_TODAY} (SITE_TODAY)`);
+  console.log(`  built from commit ${commit}`);
   fs.rmSync(SITE, { recursive: true, force: true });
   fs.mkdirSync(SITE, { recursive: true });
   const img = (abs, group, preset, name, extra = {}) => abs ? processImage(abs, { site: SITE, cache: CACHE, group, preset, name, ...extra }) : null;
@@ -212,25 +242,11 @@ async function main() {
   for (let y = minY; y <= maxY; y++) pubStats.years.push({ year: y, count: pubs.filter((p) => Number(p.year) === y).length });
 
   // ---- members ------------------------------------------------------------------
-  const MEMBER_KEYS = aliases({
-    name: ['full name', 'fullname'],
-    role: ['position', 'designation', 'program', 'programme', 'title', 'lab role', 'course'],
-    id: ['roll', 'roll no', 'rollno', 'roll number', 'registration', 'reg no', 'registration number', 'student id', 'id no', 'id number'],
-    joined: ['since', 'start', 'started', 'joining', 'joining date', 'date of joining', 'year joined', 'joined on', 'join date', 'batch'],
-    left: ['until', 'till', 'end', 'ended', 'graduated', 'completed', 'leaving', 'left on', 'end date'],
-    about: ['bio', 'description', 'research', 'work', 'info', 'details', 'research interest', 'research interests', 'interests', 'project', 'working on'],
-    from: ['hometown', 'native', 'place', 'home', 'state', 'native place'],
-    email: ['mail', 'e-mail', 'email id'],
-    thesis: ['thesis title'],
-    now: ['current position', 'currently', 'now at', 'present position', 'current'],
-    award: ['awards', 'achievement', 'achievements', 'honour', 'honor', 'fellowship', 'honours'],
-    photo: ['image', 'picture', 'pic'],
-    group: ['category', 'section'],
-    status: [],
-    website: ['web', 'homepage', 'link', 'linkedin', 'scholar', 'google scholar', 'orcid', 'url'],
-    alias: ['aliases', 'also known as', 'publishes as'],
-    focus: ['crop', 'photo focus', 'face'],
-  });
+  // the keys of a member file (MEMBER_KEYS) are shared with the website's editor: scripts/lib/parse.mjs
+  // content/tenure.txt: how long each kind of member usually stays; the add-member form fills in "Left:" from it
+  // (MEM-2). The build only checks that the file can be read, so a mistake shows up here first.
+  const tenure = tenureRules(readText('content/tenure.txt'));
+  for (const p of tenure.problems) warn(`content/tenure.txt ${p}`);
   const memberDir = path.join(ROOT, 'members');
   const byDir = new Map();
   for (const f of walk(memberDir)) {
@@ -291,7 +307,12 @@ async function main() {
     const batch = relParts.find((x) => /^(19|20)\d{2}$/.test(x)) || ((get(rec, 'joined').match(/(19|20)\d{2}/) || [''])[0]);
     const left = get(rec, 'left');
     const status = get(rec, 'status').toLowerCase();
-    const alumni = (left && !isPresent(left)) || /alum|former|past/.test(status) || relParts.some((x) => /^(alumni|past|former)/i.test(x));
+    // a "Left:" month that has not ended yet in India means a current member until it ends (BLD-2); the daily build
+    // just after midnight moves them to the alumni (MEM-3)
+    const leftAlready = hasLeft(left, month);
+    if (!isPresent(left) && parseMonthYear(left) === null) warn(`${where}: "Left: ${left}" is not a month and year (like June 2027), so this member is shown as an alumnus`);
+    else if (left && !leftAlready) console.log(`  · ${name} stays a current member until the end of ${left}`);
+    const alumni = leftAlready || /alum|former|past/.test(status) || relParts.some((x) => /^(alumni|past|former)/i.test(x));
     const r = role.toLowerCase();
     const forced = get(rec, 'group').toLowerCase();
     let category = 'other';
@@ -389,7 +410,8 @@ async function main() {
   for (const f of galFiles.filter((x) => IMAGE_EXT.test(x))) {
     const base = path.parse(f).name;
     const txt = galFiles.find((x) => /\.(txt|md)$/i.test(x) && path.dirname(x) === path.dirname(f) && keyOf(x) === keyOf(f));
-    const rec = txt ? (parseRecords(fs.readFileSync(txt, 'utf8'), { known: aliases({ title: [], date: ['when'], caption: ['description', 'text', 'people'] }) })[0] || new Map()) : new Map();
+    // GALLERY_KEYS (scripts/lib/parse.mjs) also knows "Added-by:", who uploaded a photo; it is never shown (BLD-6)
+    const rec = txt ? (parseRecords(fs.readFileSync(txt, 'utf8'), { known: GALLERY_KEYS })[0] || new Map()) : new Map();
     const prefix = base.match(/^((?:19|20)\d{2})(?:[-_ .](\d{1,2}))?/);
     const date = get(rec, 'date') || (prefix ? (prefix[2] ? new Date(Number(prefix[1]), Number(prefix[2]) - 1, 1).toLocaleString('en-GB', { month: 'long', year: 'numeric' }) : prefix[1]) : '');
     const title = get(rec, 'title') || base.replace(/^((?:19|20)\d{2})([-_ .]\d{1,2})?[-_ .]*/, '').replace(/[_-]+/g, ' ').trim() || 'Photo';
@@ -404,11 +426,11 @@ async function main() {
   const campus = fs.existsSync(campusAbs) ? await img(campusAbs, 'misc', 'figure', 'campus') : null;
 
   // ---- assemble -----------------------------------------------------------------------------------
-  const now = new Date();
+  // dates in India time: the daily build runs at 00:20 there, when it is still the day before on GitHub's clock
   const d = {
     lab, pi, research, funding, pubs, pubStats, members: membersData, past, collaborators, news, gallery, campus,
-    groupAuthorNames, year: now.getFullYear(),
-    buildDate: now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+    groupAuthorNames, year: Math.floor(month / 100), commit,
+    buildDate: now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }),
     descriptions: {
       home: lab.intro,
       research: lab.researchIntro || 'We explore the early events taking place in photoexcited molecules using computational studies.',
@@ -444,7 +466,7 @@ async function main() {
   let cssSrc = fs.readFileSync(path.join(ROOT, 'src/css/style.css'), 'utf8');
 
   // fonts: keep only the letters this website uses — same look, a fraction of the download
-  const usedText = secs.map((x) => x.inner).join('') + layout(d, 'home', '', { css: '', js: '', preload: [] }) + notFound(lab) + Object.values(jsSrc).join('') + cssSrc;
+  const usedText = secs.map((x) => x.inner).join('') + layout(d, 'home', '', { css: '', js: '', preload: [] }) + notFound(lab, commit) + Object.values(jsSrc).join('') + cssSrc;
   const fontURL = await buildFonts(path.join(ROOT, 'src/fonts'), usedText);
   cssSrc = cssSrc.replace(/url\(\.\.\/fonts\/([\w.-]+\.woff2)\)/g, (m, f) => `url(../${fontURL[f] || 'fonts/' + f})`);
 
@@ -525,7 +547,7 @@ async function main() {
     .split('__VERSION__').join(version).split('__CORE__').join(JSON.stringify(core)).split('__PARTS__').join(JSON.stringify(Object.values(partURL)));
   fs.writeFileSync(path.join(SITE, 'sw.js'), sw);
 
-  fs.writeFileSync(path.join(SITE, '404.html'), notFound(lab));
+  fs.writeFileSync(path.join(SITE, '404.html'), notFound(lab, commit));
   fs.writeFileSync(path.join(SITE, '.nojekyll'), '');
   fs.writeFileSync(path.join(SITE, 'robots.txt'), 'User-agent: *\nAllow: /\n');
 
@@ -578,8 +600,9 @@ async function buildFonts(dir, text) {
   return out;
 }
 
-function notFound(lab) {
+function notFound(lab, commit) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="build-commit" content="${commit}">
 <title>Page not found · ${lab.name.replace(/[<>&"]/g, '')}</title>
 <style>:root{--bg:#070a1a;--text:#eef1ff;--muted:#8f98c4;--glow:139,92,246;--btn:linear-gradient(120deg,#7c3aed,#4f46e5 45%,#0e7490)}:root.light{--bg:#f5f6fd;--text:#0b1026;--muted:#5b6590;--glow:109,40,217}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(60vmax 60vmax at 70% 30%,rgba(var(--glow),.14),transparent 60%),var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:center;padding:24px}
