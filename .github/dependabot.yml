@@ -17,6 +17,18 @@ updates:
     commit-message:
       prefix: 'Update'
 
+  # the pinned Supabase tool used by the database tests (tools/supabase)
+  - package-ecosystem: npm
+    directory: /tools/supabase
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      database-tools:
+        patterns: ['*']
+    commit-message:
+      prefix: 'Update'
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -1,0 +1,8 @@
+{
+  "name": "vsr-lab-supabase-tools",
+  "private": true,
+  "description": "The Supabase command-line tool, pinned, for the local test database and its checks (npm run db:start, npm run test:db). Kept apart from the site's own tools so building the site never downloads it.",
+  "devDependencies": {
+    "supabase": "3.2.0"
+  }
+}

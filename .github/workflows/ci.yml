@@ -10,6 +10,10 @@
 #      Cloudflare serves it (npx wrangler dev, on the test machine itself, no Cloudflare account
 #      needed), checks every security and caching header, and runs every browser test again
 #      there, failing on anything the security policy would block.
+#   3. "Database tests": starts the local Supabase database on the test machine (no Supabase
+#      account, no key), applies every migration, and checks every table and function for each
+#      role (visitor, unverified session, PhD, Submaster, Master, ended login), the Security and
+#      Performance Advisors (no warning allowed), and what the Data API exposes.
 # A red cross on a pull request means one of these failed: open "Details" to see which.
 name: Checks
 
@@ -132,3 +136,34 @@ jobs:
             test-results-cloudflare/
             ${{ runner.temp }}/wrangler.log
           retention-days: 7
+
+  database:
+    name: Database tests (every role, Security Advisor, Data API)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/supabase/package-lock.json
+
+      - name: Install the Supabase tool (pinned in tools/supabase)
+        run: npm run db:tools
+
+      # Local only: the database runs on this test machine and is thrown away afterwards. The keys it prints are
+      # the same public defaults for every local Supabase, but they are left out of the log all the same.
+      - name: Start the local database (all migrations and the test accounts)
+        shell: bash
+        run: npm run db:start 2>&1 | { grep -v -i -E 'key|secret|sb_|eyJ' || true; }
+
+      - name: Database tests (pgTAP), Security and Performance Advisors, Data API check
+        run: npm run test:db
+
+      - name: Advisors' notes (information only)
+        if: always()
+        run: tools/supabase/node_modules/.bin/supabase db advisors --type all --level info

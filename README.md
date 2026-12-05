@@ -91,12 +91,13 @@ something failed — open **Details** to see what.
 | gitleaks | no password, key or token anywhere in the history | see `docs/SECURITY.md` |
 | Header check | on the Cloudflare copy, every page, file and `/api/` answer carries the security headers and the right caching, and the security policy allows exactly the inline code of each page (122 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | `npm run cloudflare`, then `npm run check-headers -- http://127.0.0.1:8787/` |
 | Browser tests on the Cloudflare copy | all of the browser tests again, as Cloudflare serves the site, failing on anything the security policy would block | `npm run cloudflare`, then `E2E_BASE=http://127.0.0.1:8787/ npm run test:e2e` |
+| Database tests | for every role (visitor, PhD, Submaster, Master, ended login), every table and function of the back-office database allows exactly what it should; Supabase's Security and Performance Advisors give no warning; the Data API exposes nothing else | needs Docker: `npm run db:tools`, `npm run db:start`, then `npm run test:db` |
 
 The browser tests need Playwright's Chromium once: `npx playwright install chromium`.
 Speed is measured with `node scripts/measure.mjs <site address>` (and compared with
 `node scripts/compare-speed.mjs`); the numbers to beat are in [`docs/BASELINE.md`](docs/BASELINE.md).
 Security rules and the owner's checklist are in [`docs/SECURITY.md`](docs/SECURITY.md); Cloudflare's set-up in
-[`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md).
+[`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md); the database in [`docs/DATABASE.md`](docs/DATABASE.md).
 
 ## How it works
 
@@ -115,11 +116,16 @@ scripts/     build.mjs turns all of the above into the finished site in _site/
              measure.mjs measures page speed (first byte, LCP, load, JavaScript size);
              compare-speed.mjs puts two measurements side by side
              check-headers.mjs checks the headers of a running Cloudflare copy
+             check-db-api.mjs checks from the outside what the local database's Data API exposes
 worker/      the gatekeeper on Cloudflare (src/index.ts) and its tests; only runs for /api/ addresses
 wrangler.jsonc   Cloudflare settings (no secrets)
 tests/       unit/ (node --test) and e2e/ (Playwright browser tests)
-tools/       speed-test.html: GitHub Pages against Cloudflare, from your own computer (double-click it)
-docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to beat), CLOUDFLARE.md (set-up)
+tools/       speed-test.html: GitHub Pages against Cloudflare, from your own computer (double-click it);
+             supabase/: the pinned Supabase tool for the database tests
+supabase/    the back-office database: migrations/ (tables and access rules), tests/ (every role), seed.sql
+             (test logins, local only), config.toml (local settings, no secrets)
+docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to beat), CLOUDFLARE.md (set-up),
+             DATABASE.md (tables, who may see what, how it is tested)
 .github/workflows/deploy.yml   builds and publishes on every push to main (GitHub Pages and the Cloudflare test
                                site), checks IISER 4× a day, rebuilds every night at 00:20 India time
 .github/workflows/ci.yml       tests every change before it reaches main (read-only)
