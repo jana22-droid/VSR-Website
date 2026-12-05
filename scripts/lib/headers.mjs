@@ -133,8 +133,9 @@ export function headersFile(csp) {
   const rules = [
     block('/*', securityHeaders(csp)),
     ...IMMUTABLE.map((p) => block(p, { 'Cache-Control': YEAR })),
-    // signed-in pages (later stages): never stored, and no address passed on to other sites
-    block('/profile/*', { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }, ['Referrer-Policy']),
+    // signed-in pages (the Profile page, the two password pages): never stored, kept out of search engines, and no
+    // address passed on to other sites
+    ...['/profile/*', '/account/*'].map((p) => block(p, { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' }, ['Referrer-Policy'])),
     // the test site and pull-request previews on workers.dev stay out of search engines; the real address does not match
     block('https://:worker.:account.workers.dev/*', { 'X-Robots-Tag': 'noindex' }),
   ];

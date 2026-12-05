@@ -253,6 +253,18 @@ sub, sup { font-size: .72em; line-height: 0; }
 .icon-btn:hover { box-shadow: var(--glass-hi), var(--neon); }
 .icon-btn:active { transform: scale(.92); }
 .icon-btn .ic { width: 20px; height: 20px; }
+/* signing in (only in the copy built with it): "Log in" and the round avatar share one slot as wide as the wider of
+   the two, so swapping them moves nothing (AUTH-1, AUTH-7); the avatar is painted before the first frame */
+.who-slot { display: grid; align-items: center; justify-items: end; }
+.who-slot > * { grid-area: 1 / 1; transition: opacity .3s var(--ease), visibility 0s; }
+:root:not(.who) .who-btn, :root.who .login-btn { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s var(--ease), visibility 0s linear .3s; }
+:root:not(.who) .nav-profile, :root:not(.who) .sheet-profile { display: none; }
+:root:not(.js) .who-slot { visibility: hidden; }
+.login-btn .ic { display: none; }
+.who-btn { position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font-size: .88rem; font-weight: 700; letter-spacing: .02em; color: var(--text); transition: box-shadow .3s var(--ease), opacity .3s var(--ease); }
+.who-btn::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--who-p, none) center / cover no-repeat; }
+.who-i::before { content: var(--who-i, ""); }
+.who-btn:hover { box-shadow: var(--glass-hi), var(--neon); }
 .ic-sun { display: none; }
 :root[data-theme="light"] .ic-sun { display: block; }
 :root[data-theme="light"] .ic-moon { display: none; }
@@ -322,14 +334,14 @@ a[data-link], a[data-link] img, button img { -webkit-user-drag: none; }
   box-shadow: var(--glass-hi);
 }
 /* things that float over the page: real frosted glass, the page passes underneath */
-.topbar .brand, .mainnav, .icon-btn, .join-btn, .appbar-title, .tabbar, .lb-btn, .toast {
+.topbar .brand, .mainnav, .icon-btn, .join-btn, .login-btn, .who-btn, .appbar-title, .tabbar, .lb-btn, .toast {
   background: var(--bar-fill);
   -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur);
   border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge);
   box-shadow: var(--glass-hi), var(--bar-shadow);
 }
 /* labels on floating glass stay readable whatever passes underneath */
-.topbar .brand-text, .mainnav-link, .join-btn, .appbar-title, .tab { text-shadow: var(--bar-text-shadow); }
+.topbar .brand-text, .mainnav-link, .join-btn, .login-btn, .who-btn, .appbar-title, .tab { text-shadow: var(--bar-text-shadow); }
 /* hovering a glass panel lights its edge */
 .glance-card:hover, .member:hover, .alum:hover, .contact-card:hover, .pub-mini-item a:hover, .pi-strip:hover, .stat:hover {
   border-color: rgba(var(--glow-rgb), .42) var(--glass-edge-2) var(--glass-edge-2) rgba(var(--glow-rgb), .42);
@@ -907,7 +919,7 @@ picture[data-defer] img { color: transparent; }
    its blur in every frame: the bars inside the opening page throughout, and the floating bars once the growing card
    has covered the whole screen (see .is-bar-still in openFrom) */
 .page.is-opening .pub-toolbar, .page.is-preparing .pub-toolbar,
-:root.is-bar-still .topbar .brand, :root.is-bar-still .mainnav, :root.is-bar-still .icon-btn, :root.is-bar-still .join-btn,
+:root.is-bar-still .topbar .brand, :root.is-bar-still .mainnav, :root.is-bar-still .icon-btn, :root.is-bar-still .join-btn, :root.is-bar-still .login-btn, :root.is-bar-still .who-btn,
 :root.is-bar-still .appbar-title, :root.is-bar-still .tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* on a computer (see openCard in app.js), a card in the page's own background light, rounded and with a shadow, grows
    out of the panel until it covers the whole screen; the page is put in place underneath, and the card fades away to
@@ -960,10 +972,10 @@ picture[data-defer] img { color: transparent; }
 
 /* ---- glass fallbacks ---- */
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .topbar .brand, .mainnav, .icon-btn, .join-btn, .appbar-title, .tabbar, .toast { background: var(--topbar-bg); }
+  .topbar .brand, .mainnav, .icon-btn, .join-btn, .login-btn, .who-btn, .appbar-title, .tabbar, .toast { background: var(--topbar-bg); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .topbar .brand, .mainnav, .icon-btn, .join-btn, .appbar-title, .tabbar, .toast, .sheet-panel, .profile-panel { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topbar .brand, .mainnav, .icon-btn, .join-btn, .login-btn, .who-btn, .appbar-title, .tabbar, .toast, .sheet-panel, .profile-panel { background: var(--surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 /* ==========================================================================
@@ -971,6 +983,19 @@ picture[data-defer] img { color: transparent; }
    ========================================================================== */
 @media (max-width: 1180px) {
   .mainnav-link { padding: 7px 10px; font-size: .86rem; }
+}
+/* below 1320 px "Log in" is a round person button like the theme button (phones and tablets: in the app bar, AUTH-1;
+   small laptops: so the menu keeps its room), still called "Log in" for screen readers. Signed in, the menu items sit a
+   little closer there, so "Profile" fits and the menu stays centred (AUTH-6). */
+@media (max-width: 1319.98px) {
+  .login-btn { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+  .login-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .login-btn .ic { display: block; width: 20px; height: 20px; }
+  .who-btn { width: 44px; height: 44px; }
+  :root.who .mainnav-link { padding-inline: 11px; }
+}
+@media (max-width: 1180px) {
+  :root.who .mainnav-link { padding-inline: 8px; }
 }
 @media (max-width: 1079px) {
   :root { --topbar-h: 64px; --tabbar-h: 64px; --tabbar-gap: 22px; }
@@ -993,6 +1018,7 @@ picture[data-defer] img { color: transparent; }
   }
   .topbar.show-title .appbar-title { opacity: 1; transform: none; }
   .icon-btn { width: 42px; height: 42px; }
+  .login-btn, .who-btn { width: 42px; height: 42px; }
   /* floating glass tab bar: the page scrolls underneath it */
   .tabbar {
     position: fixed; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: calc(10px + var(--safe-b)); z-index: 60;

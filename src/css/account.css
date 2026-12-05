@@ -1,0 +1,141 @@
+/* ==========================================================================
+   Signing in (build context C4, C5, D1, D2): the sign-in window, the Profile page's "Account & security" tile and
+   the two password pages. Loaded only when someone presses "Log in" or opens one of those pages (account-ui.js), so
+   visitors never download it. Uses the design system's colours and glass from style.css.
+   ========================================================================== */
+
+/* ---- the window: a glass panel in the middle of the screen, a sheet at the bottom on phones. It looks and moves like
+   the member profile: the same dimmed page (no blur: blurring the whole page made panels stutter), the same
+   see-through panel, and it grows out of the pressed button and shrinks back into it (growFrom and shrinkInto in
+   app.js); only when that button is not on screen does it rise (pop, sheet-up) and fade ---- */
+dialog.auth {
+  padding: 0; margin: auto; border: 0; background: none; color: var(--text);
+  width: min(440px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); overflow: visible;
+}
+dialog.auth::backdrop { background: rgba(3, 5, 15, .62); animation: fade .3s var(--ease) both; }
+dialog.auth.is-closing::backdrop { animation: fade .28s var(--ease-in) reverse both; }
+.auth-panel {
+  position: relative; max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain;
+  padding: 28px clamp(20px, 5vw, 32px) 24px; border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-solid) 90%, transparent);
+  border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge);
+  box-shadow: var(--glass-hi), 0 50px 100px -40px rgba(0, 0, 0, .7);
+  animation: pop .5s var(--ease-out) both;
+}
+dialog.auth.is-fading .auth-panel { animation: fade .18s var(--ease-in) reverse both; }
+.auth-close { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); transition: color .2s var(--ease), background-color .2s var(--ease); }
+.auth-close:hover { color: var(--text); background: var(--surface-2); }
+.auth-close .ic { width: 20px; height: 20px; }
+.auth-title { font-size: 1.6rem; font-weight: 500; margin: 0 44px 10px 0; }
+.auth-lead { color: var(--text-2); margin-bottom: 14px; }
+.auth-small { display: block; font-size: .9rem; color: var(--muted); margin-bottom: 12px; }
+.auth-body > .auth-small { margin-top: -6px; }
+
+/* ---- forms ---- */
+.auth-form { display: grid; gap: 14px; margin-top: 6px; }
+.auth-field { display: grid; gap: 6px; }
+.auth-field label { font-size: .92rem; font-weight: 600; color: var(--text-2); }
+.auth-field input, .code-box {
+  width: 100%; min-width: 0; height: 48px; padding: 0 16px; border-radius: var(--radius-sm);
+  background: var(--glass-fill); border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge);
+  box-shadow: var(--glass-hi); font-size: 1.05rem; outline: 0; transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.auth-field input:focus, .code-box:focus { border-color: rgba(var(--glow-rgb), .6); box-shadow: var(--glass-hi), var(--neon); }
+.auth-field input:disabled, .code-box:disabled { opacity: .65; }
+.auth-input-row { position: relative; display: flex; }
+.auth-input-row input { padding-right: 76px; }
+.auth-show { position: absolute; top: 4px; right: 4px; bottom: 4px; padding: 0 14px; border-radius: 10px; font-size: .9rem; font-weight: 600; color: var(--accent-text); }
+.auth-show:hover { background: var(--surface-2); }
+.auth-check:empty { display: none; }
+.auth-check { display: flex; justify-content: center; }
+.auth-check iframe { max-width: 100%; }
+.auth-msg { margin: 0; font-size: .95rem; color: var(--pink); }
+:root[data-theme="light"] .auth-msg { color: #be185d; }
+.auth-msg:empty { display: none; }
+.auth-msg.is-good { color: var(--accent-text); }
+.auth-go { width: 100%; margin-top: 4px; padding: .9em 1.4em; }
+.auth-go[aria-busy="true"] { cursor: progress; }
+.auth-form button:disabled { opacity: .7; cursor: default; transform: none; }
+.auth-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 16px; }
+.auth-foot .auth-small { margin: 0; font-size: .84rem; }
+.auth-link { font-weight: 600; font-size: .95rem; color: var(--accent-text); padding: 8px 2px; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color .2s var(--ease); }
+.auth-link:hover { text-decoration-color: currentColor; }
+.auth-link:disabled { opacity: .55; cursor: default; }
+.auth-trust { margin: 0; font-size: .9rem; color: var(--text-2); }
+
+/* ---- the 6-digit code ---- */
+.code-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.code-box { height: 56px; padding: 0; text-align: center; font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; caret-color: var(--accent-text); }
+.code-row .code-box:nth-child(3) { margin-right: 6px; }
+
+/* ---- a new password: rules and strength ---- */
+.pw-fields { display: grid; gap: 10px; }
+.pw-strength { display: flex; align-items: center; gap: 12px; min-height: 22px; }
+.pw-meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 132px; }
+.pw-meter i { height: 5px; border-radius: 3px; background: var(--border-2); transition: background-color .25s var(--ease); }
+.pw-meter[data-level="1"] i:nth-child(-n+1) { background: var(--pink); }
+.pw-meter[data-level="2"] i:nth-child(-n+2) { background: var(--gold); }
+.pw-meter[data-level="3"] i:nth-child(-n+3) { background: var(--cyan); }
+.pw-meter[data-level="4"] i { background: var(--violet-2); }
+.pw-word { font-size: .88rem; font-weight: 600; color: var(--text-2); }
+.pw-rules { display: grid; gap: 4px; font-size: .9rem; color: var(--muted); }
+.pw-rules li { position: relative; padding-left: 24px; }
+.pw-rules li::before { content: ''; position: absolute; left: 4px; top: .5em; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; }
+.pw-rules li.is-ok { color: var(--text-2); }
+.pw-rules li.is-ok::before { width: 10px; height: 6px; top: .45em; border-radius: 0; border-width: 0 0 2px 2px; border-color: var(--accent-text); transform: rotate(-45deg); }
+.pw-problem { margin: 0; font-size: .92rem; color: var(--pink); }
+:root[data-theme="light"] .pw-problem { color: #be185d; }
+.pw-problem:empty { display: none; }
+
+/* ---- pages of their own: Profile and the password pages ---- */
+.acct-page { min-height: 60vh; }
+.acct-narrow { max-width: 620px; }
+.acct-sub { color: var(--text-2); font-size: 1.05rem; }
+.acct-sub:empty { display: none; }
+.acct-wait, .acct-note { color: var(--muted); }
+.acct-grid { display: grid; gap: 20px; }
+.acct-tile {
+  max-width: 720px; border-radius: var(--radius); padding: clamp(18px, 2.4vw, 28px);
+  background: var(--glass-fill); border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge);
+  box-shadow: var(--glass-hi), var(--glass-shadow); animation: pop .45s var(--ease-out) both;
+}
+.acct-tile-title { font-size: 1.35rem; margin-bottom: 12px; }
+.acct-h3 { font-family: var(--font); font-size: 1rem; font-weight: 700; color: var(--text-2); margin: 4px 0 10px; }
+.acct-tile > p { color: var(--text-2); }
+.acct-small { font-size: .9rem; color: var(--muted); }
+.acct-tile .acct-small { color: var(--muted); }
+.acct-list { display: grid; gap: 8px; margin-bottom: 12px; }
+.acct-li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.acct-li-main { flex: 1 1 220px; min-width: 0; }
+.acct-li-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.acct-muted { color: var(--muted); }
+.acct-chip { font-size: .8rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; color: var(--accent-text); border: 1px solid rgba(var(--glow-rgb), .35); background: rgba(var(--glow-rgb), .08); }
+.acct-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.acct-actions[hidden], .acct-panel[hidden] { display: none; }
+.acct-confirm { flex-basis: 100%; margin: 0; font-size: .95rem; color: var(--text-2); }
+.acct-li-actions .acct-confirm { flex-basis: auto; font-size: .9rem; }
+.acct-danger { color: var(--pink); }
+:root[data-theme="light"] .acct-danger { color: #be185d; }
+.acct-panel { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--border); max-width: 460px; }
+.acct-tile .auth-msg { margin-top: 10px; }
+
+/* ---- phones: the window is a sheet from the bottom ---- */
+@media (max-width: 599px) {
+  dialog.auth { width: calc(100vw - 16px); margin: auto auto 8px; max-height: calc(100dvh - 16px); }
+  .auth-panel { max-height: calc(100dvh - 16px); padding-bottom: calc(22px + var(--safe-b)); animation: sheet-up .5s var(--ease-out) both; }
+  dialog.auth.is-fading .auth-panel { animation: sheet-down .28s var(--ease-in) both; }
+  .code-row { gap: 6px; }
+  .code-box { height: 52px; font-size: 1.35rem; }
+  .code-row .code-box:nth-child(3) { margin-right: 4px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .auth-panel { background: var(--surface-solid); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-panel, dialog.auth::backdrop, .acct-tile, dialog.auth.is-fading .auth-panel, dialog.auth.is-closing::backdrop { animation: none; }
+}
+@media (forced-colors: active) {
+  .auth-panel, .acct-tile, .acct-li { border: 1px solid CanvasText; }
+  .pw-meter i { background: GrayText; }
+  .pw-meter[data-level] i { forced-color-adjust: none; }
+}

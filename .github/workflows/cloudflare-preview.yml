@@ -76,6 +76,10 @@ jobs:
 
       - name: Build site
         if: steps.ready.outputs.ok == 'true'
+        env:
+          # the same as the test site: signing in only once it is switched on (docs/SIGN-IN.md)
+          SIGN_IN: ${{ vars.SIGN_IN == 'on' && 'on' || 'off' }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: npm run build
 
       # A preview is a new version of an existing Worker, so first ask Cloudflare (read only) whether the test site's

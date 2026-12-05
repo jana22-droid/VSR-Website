@@ -22,7 +22,7 @@
 // Addresses on workers.dev (the test site and previews) must carry "X-Robots-Tag: noindex"; any other address
 // must not (it would hide the real site from search engines).
 import fs from 'node:fs';
-import { headersOfRule, inlineHashes, securityHeaders, TRUSTED_TYPES_POLICY, YEAR } from './lib/headers.mjs';
+import { headersOfRule, inlineHashes, securityHeaders, TRUSTED_TYPES_POLICY, TURNSTILE, YEAR } from './lib/headers.mjs';
 import { tlsVersion, TLS_NAMES } from './lib/tls.mjs';
 
 const base = process.argv.slice(2).find((a) => /^https?:\/\//.test(a));
@@ -42,6 +42,10 @@ const ROUTES = ['', 'research/', 'funding/', 'people/', 'pi/', 'alumni/', 'publi
 const SECURITY = securityHeaders('');
 delete SECURITY['Content-Security-Policy']; // checked on its own below (each page has its own inline code)
 const HTML_CACHE = 'public, max-age=0, must-revalidate';
+// the copy built with signing in (its pages have the "Log in" button) also lets in Cloudflare's bot check (Turnstile):
+// its script and its frame, from that one address and nowhere else. Read from the home page below.
+let signInSite = false;
+const OWN_PAGES = ['profile/', 'account/welcome/', 'account/reset/'];
 
 const problems = [];
 let checks = 0;
@@ -131,10 +135,18 @@ function securityOf(label, res) {
   check(!wrong.length, `${label}: security headers${wrong.length ? ` (missing or different: ${wrong.join(', ')})` : ''}`);
   const csp = h(res, 'Content-Security-Policy') || '';
   const missing = MUST.filter((d) => !csp.split(';').map((x) => x.trim()).includes(d));
-  const script = (csp.match(/(?:^|;)\s*script-src ([^;]*)/) || [])[1] || '';
-  const loose = /'unsafe-eval'|'unsafe-inline'|https?:|\*/.test(script) || /https?:\/\/|\*|data:|blob:/.test(csp);
-  check(csp && !missing.length && !loose && !h(res, 'Content-Security-Policy-Report-Only'),
-    `${label}: the policy is switched on and strict (only the site itself; no outside addresses, no eval)${missing.length ? ` (missing: ${missing.join(', ')})` : ''}${loose ? ' (allows something loose)' : ''}`);
+  const directive = (name) => (csp.match(new RegExp(`(?:^|;)\\s*${name} ([^;]*)`)) || [])[1]?.trim().split(/\s+/) || null;
+  // the bot check's one address, where it belongs (script-src and frame-src) and only on the copy with signing in
+  const turnstileOk = signInSite
+    ? (directive('script-src') || []).includes(TURNSTILE) && (directive('frame-src') || []).join(' ') === TURNSTILE
+    : !directive('frame-src');
+  const rest = signInSite
+    ? csp.split(';').map((d) => d.trim().split(/\s+/)).map(([n, ...v]) => [n, ...(['script-src', 'frame-src'].includes(n) ? v.filter((x) => x !== TURNSTILE) : v)].join(' ')).join('; ')
+    : csp;
+  const script = (rest.match(/(?:^|;)\s*script-src ([^;]*)/) || [])[1] || '';
+  const loose = /'unsafe-eval'|'unsafe-inline'|https?:|\*/.test(script) || /https?:\/\/|\*|data:|blob:/.test(rest);
+  check(csp && !missing.length && !loose && turnstileOk && !h(res, 'Content-Security-Policy-Report-Only'),
+    `${label}: the policy is switched on and strict (only the site itself${signInSite ? ', plus the bot check from challenges.cloudflare.com' : ''}; no other outside addresses, no eval)${missing.length ? ` (missing: ${missing.join(', ')})` : ''}${loose ? ' (allows something loose)' : ''}${turnstileOk ? '' : ' (the bot check is not where it should be)'}`);
   const robots = h(res, 'X-Robots-Tag');
   check(testSite ? robots === 'noindex' : !robots, `${label}: ${testSite ? 'kept out of search engines (X-Robots-Tag: noindex)' : 'visible to search engines (no X-Robots-Tag)'}`);
 }
@@ -169,6 +181,8 @@ try {
   // is the site there at all?
   const first = await get('');
   if (first.res.status !== 200) throw new Error(`the home page did not open at ${base} (status ${first.res.status}): is the site running at this address?`);
+  signInSite = /\sdata-login[\s>]/.test(first.text);
+  console.log(signInSite ? 'This copy is built with signing in ("Log in" button).\n' : 'This copy is built without signing in.\n');
 
   // every page, and the files the home page uses
   const home = await page('');
@@ -243,10 +257,20 @@ try {
     const { res } = await get('_headers');
     check(res.status === 404, `/_headers is not served (status ${res.status})`);
   }
-  // signed-in pages (later stages) are never stored and pass no address on
-  {
-    const { res } = await get('profile/');
-    check(h(res, 'Cache-Control') === 'no-store' && h(res, 'Referrer-Policy') === 'no-referrer', `/profile/: never stored, no referrer (${h(res, 'Cache-Control')}; ${h(res, 'Referrer-Policy')})`);
+  // the signed-in pages (Profile, the two password pages) are never stored, stay out of search engines and pass no
+  // address on; on the copy with signing in they open, with every security header
+  for (const path of OWN_PAGES) {
+    const { res, text } = await get(path);
+    const robots = (h(res, 'X-Robots-Tag') || '').split(',').map((x) => x.trim());
+    check(h(res, 'Cache-Control') === 'no-store' && h(res, 'Referrer-Policy') === 'no-referrer' && robots.includes('noindex'),
+      `/${path}: never stored, no referrer, not in search engines (${h(res, 'Cache-Control')}; ${h(res, 'Referrer-Policy')}; ${h(res, 'X-Robots-Tag')})`);
+    if (!signInSite) continue;
+    check(res.status === 200 && /^text\/html/.test(h(res, 'Content-Type') || '') && /<meta name="robots" content="noindex">/.test(text), `/${path}: opens (status ${res.status}), marked noindex in the page too`);
+    const wrong = Object.entries(SECURITY).filter(([k, v]) => h(res, k) !== v && k !== 'Referrer-Policy').map(([k]) => k);
+    const csp = h(res, 'Content-Security-Policy') || '';
+    const { scripts, styles } = inlineHashes([text]);
+    const missing = [...scripts, ...styles].filter((x) => !csp.includes(x));
+    check(!wrong.length && csp.includes(`frame-src ${TURNSTILE}`) && !missing.length, `/${path}: security headers and a policy that allows its inline code${wrong.length ? ` (missing or different: ${wrong.join(', ')})` : ''}${missing.length ? ` (missing ${missing.join(' ')})` : ''}`);
   }
   // the gatekeeper: every /api/ address answers "not found" as JSON, never stored, with the security headers
   for (const [path, method] of [['api/anything', 'GET'], ['api/x', 'POST']]) {

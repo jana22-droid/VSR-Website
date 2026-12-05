@@ -41,6 +41,8 @@ const PRESETS = {
   cover: { widths: [240, 360, 480, 600, 720], jpg: 720, v: 'v6' },
   // research figures / misc images
   figure: { widths: [700, 1400], jpg: 1400 },
+  // the round photo in the top bar of a signed-in member (36 px; 96 px for sharp screens), built only with signing in
+  avatar: { crop: [1, 1], widths: [96], jpg: 96, noAvif: true },
   // tiny graphical abstracts
   toc: { widths: [302], jpg: 302, noAvif: true },
 };

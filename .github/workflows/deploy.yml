@@ -95,6 +95,9 @@ jobs:
     permissions:
       contents: read    # to read the repository
       pages: read       # configure-pages looks up the Pages settings
+    outputs:
+      # "true" when a copy for Cloudflare was kept (see the last steps: with signing in, it is built separately)
+      cloudflare-copy: ${{ steps.copy.outputs.ok }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -118,9 +121,13 @@ jobs:
 
       - name: Build site
         run: npm run build
+        env:
+          SIGN_IN: 'off'   # GitHub Pages has no gatekeeper, so it never gets a "Log in" button
 
-      # the Cloudflare job publishes exactly these files, with Cloudflare's header rules (_headers)
+      # the Cloudflare job publishes exactly these files, with Cloudflare's header rules (_headers); with signing in
+      # switched on (repository variable SIGN_IN = on), the Cloudflare copy is built separately below
       - name: Keep the built site for Cloudflare
+        if: vars.SIGN_IN != 'on'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: site
@@ -136,6 +143,33 @@ jobs:
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: _site
+
+      # Signing in (docs/SIGN-IN.md): only the Cloudflare copy, which has the gatekeeper. Built after the GitHub Pages
+      # copy is packed, so GitHub Pages never gets it, and a wrongly written setting never stops GitHub Pages: the
+      # Cloudflare job then says what is wrong and publishes nothing.
+      - name: Build the Cloudflare copy with signing in
+        id: signin
+        if: vars.SIGN_IN == 'on'
+        continue-on-error: true
+        env:
+          SIGN_IN: 'on'
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}   # public: every visitor's browser sees it
+        run: npm run build
+
+      - name: Keep the Cloudflare copy (with signing in)
+        if: vars.SIGN_IN == 'on' && steps.signin.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: site
+          path: _site
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Is there a copy for Cloudflare?
+        id: copy
+        env:
+          OK: ${{ vars.SIGN_IN != 'on' || steps.signin.outcome == 'success' }}
+        run: echo "ok=$OK" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: build
@@ -168,8 +202,13 @@ jobs:
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          COPY: ${{ needs.build.outputs.cloudflare-copy }}
         run: |
           if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
+            if [ "$COPY" != "true" ]; then
+              echo "::error title=The copy with signing in could not be built::Nothing was published to Cloudflare; GitHub Pages was published as usual. Open the build job's step \"Build the Cloudflare copy with signing in\" to see why: usually the repository variable TURNSTILE_SITE_KEY is missing or mistyped (docs/SIGN-IN.md)."
+              exit 1
+            fi
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice title=Cloudflare is not set up yet::Nothing was published to Cloudflare. Save CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the production environment (docs/CLOUDFLARE.md). GitHub Pages was published as usual."

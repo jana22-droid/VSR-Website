@@ -1,7 +1,8 @@
 /* Service worker: makes repeat visits instant and lets the site open offline.
    - Pages (HTML) are network-first, so updates always show up immediately.
    - Images, fonts, CSS and JS have unique hashed names → cached safely.
-   - The website's server functions (api/…) are never touched: they always go straight to the server.
+   - The website's server functions (api/…) and the signed-in pages (profile/, account/…) are never touched: they
+     always go straight to the server and are never stored.
    The build script fills in VERSION and CORE below. */
 const VERSION = '__VERSION__';
 const CORE = __CORE__;
@@ -13,6 +14,8 @@ const MAX_RUNTIME = 220;
 const FIXED = /\.[0-9a-f]{8}\.(?:js|css|woff2)$/;
 const fixed = (url) => FIXED.test(url.pathname) || url.searchParams.has('v');
 const API = new URL('api/', self.registration.scope).pathname;
+// the Profile page and the password pages (account/…) are about one person: never stored, never answered from a copy
+const OWN = ['profile/', 'account/'].map((p) => new URL(p, self.registration.scope).pathname);
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -50,6 +53,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   // server functions (sign-in and the like, later stages): never stored, never answered from a copy
   if (url.pathname.startsWith(API)) return;
+  if (OWN.some((p) => url.pathname.startsWith(p) || url.pathname === p.slice(0, -1))) return;
   if (req.method !== 'GET') return;
 
   if (req.mode === 'navigate') {

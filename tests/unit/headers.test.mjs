@@ -103,12 +103,12 @@ const rulesOf = (text) => {
 test('the _headers file: security headers everywhere, a year only for fingerprinted files, noindex only on workers.dev', () => {
   const csp = contentSecurityPolicy({ scripts: [cspHash('a()')] });
   const rules = rulesOf(headersFile(csp));
-  assert.deepEqual(Object.keys(rules), ['/*', ...IMMUTABLE, '/profile/*', 'https://:worker.:account.workers.dev/*']);
+  assert.deepEqual(Object.keys(rules), ['/*', ...IMMUTABLE, '/profile/*', '/account/*', 'https://:worker.:account.workers.dev/*']);
   assert.deepEqual(rules['/*'], securityHeaders(csp));
   // pages keep Cloudflare's default (checked every time): the catch-all rule must not set a cache time
   assert.equal(rules['/*']['Cache-Control'], undefined);
   for (const p of IMMUTABLE) assert.deepEqual(rules[p], { 'Cache-Control': YEAR });
-  assert.deepEqual(rules['/profile/*'], { '!Referrer-Policy': true, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  for (const p of ['/profile/*', '/account/*']) assert.deepEqual(rules[p], { '!Referrer-Policy': true, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
   assert.deepEqual(rules['https://:worker.:account.workers.dev/*'], { 'X-Robots-Tag': 'noindex' });
   // each rule has at most one *, as Cloudflare requires
   for (const p of Object.keys(rules)) assert.ok((p.match(/\*/g) || []).length <= 1, p);
@@ -118,7 +118,8 @@ test('headersOfRule reads back exactly what headersFile wrote (the header check 
   const csp = contentSecurityPolicy({ scripts: [cspHash('a()')], styles: [cspHash('b{}')] });
   const text = headersFile(csp);
   assert.deepEqual(headersOfRule(text), securityHeaders(csp));
-  assert.deepEqual(headersOfRule(text, '/profile/*'), { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  assert.deepEqual(headersOfRule(text, '/profile/*'), { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
+  assert.deepEqual(headersOfRule(text, '/account/*'), { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
   assert.deepEqual(headersOfRule(text, '/js/*'), { 'Cache-Control': YEAR });
   assert.deepEqual(headersOfRule(text, '/nothing/*'), {});
   assert.deepEqual(headersOfRule(''), {});
