@@ -49,11 +49,11 @@ jobs:
     outputs:
       changed: ${{ steps.update.outputs.changed }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22   # Node 20 reached end of life in April 2026
           cache: npm
@@ -96,12 +96,12 @@ jobs:
       contents: read    # to read the repository
       pages: read       # configure-pages looks up the Pages settings
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           persist-credentials: false   # the build never pushes, so it keeps no GitHub key
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22   # Node 20 reached end of life in April 2026
           cache: npm
@@ -110,7 +110,7 @@ jobs:
         run: npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund   # test tools are not needed to build
 
       - name: Re-use optimised images from earlier builds
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache
           key: img-${{ hashFiles('members/**', 'gallery/**', 'assets/**', 'content/*.jpg', 'content/*.png') }}
@@ -121,7 +121,7 @@ jobs:
 
       # the Cloudflare job publishes exactly these files, with Cloudflare's header rules (_headers)
       - name: Keep the built site for Cloudflare
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
           path: _site
@@ -131,9 +131,9 @@ jobs:
       - name: Leave Cloudflare's header rules out of the GitHub Pages copy
         run: rm -f _site/_headers
 
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
 
@@ -149,7 +149,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   cloudflare:
     name: Cloudflare test site
@@ -175,13 +175,13 @@ jobs:
             echo "::notice title=Cloudflare is not set up yet::Nothing was published to Cloudflare. Save CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the production environment (docs/CLOUDFLARE.md). GitHub Pages was published as usual."
           fi
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.ready.outputs.ok == 'true'
         with:
           ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
           persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.ready.outputs.ok == 'true'
         with:
           node-version: 22
@@ -193,7 +193,7 @@ jobs:
 
       - name: Fetch the site built above
         if: steps.ready.outputs.ok == 'true'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
           path: _site
