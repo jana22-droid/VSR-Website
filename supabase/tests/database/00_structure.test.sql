@@ -2,7 +2,7 @@
 -- Run: npm run test:db (needs the local database: npm run db:start)
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(21);
 
 select set_eq(
   $$select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -14,8 +14,9 @@ select set_eq(
 select set_eq(
   $$select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'private' and c.relkind in ('r', 'p', 'v', 'm', 'f')$$,
-  array['trusted_devices', 'verified_sessions', 'second_factor_codes', 'sign_in_events', 'settings', 'audit_log'],
-  'private holds exactly the security tables of D11');
+  array['trusted_devices', 'verified_sessions', 'second_factor_codes', 'sign_in_events', 'settings', 'audit_log',
+        'sign_in_guard'],
+  'private holds exactly the security tables of D11 (and the sign-in pause of Stage 4)');
 
 select is_empty(
   $$select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -106,15 +107,36 @@ select set_eq(
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')$$,
   array['public.public_presence()', 'public.open_form(p_kind text)', 'public.badges()',
+        'public.me()', 'public.dashboard(p_device text)', 'public.forget_browser(p_id bigint)',
         'private.session_ok()', 'private.my_role()', 'private.is_master()', 'private.is_admin()'],
-  'signed-in users can run exactly these functions (not private.audit)');
+  'signed-in users can run exactly these functions (not private.audit, no srv_ function)');
+
+select set_eq(
+  $$select n.nspname || '.' || p.proname
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public', 'private') and has_function_privilege('service_role', p.oid, 'execute')
+      and not has_function_privilege('anon', p.oid, 'execute')$$,
+  -- (public.badges: the secret key's role reaches everything anyway; the daily job may count with it later)
+  array['private.audit', 'public.badges', 'public.srv_attempt_begin', 'public.srv_attempt_failed', 'public.srv_attempt_done',
+        'public.srv_after_password', 'public.srv_code_store', 'public.srv_code_take', 'public.srv_code_accept',
+        'public.srv_sign_out_everywhere'],
+  'the server functions'' role can run exactly the audit, the red-dot counts and the sign-in functions (beyond what visitors can)');
+
+select is_empty(
+  $$select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname like 'srv\_%'
+      and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))$$,
+  'no srv_ function can be run by visitors or signed-in users');
 
 select set_eq(
   $$select n.nspname || '.' || p.proname
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ('public', 'private') and p.prosecdef$$,
   array['private.session_ok', 'private.my_role', 'private.is_master', 'private.is_admin', 'private.audit',
-        'public.public_presence', 'public.open_form'],
+        'public.public_presence', 'public.open_form',
+        'private.live_session', 'private.password_changed', 'public.me', 'public.dashboard', 'public.forget_browser',
+        'public.srv_attempt_begin', 'public.srv_attempt_failed', 'public.srv_attempt_done', 'public.srv_after_password',
+        'public.srv_code_store', 'public.srv_code_take', 'public.srv_code_accept', 'public.srv_sign_out_everywhere'],
   'exactly these functions run with the owner''s rights (security definer)');
 
 select is_empty(
