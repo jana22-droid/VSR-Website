@@ -5,8 +5,8 @@
 // Both files are in .gitignore. The values are fresh random ones made on this computer, used only here, and never
 // printed. Online secrets are never made by this script: the owner types those himself (docs/SIGN-IN.md).
 //
-// `npm run auth:start` runs this before and after starting the local database (with the server functions), so both
-// files are ready and the server functions read theirs when they start.
+// `npm run auth:start` (scripts/auth-start.mjs) runs this before and after starting the local database with the
+// server functions, so both files are ready and the server functions read theirs when they start.
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -80,7 +80,7 @@ if (status) {
     SUPABASE_PUBLISHABLE_KEY: status.PUBLISHABLE_KEY,
   }, 'Settings of the gatekeeper on this computer (npx wrangler dev).');
   console.log(`Local sign-in settings are ready: ${path.relative(ROOT, FN_ENV)} and ${path.relative(ROOT, DEV_VARS)} (values not shown).`);
-  if (changedFn) console.log('The server functions\' settings are new: restart the local database once (npm run db:stop, then npm run auth:start).');
+  if (changedFn) console.log('The server functions\' settings are new: run npm run auth:start (it restarts the local database once).');
 } else {
   console.log(`${path.relative(ROOT, FN_ENV)} is ready (values not shown). Start the local database, then run this again for ${path.relative(ROOT, DEV_VARS)}.`);
 }

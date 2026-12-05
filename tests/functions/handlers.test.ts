@@ -139,6 +139,17 @@ test('failed: the login holder is told about the pause, nobody else is', async (
   assert.equal(w.mails.length, 1, 'an address that is not a login gets nothing');
 });
 
+test('refused: a bot-check refusal closes the attempt without a password failure, and sends nothing', async () => {
+  const w = world({ srv_attempt_refused: () => null });
+  const fn = secondFactor(ENV, w.deps);
+  const res = await fn(req({ action: 'refused', attempt: 7 }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(w.calls.map((c) => [c.name, c.args]), [['srv_attempt_refused', { p_attempt: 7 }]]);
+  assert.equal(w.mails.length, 0);
+  assert.equal((await fn(req({ action: 'refused', attempt: 7, email: EMAIL }))).status, 400, 'no extra fields');
+  assert.equal((await fn(req({ action: 'refused', attempt: '7' }))).status, 400, 'the attempt is a number');
+});
+
 test('failed: a mail that cannot be sent does not break the answer', async () => {
   const w = world({ srv_attempt_failed: () => ({ locked: false, alert: true, notify: true }) });
   const fn = secondFactor(ENV, { ...w.deps, send: async () => { throw new Error('down'); } });
@@ -192,6 +203,16 @@ test('signed-in: a code is needed: it is stored only as an HMAC and emailed to t
   assert.match(mail.text, /If this wasn't you, change your password and tell Dr\. Siva\./);
   assert.equal(stored, `\\x${toHex(await hmacSha256(PEPPER, `code:${USER}:${SESSION}:${code}`))}`, 'HMAC bound to login and session');
   assert.ok(!w.logs.join('\n').includes(code) && !w.logs.join('\n').includes(EMAIL), 'logs hold neither the code nor the address');
+});
+
+test('signed-in: when the code cannot be sent, why a code is needed and why it was not sent are both kept', async () => {
+  const w = world({
+    srv_after_password: () => ({ state: 'code', reason: 'many' }),
+    srv_code_store: () => ({ ok: false, reason: 'wait', wait: 120 }),
+  });
+  const res = await secondFactor(ENV, w.deps)(req({ action: 'signed-in', attempt: 3, device: DEVICE, browser: 'Chrome on Windows' }, { auth: await token() }));
+  assert.deepEqual(await res.json(), { state: 'code', reason: 'many', sent: false, problem: 'wait', wait: 120 });
+  assert.equal(w.mails.length, 0);
 });
 
 test('send: too many codes: the wait is passed on and no email is sent', async () => {

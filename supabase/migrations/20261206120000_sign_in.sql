@@ -12,9 +12,11 @@
 
 -- 1. Changes to the Stage 3 tables --------------------------------------------------------------------------------
 -- What an attempt was for, and "ok" stays empty while it is under way (it counts as a failure until it ends, so
--- many attempts sent at the same moment cannot slip past the limits).
+-- many attempts sent at the same moment cannot slip past the limits). "bot": the bot check (Turnstile) refused it, so
+-- no password was checked; it counts towards the limit per network address only, never against the login, so a robot
+-- that cannot pass the check cannot pause someone's signing in.
 alter table private.sign_in_events
-  add column kind text not null default 'sign_in' check (kind in ('sign_in', 'step_up', 'reset')),
+  add column kind text not null default 'sign_in' check (kind in ('sign_in', 'step_up', 'reset', 'bot')),
   alter column ok drop not null;
 create index sign_in_events_ip_at_idx on private.sign_in_events (ip_hash, at);
 
@@ -187,6 +189,17 @@ create function public.srv_attempt_done(p_attempt bigint, p_user uuid) returns v
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   update private.sign_in_events set ok = true, user_id = p_user where id = p_attempt and ok is null and kind <> 'sign_in';
+  if not found then
+    raise exception 'no open attempt %', p_attempt using errcode = '22023';
+  end if;
+end;
+$$;
+
+-- The bot check refused the attempt (Supabase Auth checked no password): it stays counted for its network address.
+create function public.srv_attempt_refused(p_attempt bigint) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  update private.sign_in_events set kind = 'bot', ok = false where id = p_attempt and ok is null;
   if not found then
     raise exception 'no open attempt %', p_attempt using errcode = '22023';
   end if;
@@ -440,14 +453,16 @@ revoke all on function private.ist_day_start(timestamptz), private.trust_until(t
   from public, anon, authenticated, service_role;
 revoke all on function
   public.srv_attempt_begin(text, bytea, bytea), public.srv_attempt_failed(bigint, text),
-  public.srv_attempt_done(bigint, uuid), public.srv_after_password(bigint, uuid, uuid, bytea),
+  public.srv_attempt_done(bigint, uuid), public.srv_attempt_refused(bigint),
+  public.srv_after_password(bigint, uuid, uuid, bytea),
   public.srv_code_store(uuid, uuid, bytea, bytea), public.srv_code_take(uuid, uuid),
   public.srv_code_accept(uuid, uuid, bytea, text, bytea), public.srv_sign_out_everywhere(uuid, uuid),
   public.me(), public.dashboard(text), public.forget_browser(bigint)
   from public, anon, authenticated, service_role;
 grant execute on function
   public.srv_attempt_begin(text, bytea, bytea), public.srv_attempt_failed(bigint, text),
-  public.srv_attempt_done(bigint, uuid), public.srv_after_password(bigint, uuid, uuid, bytea),
+  public.srv_attempt_done(bigint, uuid), public.srv_attempt_refused(bigint),
+  public.srv_after_password(bigint, uuid, uuid, bytea),
   public.srv_code_store(uuid, uuid, bytea, bytea), public.srv_code_take(uuid, uuid),
   public.srv_code_accept(uuid, uuid, bytea, text, bytea), public.srv_sign_out_everywhere(uuid, uuid)
   to service_role;

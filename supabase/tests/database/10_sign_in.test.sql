@@ -4,7 +4,14 @@
 -- database clock stands still within a transaction), so passing time is shown by moving stored times back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(86);
+select plan(90);
+
+-- start from no sign-in history at all, even on a local database that has been used (undone with the rest at the end)
+delete from private.second_factor_codes;
+delete from private.verified_sessions;
+delete from private.trusted_devices;
+delete from private.sign_in_events;
+delete from private.sign_in_guard;
 
 -- hashes used below (any 32 bytes; the server functions send keyed hashes)
 create temporary table h (name text primary key, v bytea);
@@ -140,6 +147,19 @@ select is(
   (select array_agg(public.srv_attempt_begin('reset', decode(repeat('6b', 32), 'hex'), decode(repeat('7c', 32), 'hex')) ->> 'ok')
    from generate_series(1, 4)),
   array['true', 'true', 'true', 'false'], 'at most 3 reset emails per address in an hour');
+-- refused by the bot check (no password was checked): counted for the network address, never against the login
+select public.srv_attempt_refused((public.srv_attempt_begin(k, decode(repeat('6f', 32), 'hex'), decode(repeat('f7', 32), 'hex')) ->> 'attempt')::bigint)
+from (values ('sign_in'), ('sign_in'), ('sign_in'), ('sign_in'), ('sign_in'), ('step_up'), ('reset'), ('reset'), ('reset')) v(k);
+select is((public.srv_attempt_begin('sign_in', decode(repeat('6f', 32), 'hex'), decode(repeat('f8', 32), 'hex')) ->> 'ok')::boolean,
+  true, 'robots that fail the bot check cannot pause signing in for a login');
+select is((public.srv_attempt_begin('reset', decode(repeat('6f', 32), 'hex'), decode(repeat('f8', 32), 'hex')) ->> 'ok')::boolean,
+  true, 'nor use up its reset emails');
+select throws_ok($$select public.srv_attempt_refused((select id from ids where k = 'done'))$$,
+  '22023', null, 'a finished attempt cannot be marked as refused');
+reset role;
+select is((select count(*)::integer from private.sign_in_events where ip_hash = decode(repeat('f7', 32), 'hex') and kind = 'bot' and ok = false),
+  9, 'refused attempts stay counted for their network address (20 an hour)');
+set local role service_role;
 -- the maintenance switch stops sign-ins (C11)
 reset role;
 update private.settings set value = '{"on": true, "message": "Back at 18:00"}' where key = 'maintenance';

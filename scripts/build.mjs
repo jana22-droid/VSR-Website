@@ -478,9 +478,25 @@ async function main() {
     try { return (await esbuild.transform(code, { loader, minify: true, legalComments: 'none', ...(loader === 'js' ? { format: 'esm' } : {}) })).code; } catch (e) { warn(`could not minify ${name}: ${e.message}`); return code; }
   };
   fs.mkdirSync(path.join(SITE, 'js'), { recursive: true });
+  // Each file is written after the files it imports, so that its imports can name their fingerprinted files
+  // (app.js imports hero.js; account-passwords.js imports account-common-passwords.js). A missing file or two files
+  // importing each other stops the build instead of publishing a page with a broken import.
+  const LOCAL_IMPORT = /(from\s+|import\()(['"])\.\/([\w-]+\.js)\2/g;
+  const jsOrder = [];
+  const seen = {};
+  const visit = (f, trail) => {
+    if (seen[f] === 'done') return;
+    if (!(f in jsSrc)) throw new Error(`src/js/${trail.at(-1)} imports ./${f}, which is not in src/js`);
+    if (seen[f] === 'busy') throw new Error(`src/js: these files import each other in a circle: ${[...trail, f].join(' → ')}`);
+    seen[f] = 'busy';
+    for (const m of jsSrc[f].matchAll(LOCAL_IMPORT)) visit(m[3], [...trail, f]);
+    seen[f] = 'done';
+    jsOrder.push(f);
+  };
+  for (const f of [...jsFiles].sort()) visit(f, []);
   const jsURL = {};
-  for (const f of [...jsFiles.filter((x) => x !== 'app.js'), ...jsFiles.filter((x) => x === 'app.js')]) {
-    let code = jsSrc[f].replace(/(from\s+|import\()(['"])\.\/([\w-]+\.js)\2/g, (m, a, q, file) => `${a}${q}./${(jsURL[file] || file).replace(/^js\//, '')}${q}`);
+  for (const f of jsOrder) {
+    let code = jsSrc[f].replace(LOCAL_IMPORT, (m, a, q, file) => `${a}${q}./${jsURL[file].replace(/^js\//, '')}${q}`);
     code = await minify(code, 'js', f);
     jsURL[f] = fingerprinted('js', f, code);
     fs.writeFileSync(path.join(SITE, jsURL[f]), code);
@@ -542,7 +558,10 @@ async function main() {
   // service worker (needs to know the version + core files). Pages visited (or fetched in the
   // background) are kept too, so the site keeps working offline.
   const version = hash(css + Object.values(jsURL).join() + Object.values(partURL).join() + Object.values(fontURL).join() + now.toISOString().slice(0, 13)).slice(0, 10);
-  const core = ['./', assets.css, ...Object.values(jsURL), ...assets.preload, 'manifest.webmanifest', 'icons/icon.svg'];
+  // account-*.js files are only for signing in (the sign-in window, the set-password pages, the password rules with their
+  // 83 kB list of common passwords): visitors never download them, so they are not pre-loaded either
+  const visitorJS = Object.entries(jsURL).filter(([f]) => !f.startsWith('account-')).map(([, u]) => u);
+  const core = ['./', assets.css, ...visitorJS, ...assets.preload, 'manifest.webmanifest', 'icons/icon.svg'];
   const sw = fs.readFileSync(path.join(ROOT, 'src/sw.js'), 'utf8')
     .split('__VERSION__').join(version).split('__CORE__').join(JSON.stringify(core)).split('__PARTS__').join(JSON.stringify(Object.values(partURL)));
   fs.writeFileSync(path.join(SITE, 'sw.js'), sw);

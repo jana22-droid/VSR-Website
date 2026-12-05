@@ -118,7 +118,7 @@ select set_eq(
       and not has_function_privilege('anon', p.oid, 'execute')$$,
   -- (public.badges: the secret key's role reaches everything anyway; the daily job may count with it later)
   array['private.audit', 'public.badges', 'public.srv_attempt_begin', 'public.srv_attempt_failed', 'public.srv_attempt_done',
-        'public.srv_after_password', 'public.srv_code_store', 'public.srv_code_take', 'public.srv_code_accept',
+        'public.srv_attempt_refused', 'public.srv_after_password', 'public.srv_code_store', 'public.srv_code_take', 'public.srv_code_accept',
         'public.srv_sign_out_everywhere'],
   'the server functions'' role can run exactly the audit, the red-dot counts and the sign-in functions (beyond what visitors can)');
 
@@ -135,7 +135,8 @@ select set_eq(
   array['private.session_ok', 'private.my_role', 'private.is_master', 'private.is_admin', 'private.audit',
         'public.public_presence', 'public.open_form',
         'private.live_session', 'private.password_changed', 'public.me', 'public.dashboard', 'public.forget_browser',
-        'public.srv_attempt_begin', 'public.srv_attempt_failed', 'public.srv_attempt_done', 'public.srv_after_password',
+        'public.srv_attempt_begin', 'public.srv_attempt_failed', 'public.srv_attempt_done', 'public.srv_attempt_refused',
+        'public.srv_after_password',
         'public.srv_code_store', 'public.srv_code_take', 'public.srv_code_accept', 'public.srv_sign_out_everywhere'],
   'exactly these functions run with the owner''s rights (security definer)');
 

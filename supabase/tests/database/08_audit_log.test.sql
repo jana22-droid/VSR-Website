@@ -4,6 +4,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(21);
 
+-- entries already in the log (a local database that has been used) are left out of the counts below
+create temporary table earlier as select coalesce(max(id), 0) as v from private.audit_log;
+grant select on earlier to service_role;
+
 insert into private.verified_sessions (session_id, user_id, until) values
   ('b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', now() + interval '1 day');
 -- each verified session belongs to a live sign-in (Supabase Auth's own record of it, auth.sessions)
@@ -15,7 +19,7 @@ set local role service_role;
 set local request.jwt.claims to '{"role": "service_role"}';
 select ok(private.audit('member.edit', 'members/2025/Sharan B.txt', '{"fields": ["About"]}',
                         'a0000000-0000-4000-8000-000000000003') > 0, 'a server function writes an entry through audit()');
-select results_eq('select actor, actor_role, action, target from private.audit_log',
+select results_eq('select actor, actor_role, action, target from private.audit_log where id > (select v from earlier)',
   $$values ('a0000000-0000-4000-8000-000000000003'::uuid, 'phd'::public.member_role, 'member.edit'::text,
             'members/2025/Sharan B.txt'::text)$$,
   'the entry names the person and their role at that moment');
@@ -29,7 +33,7 @@ select throws_ok('truncate private.audit_log', '42501', null, 'service_role cann
 set local request.jwt.claims to '{"sub": "a0000000-0000-4000-8000-000000000002", "role": "service_role"}';
 select ok(private.audit('role.change', null, null, 'a0000000-0000-4000-8000-000000000001') > 0,
           'a server function acting for a signed-in user writes an entry');
-select results_eq($$select actor, actor_role from private.audit_log where action = 'role.change'$$,
+select results_eq($$select actor, actor_role from private.audit_log where action = 'role.change' and id > (select v from earlier)$$,
   $$values ('a0000000-0000-4000-8000-000000000002'::uuid, 'submaster'::public.member_role)$$,
   'a signed-in caller cannot write an entry in someone else''s name');
 
@@ -61,8 +65,8 @@ select throws_ok($$select private.audit('x', null, null, null)$$, '42501', null,
 select throws_ok('delete from private.audit_log', '42501', null, 'the Master cannot delete from it');
 reset role;
 
-select is((select count(*)::integer from private.audit_log), 2, 'both entries are still there');
-select ok((select bool_and(at = now()) from private.audit_log), 'entries carry the database''s own time');
+select is((select count(*)::integer from private.audit_log where id > (select v from earlier)), 2, 'both entries are still there');
+select ok((select bool_and(at = now()) from private.audit_log where id > (select v from earlier)), 'entries carry the database''s own time');
 
 select * from finish();
 rollback;

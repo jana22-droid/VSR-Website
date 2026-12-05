@@ -152,7 +152,14 @@ export function secondFactor(env: ServerEnv, deps: Deps = {}) {
       return jsonAnswer(r);
     },
 
-    // a wrong password (or refused bot check): maybe the 15-minute pause, maybe a notice to the login holder
+    // the bot check (Turnstile) refused the attempt, so no password was checked: it never counts against the login
+    async refused(body) {
+      const b = pick<Json>(body, { action: is.line(20), attempt: is.attempt });
+      await c.rpc('srv_attempt_refused', { p_attempt: b.attempt });
+      return jsonAnswer({ ok: true });
+    },
+
+    // a wrong password: maybe the 15-minute pause, maybe a notice to the login holder
     async failed(body, _req, rid) {
       const b = pick<Json>(body, { action: is.line(20), attempt: is.attempt, email: is.email,
         browser: is.optional(is.line(80)), place: is.optional(is.line(80)) });
@@ -185,7 +192,10 @@ export function secondFactor(env: ServerEnv, deps: Deps = {}) {
         p_attempt: b.attempt, p_user: claims.sub, p_session: claims.session_id, p_device_hash: `\\x${b.device}`,
       });
       if (r.state !== 'code') return jsonAnswer(r);
-      return jsonAnswer({ state: 'code', reason: r.reason, ...(await sendCode(claims, b.device as string, where(b), rid)) });
+      // "reason" says why a code is needed; "problem" says why it could not be sent (too many codes, mail failed)
+      const sent = await sendCode(claims, b.device as string, where(b), rid);
+      return jsonAnswer({ state: 'code', reason: r.reason, sent: sent.sent,
+        ...(sent.sent ? {} : { problem: sent.reason, ...(sent.wait === undefined ? {} : { wait: sent.wait }) }) });
     },
 
     // "Send a new code", or the first code for an open session whose trust ran out (day 4)

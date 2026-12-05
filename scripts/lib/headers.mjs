@@ -50,21 +50,26 @@ export const TRUSTED_TYPES_POLICY = 'vsr';
  *  - style-src-attr 'unsafe-inline': the pages use small style="…" attributes (animation delays, picture shapes);
  *    style elements still need an exact hash (style-src-elem). style-src itself is read only by old browsers that
  *    know neither of the two (Safari before 15.4, Firefox before 108), so it allows inline styles for them;
- *  - Cloudflare's bot check (Turnstile, challenges.cloudflare.com) is left out until the forms need it (Stage 9);
+ *  - Cloudflare's bot check (Turnstile, challenges.cloudflare.com: its script and its frame) is listed only when the
+ *    build has signing in switched on (turnstile: true), the only part of the site that uses it so far;
  *  - Trusted Types: only the site's own policy may create page content from text, which stops a whole family of
  *    attacks (DOM-based cross-site scripting) in the browsers that support it; the others ignore these two lines.
  */
-export function contentSecurityPolicy({ scripts = [], styles = [] } = {}) {
+export const TURNSTILE = 'https://challenges.cloudflare.com';
+export const REPORT_PATH = '/api/csp-report';
+
+export function contentSecurityPolicy({ scripts = [], styles = [], turnstile = false } = {}) {
   const with_ = (base, hashes) => [base, ...hashes].join(' ');
   return [
     "default-src 'none'",
-    with_("script-src 'self'", scripts),
+    with_(turnstile ? `script-src 'self' ${TURNSTILE}` : "script-src 'self'", scripts),
     "style-src 'self' 'unsafe-inline'",
     with_("style-src-elem 'self'", styles),
     "style-src-attr 'unsafe-inline'",
     "img-src 'self'",
     "font-src 'self'",
     "connect-src 'self'",
+    ...(turnstile ? [`frame-src ${TURNSTILE}`] : []),
     "manifest-src 'self'",
     "worker-src 'self'",
     "frame-ancestors 'none'",
@@ -74,6 +79,8 @@ export function contentSecurityPolicy({ scripts = [], styles = [] } = {}) {
     "require-trusted-types-for 'script'",
     `trusted-types ${TRUSTED_TYPES_POLICY}`,
     'upgrade-insecure-requests',
+    // browsers report anything the policy blocks to the gatekeeper, which logs the rule and the blocked site only
+    `report-uri ${REPORT_PATH}`,
   ].join('; ');
 }
 
@@ -102,7 +109,8 @@ export function securityHeaders(csp) {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': PERMISSIONS,
     'Cross-Origin-Opener-Policy': 'same-origin',
-    'Cross-Origin-Embedder-Policy': 'require-corp',
+    // (no Cross-Origin-Embedder-Policy: it would block the bot check's frame from Cloudflare, it protects nothing the
+    // site has, and the build context's list, C8, leaves it out; docs/SECURITY.md, section 7)
     'Cross-Origin-Resource-Policy': 'same-origin',
     'X-Frame-Options': 'DENY',
     'X-DNS-Prefetch-Control': 'off',
