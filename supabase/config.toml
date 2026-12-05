@@ -402,6 +402,14 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# The server functions of the sign-in (Stage 4). They are called only by the gatekeeper and check its secret and the
+# user's token themselves, so the gateway's own token check is off (some of their calls come before anyone is signed in).
+[functions.second-factor]
+verify_jwt = false
+
+[functions.account]
+verify_jwt = false
+
 [analytics]
 enabled = false
 port = 54327
