@@ -240,8 +240,8 @@ max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-# Also how long a set-password link works. C10 asks for 24 hours, but the Security Advisor warns above 1 hour:
-# kept at 1 hour until the owner chooses in Stage 4 (see docs/DATABASE.md).
+# Also how long a set-password link works: 1 hour, the owner's decision of 5 December 2026 (C10 said 24 hours, but
+# the Security Advisor warns above 1 hour; docs/DATABASE.md, section 9).
 otp_expiry = 3600
 
 # Use a production-ready SMTP server

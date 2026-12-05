@@ -166,8 +166,8 @@ purpose also made the Data API check fail.
   every role in `supabase/tests/database/`.
 * `npm run test:db` must pass with no Advisor warning before a pull request is merged.
 
-## 9. Decisions waiting for the owner
+## 9. The owner's decisions
 
-* **How long a set-password link works.** The build context says 24 hours (C10). Supabase's Security Advisor
-  warns about anything over 1 hour, and the same setting decides both. It is 1 hour for now
-  (`otp_expiry = 3600`); it is chosen when sign-in is built in Stage 4.
+* **A set-password link works for 1 hour** (owner's decision, 5 December 2026; `otp_expiry = 3600`). The build
+  context said 24 hours (C10), but Supabase's Security Advisor warns about anything over 1 hour, and DB-7 says every
+  warning is fixed. A member who misses the hour asks for a new link (ACC-4). This replaces "24 hours" in C10.
