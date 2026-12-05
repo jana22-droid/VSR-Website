@@ -11,8 +11,10 @@
     "update-publications": "node scripts/update-publications.mjs",
     "test": "node --test tests/unit/*.test.mjs tests/functions/*.test.ts worker/test/*.test.ts",
     "test:e2e": "playwright test",
+    "test:sign-in": "playwright test -c playwright.sign-in.config.js",
     "cloudflare": "node scripts/build.mjs && wrangler dev",
     "check-headers": "node scripts/check-headers.mjs",
+    "check-budget": "node scripts/check-visitor-budget.mjs",
     "db:tools": "npm ci --prefix tools/supabase --no-audit --no-fund",
     "db:start": "tools/supabase/node_modules/.bin/supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor",
     "auth:start": "node scripts/auth-start.mjs",
@@ -29,6 +31,7 @@
     "subset-font": "2.9.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@playwright/test": "1.63.0",
     "wrangler": "4.171.0"
   }

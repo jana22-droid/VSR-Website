@@ -1,6 +1,7 @@
 # Database: what it stores, who may see what, and how it is tested
 
-Stage 3 of the build (build context C3, C5, C6, D11). Last updated: 5 December 2026.
+Stage 3 of the build (build context C3, C5, C6, D11), with the sign-in part added in Stage 4 (section 3, "Signing
+in"; docs/SIGN-IN.md). Last updated: 5 December 2026.
 
 ## 1. What this is, in plain words
 
@@ -22,8 +23,10 @@ Stage 3 of the build (build context C3, C5, C6, D11). Last updated: 5 December 2
 supabase/config.toml                 local settings (sign-ups off, 15-minute tokens, no GraphQL, Realtime or Storage)
 supabase/migrations/*_foundation.sql            profiles, roles, sign-in tables, helpers, settings, audit log
 supabase/migrations/*_tables_and_policies.sql   the back-office tables, their access rules, the public functions
+supabase/migrations/*_sign_in.sql               signing in: attempt limits, email codes, trusted browsers (Stage 4)
+supabase/functions/                  the server functions second-factor and account (Stage 4, docs/SIGN-IN.md)
 supabase/seed.sql                    four test logins, for the local database only (section 6)
-supabase/tests/database/*.test.sql   218 checks: every table and function, for every role (section 7)
+supabase/tests/database/*.test.sql   310 checks: every table and function, for every role (section 7)
 scripts/check-db-api.mjs             22 checks from the outside, through the Data API, as a visitor would
 tools/supabase/                      the Supabase command-line tool, pinned to one version (3.2.0)
 ```
@@ -74,6 +77,21 @@ Rules the database itself enforces, whatever the server code does:
 
 They run with the rights of the database owner (`security definer`) and an empty search path, so nobody can trick
 them with look-alike tables. The rules call them as `(select private.fn())`, so each runs once per request.
+
+### Signing in (Stage 4)
+
+| What | Who may use it | Does |
+|---|---|---|
+| `srv_attempt_begin`, `srv_attempt_failed`, `srv_attempt_done`, `srv_attempt_refused` | the server functions only (secret key) | count sign-in attempts per address and per network address (both stored only as keyed hashes); 5 failures in 15 minutes pause a login for 15 minutes |
+| `srv_after_password` | same | decides whether this sign-in needs the email code: a new browser, a browser whose trust ended (00:00 India time at the start of the 4th day), or the 6th sign-in of the day |
+| `srv_code_store`, `srv_code_take`, `srv_code_accept` | same | keeps only a keyed hash of the code; 10 minutes, 5 tries, at most 3 codes in 15 minutes; a right code marks the session as checked and trusts the browser |
+| `srv_sign_out_everywhere` | same | ends the email check of every session and the trust of every browser of a login (only from a checked session) |
+| `me()`, `dashboard()`, `forget_browser()` | the signed-in person, with their own token, through the gatekeeper | where this session stands (before the email check it tells nothing about the account); my trusted browsers; forget one of them. `dashboard()` and `forget_browser()` first require a checked session (`session_ok()`) |
+| a trigger on password changes | the database itself | changing or resetting a password ends the trust of every browser of that login, whichever way it was changed |
+
+The tables behind them (`private.trusted_devices`, `private.second_factor_codes`, `private.sign_in_events`,
+`private.verified_sessions`, `private.sign_in_guard`) are in the `private` schema: no role can reach them through
+the Data API.
 
 ## 4. The audit log (DB-4)
 
@@ -148,7 +166,7 @@ They have no password, so nobody can sign in with them; they exist so the tests 
 
 | Check | What it proves | Command |
 |---|---|---|
-| pgTAP tests (10 files, 218 checks) | for a visitor, a member without the email check, a PhD, the Submaster, the Master and an ended login: every table and function allows exactly what section 3 says and refuses everything else; the role rules; the audit log; the 19:00 switch-off | `npm run test:db` |
+| pgTAP tests (11 files, 310 checks) | for a visitor, a member without the email check, a PhD, the Submaster, the Master and an ended login: every table and function allows exactly what section 3 says and refuses everything else; the role rules; the audit log; the 19:00 switch-off; signing in (limits, codes, the 3-day trust, the 6th sign-in, a password change ending the trust) | `npm run test:db` |
 | Security and Performance Advisors (DB-7) | Supabase's own review finds no warning (a few notes remain, 3 on 5 December 2026: indexes that an empty database has not used yet) | same |
 | Data API check (`scripts/check-db-api.mjs`, 22 checks) | from the outside, with the public key: no table answers, the `private` schema is not exposed, GraphQL is off, the public functions give out only the four allowed fields, and a request without the key gets no more than a visitor | same |
 

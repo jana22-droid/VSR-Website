@@ -266,12 +266,31 @@ async function finishWindow(w) {
   w.d.classList.remove('is-closing', 'is-fading');
   w.panel.style.animation = '';
   w.body.replaceChildren(); // nothing typed stays in the page
-  if (w.opener && w.opener.isConnected && w.opener.focus) w.opener.focus({ preventScroll: true });
+  // the keyboard goes back to the button that opened the window; if that button is gone (its section was redrawn),
+  // to the page's title, or else to the avatar
+  const back = w.opener && w.opener.isConnected ? w.opener : focusFallback();
+  if (back && back.focus) back.focus({ preventScroll: true });
   w.finishing = false;
   const ended = w.ended;
   w.closing = null;
   w.ended = null;
   if (ended) ended();
+}
+function focusFallback() {
+  const title = document.querySelector('.acct-title');
+  if (title) { title.tabIndex = -1; return title; }
+  return document.documentElement.classList.contains('who') ? ctx.slot.querySelector('.who-btn') : null;
+}
+// the last element the keyboard was on (a pressed button is switched off while it works, which drops the focus)
+let lastFocused = null;
+document.addEventListener('focusin', (e) => { lastFocused = e.target; }, true);
+/** Replaces a page section's content. If the keyboard was in it (the pressed button goes away), it moves to the
+ *  page's title instead of being lost. */
+function refill(section, kids) {
+  const a = document.activeElement;
+  const had = section.contains(a) || ((!a || a === document.body) && !!lastFocused && section.contains(lastFocused));
+  section.replaceChildren(...kids);
+  if (had && !section.contains(document.activeElement)) focusFallback()?.focus({ preventScroll: true });
 }
 function show(title, ...content) {
   const w = dialog();
@@ -493,6 +512,8 @@ async function done(who) {
     me = r.status === 200 && r.data.who ? r.data.who : { initials: lastEmail.slice(0, 1).toUpperCase(), name: '' };
   }
   await showWho(me);
+  // "Log in" fades out as the avatar takes its place: the window shrinks into the avatar, and the keyboard lands there
+  if (w && w.opener && ctx.slot.contains(w.opener)) w.opener = ctx.slot.querySelector('.who-btn') || w.opener;
   await closeWindow();
   ctx.toast(me.name ? `Signed in as ${me.name}` : 'Signed in');
   if (after) after(me);
@@ -518,7 +539,7 @@ async function profilePage() {
   const body = $('[data-acct-body]');
   const title = $('[data-acct-title]');
   const sub = $('[data-acct-sub]');
-  const put = (...kids) => body.replaceChildren(...kids);
+  const put = (...kids) => refill(body, kids);
   title.textContent = 'Your profile';
   sub.textContent = '';
   const me = await api('me');
@@ -695,7 +716,7 @@ async function changePassword(panel, closePanel) {
 
 async function passwordPage(kind) {
   const body = $('[data-acct-body]');
-  const put = (...kids) => body.replaceChildren(...kids);
+  const put = (...kids) => refill(body, kids);
   // the link's one-time key is read once and leaves the address bar at once (it is never sent to the server as part of
   // an address, and does not stay in the history)
   const params = new URLSearchParams(location.hash.slice(1));

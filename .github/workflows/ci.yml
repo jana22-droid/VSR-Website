@@ -14,6 +14,12 @@
 #      account, no key), applies every migration, and checks every table and function for each
 #      role (visitor, unverified session, PhD, Submaster, Master, ended login), the Security and
 #      Performance Advisors (no warning allowed), and what the Data API exposes.
+#   4. "Sign-in tests": the copy of the site with signing in, its gatekeeper and the local
+#      database with its server functions, all on the test machine, with Cloudflare's real bot
+#      check (Turnstile) in its always-passing test mode, which Supabase checks too. A real
+#      browser signs in with the email code, on day 2, 3 and 4, a 6th time in a day, changes and
+#      resets the password, and runs the accessibility checks; then the visitors' budget and
+#      every visitor test again on this copy. No account and no real key is used.
 # A red cross on a pull request means one of these failed: open "Details" to see which.
 name: Checks
 
@@ -167,3 +173,94 @@ jobs:
       - name: Advisors' notes (information only)
         if: always()
         run: tools/supabase/node_modules/.bin/supabase db advisors --type all --level info
+
+  sign-in:
+    name: Sign-in tests (gatekeeper, local Supabase, real bot check, real browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/supabase/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          npm run db:tools
+
+      - name: Re-use optimised images
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .cache
+          key: img-${{ hashFiles('members/**', 'gallery/**', 'assets/**', 'content/*.jpg', 'content/*.png') }}
+          restore-keys: img-
+
+      # Only on this test machine, which is thrown away afterwards: Supabase checks every sign-in's bot-check token
+      # with Cloudflare, using Cloudflare's published test secret that always passes (it opens nothing). The live
+      # project gets its own secret in the Supabase dashboard (docs/SIGN-IN.md).
+      - name: Switch on the bot check in the local database (Cloudflare's test secret)
+        run: |
+          printf '\n[auth.captcha]\nenabled = true\nprovider = "turnstile"\nsecret = "%s"\n' \
+            1x0000000000000000000000000000000AA >> supabase/config.toml
+
+      # The keys it prints are the same public defaults for every local Supabase, and the sign-in settings it makes
+      # are random and used only here, but they are left out of the log all the same.
+      - name: Start the local database with its server functions
+        shell: bash
+        run: npm run auth:start 2>&1 | { grep -v -i -E 'key|secret|sb_|eyJ' || true; }
+
+      - name: Build the copy with signing in (Cloudflare's test site key)
+        env:
+          SIGN_IN: 'on'
+          TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+        run: npm run build
+
+      - name: Visitors' budget (at most 3 kB of extra JavaScript, no sign-in file on public pages)
+        run: npm run check-budget
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the Cloudflare copy with its gatekeeper (wrangler dev)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > "$RUNNER_TEMP/wrangler.log" 2>&1 &
+          for i in $(seq 1 90); do curl -sf -o /dev/null http://127.0.0.1:8787/ && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/wrangler.log"
+          exit 1
+
+      - name: Header check (security and caching, with the bot check allowed)
+        run: node scripts/check-headers.mjs http://127.0.0.1:8787/
+
+      - name: Sign-in tests (computer and phone, dark and light)
+        env:
+          TURNSTILE: real
+        run: npm run test:sign-in
+
+      - name: Every visitor test again, on the copy with signing in
+        env:
+          E2E_BASE: http://127.0.0.1:8787/
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-cloudflare-sign-in
+        run: npx playwright test --output test-results-cloudflare-sign-in
+
+      - name: Keep the test report when something failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sign-in-report
+          path: |
+            playwright-report-sign-in/
+            test-results-sign-in/
+            playwright-report-cloudflare-sign-in/
+            test-results-cloudflare-sign-in/
+            ${{ runner.temp }}/wrangler.log
+          retention-days: 7

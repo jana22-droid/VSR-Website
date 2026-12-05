@@ -39,6 +39,14 @@ What each page loads, as measured in the browser (medians of 5; "over the networ
 **Budget (D15):** signed-out visitors may get at most **3 kB gzipped** of extra JavaScript in total
 (the login button and a lazy loader), and pages without red dots make no new request.
 
+**Stage 4 (signing in, 5 December 2026):** measured on the copy built with `SIGN_IN=on`, gzip level 9, by
+`npm run check-budget` (which runs on every pull request): visitors get **979 B** more JavaScript (`app.js`
++836 B, the first script inside the page +143 B) of the 3,072 B allowed, and make no new request (the sign-in
+code, `account-ui.js`, and Cloudflare's bot check load only when someone presses **Log in**). The style sheet grew
+by 309 B gzipped and the home page by 401 B gzipped. Layout shift for a visitor and for a signed-in person on the
+next visit stays at or below 0.02 (tested in `tests/sign-in/`). The copy without signing in (GitHub Pages) carries
+the same `app.js` but never shows **Log in**.
+
 ## 2. Lighthouse
 
 Lighthouse 13.7.0, 5 runs per row, medians. Phone = Lighthouse's default mobile test (slow 4G, slow processor,

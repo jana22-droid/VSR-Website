@@ -3,7 +3,7 @@
 //   supabase/functions/.env      read by the local server functions when the local database starts
 //   .dev.vars                    read by `npx wrangler dev` (the gatekeeper); needs the local database running
 // Both files are in .gitignore. The values are fresh random ones made on this computer, used only here, and never
-// printed. Online secrets are never made by this script: the owner types those himself (docs/SIGN-IN.md).
+// printed. Online secrets are never made by this script: the owner types those in person (docs/SIGN-IN.md).
 //
 // `npm run auth:start` (scripts/auth-start.mjs) runs this before and after starting the local database with the
 // server functions, so both files are ready and the server functions read theirs when they start.

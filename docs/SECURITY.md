@@ -1,7 +1,7 @@
 # Security: rules, checklist and what to do if something goes wrong
 
 Plain-English guide for the site's owner and anyone who looks after it later. It grows with each stage
-of the build (build context, Parts C and F). Last updated: Stage 1, 4 December 2026.
+of the build (build context, Parts C and F). Last updated: Stage 4, 5 December 2026.
 
 ## 1. Golden rules for secrets
 
@@ -11,17 +11,19 @@ A *secret* is any password, key or token. The rules:
    a pull request or any file in this repository.
 2. When a secret is needed, Claude Code says **where** to type it: a Cloudflare, Supabase or GitHub settings page,
    or a `wrangler secret put` / `supabase secrets set` prompt on the owner's own computer. The owner types it
-   there himself.
+   there in person.
 3. Secrets on a computer live only in `.dev.vars` or `supabase/.env.local`. Both are listed in `.gitignore`,
    so git never uploads them.
 4. Recovery codes for every account are kept **offline** (printed, or in a password manager), never in the
    repository.
 5. If a secret was ever pasted somewhere it should not be, treat it as leaked (section 6).
 
-## 2. What protects the site today (Stage 3)
+## 2. What protects the site today (Stage 4)
 
-The site is still a static site with no logins and no forms. The database for the later back office exists since
-Stage 3, but only on test machines; nothing online uses it yet (docs/DATABASE.md). GitHub Pages is still the real
+The site is still a static site with no forms, and nobody can sign in online yet. Signing in is built and tested
+since Stage 4 (docs/SIGN-IN.md), and the database for the back office since Stage 3 (docs/DATABASE.md), but both
+run only on test machines until the owner makes the online accounts (docs/SIGN-IN.md, section 6). GitHub Pages
+never gets signing in. GitHub Pages is still the real
 address; since Stage 1 the same build is also served by Cloudflare at the test site
 (`vsr-lab.vsrgroup.workers.dev`), and the protections marked "Cloudflare" only exist there (GitHub Pages cannot
 send its own headers). The test site becomes the real site at the launch. What is in place:
@@ -61,6 +63,16 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Database: exactly one Master, at most one Submaster; the Master's login cannot be ended; a member file can only be a plain file in `members/<year>/`; times of status switches are recorded by the database | same | same |
 | Audit log: new entries only, through one function; no role can change, remove or empty it, not even the Master or the server; entries older than two years go only by a reviewed migration | same, and docs/DATABASE.md section 4 | same |
 | The database test logins (four, at `example.com`, no password) exist only on test machines and are never sent online | `supabase/seed.sql` | since Stage 3 |
+| Signing in exists only in the Cloudflare copy built with `SIGN_IN=on`; GitHub Pages and the Cloudflare copy without it have no "Log in", no sign-in code and no bot check in their policy | `scripts/build.mjs`, `scripts/lib/headers.mjs` | ready since Stage 4; online after the owner's setup (docs/SIGN-IN.md, section 6) |
+| The browser never holds a Supabase token: the gatekeeper keeps them in one sealed cookie (`__Host-vsr_s`: AES-GCM with `SESSION_KEY`, HttpOnly, Secure, SameSite=Strict), plus a random browser id (`__Host-vsr_d`) whose hash alone is stored | `worker/src/session.ts`, `worker/src/auth.ts` | same; tested on every pull request (unit tests, `tests/sign-in/gatekeeper.spec.js`) |
+| Forged requests from other sites are refused, even with the cookies (the page's origin, Fetch Metadata and an `X-VSR` header must all agree) | `worker/src/auth.ts` | same |
+| The email check (second factor): a 6-digit code on a new browser, again on the 4th day (00:00 India time), and on the 6th sign-in of a day; 10 minutes, 5 tries, at most 3 codes in 15 minutes, stored only as a keyed hash (`CODE_PEPPER`) | database, `supabase/functions/second-factor` | same, and pgTAP; the day-4 and 6th-sign-in cases in a real browser with a simulated clock |
+| Limits: 10 sign-in requests a minute per network address (Cloudflare); 5 failed attempts pause a login for 15 minutes and tell its holder by email; the same answer for a wrong password, an unknown address and an ended login | gatekeeper (`wrangler.jsonc`), database | same |
+| Bot check (Cloudflare Turnstile) on every password and "Forgot password?" request, checked by Supabase; if Cloudflare cannot be reached, signing in is refused until it can (never let through unchecked), and this does not count as a wrong password | Supabase Auth (captcha), `src/js/account-ui.js` | same (the CI job uses Cloudflare's test keys) |
+| Changing the password needs the current one, signs out every other browser, asks this one for a code and sends a "password was changed" email; step-up (the password again) for 10 minutes before sensitive actions; "Sign out everywhere" | gatekeeper, `supabase/functions/account` | same |
+| Passwords: 12 characters or more, letters and digits, not a well-known one; set-password and reset links last 1 hour, work once, and carry their key after `#` (never in a server log) | Supabase Auth, the password pages | same |
+| The policy on the copy with signing in allows exactly one outside address, Cloudflare's bot check (`challenges.cloudflare.com`), and nothing else; the sign-in code loads only when someone presses "Log in" | `scripts/lib/headers.mjs`, `src/js/app.js` | same; the header check fails if the policy allows anything more |
+| Visitors who never sign in get at most 3 kB more JavaScript (today 979 B), no extra request and no layout shift | `scripts/check-visitor-budget.mjs`, `tests/sign-in/pages.spec.js` | checked on every pull request |
 
 ## 3. Automatic checks (what a red cross means)
 
@@ -73,6 +85,8 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Header check (`scripts/check-headers.mjs`: 122 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
 | Browser tests on the Cloudflare copy | every pull request and branch push | anything above, or anything the security policy would block (Chrome only notes such things quietly, so the tests listen for them) |
 | Database tests (`npm run test:db`: 218 pgTAP checks for every role, the Security and Performance Advisors, 22 Data API checks; docs/DATABASE.md, section 7) | every pull request and branch push, on a database started on the test machine | any role can read or change more (or less) than docs/DATABASE.md says, a role rule or the audit log's lock is broken, the Advisors give a warning, or the Data API exposes a table, the `private` schema or GraphQL |
+| Sign-in tests (`npm run test:sign-in`: a real browser on computer and phone, dark and light, against the local gatekeeper and database, with the real bot check in its test mode; docs/SIGN-IN.md, section 5) | every pull request and branch push | a code is not asked when it should be (new browser, day 4, the 6th sign-in) or is asked when it should not, a cookie, limit or forged-request rule is broken, a page has an accessibility error (axe), the keyboard gets lost, or anything moves when the avatar appears |
+| Visitors' budget (`npm run check-budget`) | same | the copy with signing in gives visitors more than 3 kB of extra JavaScript, or a public page loads a sign-in file |
 
 To run gitleaks on your own computer: download it from https://github.com/gitleaks/gitleaks/releases,
 then, inside the repository folder, run `gitleaks git --redact .` (it prints "no leaks found" when all is well).
@@ -99,20 +113,22 @@ repository → **Settings → Advanced Security** (on some accounts "Code securi
 
 ## 5. Where every secret lives
 
-Each row is filled in (with its expiry date, if it has one) when its stage creates it. The owner writes the date
-in the "Expires" column when he creates the key.
+Each row is filled in (with its expiry date, if it has one) when its stage creates it. Whoever creates a key writes
+its expiry date in the "Expires" column at the same time. The sign-in secrets below are not made yet: they are made
+at the online setup (docs/SIGN-IN.md, section 6), each typed only into the place named here.
 
 | Secret | Lives only in | Used for | Created in | Expires |
 |---|---|---|---|---|
 | Cloudflare deploy token (`CLOUDFLARE_API_TOKEN`; permission: Account → Workers Scripts → Edit, nothing else) | GitHub Actions secret, `production` environment | publishing the test site and previews; looking up the test site's address for the speed check | Stage 1 | 4 December 2027 (made 4 December 2026, valid one year) |
 | Cloudflare account ID (`CLOUDFLARE_ACCOUNT_ID`; not secret, kept next to the token) | same | telling Cloudflare which account to publish to | Stage 1 | never |
-| Supabase secret key (`sb_secret_…`) | Supabase Edge Function secrets | privileged database work in server functions | when first needed online (Stage 4 or later; Stage 3 needed none) | |
-| Supabase publishable key (`sb_publishable_…`) | gatekeeper (Worker) settings; never in the browser | the gatekeeper talking to Supabase | when first needed online (Stage 4 or later; Stage 3 needed none) | |
-| `SESSION_KEY` | Worker secret | sealing the sign-in cookie | when first needed online (Stage 4 or later; Stage 3 needed none) | |
-| `GATEWAY_SECRET` | Worker secret and Edge Function secret | proving a call came through the gatekeeper | when first needed online (Stage 4 or later; Stage 3 needed none) | |
-| `CODE_PEPPER`, `APP_ENC_KEY` | Edge Function secrets | hashing email codes; encrypting applications | Stage 4 | |
-| Resend API key | Edge Function secret and Supabase Auth SMTP setting | sending email | Stage 4 | |
-| Turnstile secret | Supabase Auth captcha setting and Edge Function secret | checking bot tokens | Stage 4 | |
+| Supabase secret key (`sb_secret_…`) | Supabase itself: it hands the key to its own server functions; nobody types it anywhere, and it is never in the gatekeeper or the browser | privileged database work in server functions | made by Supabase with the project | |
+| Supabase publishable key (`sb_publishable_…`) | gatekeeper (Worker) secret `SUPABASE_PUBLISHABLE_KEY`; never in the browser | the gatekeeper talking to Supabase | online setup (Stage 4 code) | |
+| `SESSION_KEY` (32 random bytes, base64) | Worker secret | sealing the sign-in cookie (a new key signs everyone out) | online setup (Stage 4 code) | |
+| `GATEWAY_SECRET` (at least 32 random characters) | Worker secret and Edge Function secret (the same value) | proving a call came through the gatekeeper | online setup (Stage 4 code) | |
+| `CODE_PEPPER` (at least 32 random characters) | Edge Function secret | hashing email codes (a new one makes codes already sent stop working) | online setup (Stage 4 code) | |
+| `APP_ENC_KEY` | Edge Function secret | encrypting applications | the stage that adds the application form | |
+| Resend API key | Edge Function secret `RESEND_API_KEY` and Supabase Auth SMTP setting (as the password) | sending email | online setup, after the domain (step D) | |
+| Turnstile secret key (the site key, `TURNSTILE_SITE_KEY`, is public and is a GitHub Actions variable) | Supabase Auth captcha setting only | checking bot tokens | online setup (step B) | |
 | GitHub App private key | Edge Function secret | commits made from the website | Stage 6 | |
 | `DAILY_SECRET` | GitHub Actions secret and Edge Function secret | starting the daily job | later stage | |
 
