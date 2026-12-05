@@ -18,12 +18,13 @@ A *secret* is any password, key or token. The rules:
    repository.
 5. If a secret was ever pasted somewhere it should not be, treat it as leaked (section 6).
 
-## 2. What protects the site today (Stage 2)
+## 2. What protects the site today (Stage 3)
 
-The site is still a static site with no logins, no database and no forms. GitHub Pages is still the real address;
-since Stage 1 the same build is also served by Cloudflare at the test site (`vsr-lab.vsrgroup.workers.dev`), and
-the protections marked "Cloudflare" only exist there (GitHub Pages cannot send its own headers). The test site
-becomes the real site at the launch. What is in place:
+The site is still a static site with no logins and no forms. The database for the later back office exists since
+Stage 3, but only on test machines; nothing online uses it yet (docs/DATABASE.md). GitHub Pages is still the real
+address; since Stage 1 the same build is also served by Cloudflare at the test site
+(`vsr-lab.vsrgroup.workers.dev`), and the protections marked "Cloudflare" only exist there (GitHub Pages cannot
+send its own headers). The test site becomes the real site at the launch. What is in place:
 
 | Protection | Where | Status |
 |---|---|---|
@@ -54,6 +55,12 @@ becomes the real site at the launch. What is in place:
 | The Cloudflare deploy key can only publish Workers (no DNS, no billing, no other settings), lives only in the GitHub `production` environment, and is never shown in logs | GitHub → Settings → Environments | on since 4 December 2026 (expires 4 December 2027, section 5) |
 | Pull requests from other people's copies of the repository (forks) never get the deploy key | `.github/workflows/cloudflare-preview.yml` | on since Stage 1 |
 | The repository is public: anyone can read the code and its whole history (checked 4 December 2026: no keys or passwords in it, and no location or camera data in any photo, past or present) | GitHub → Settings | **public until the owner decides, at the launch** (docs/CLOUDFLARE.md, section 1) |
+| Database, deny by default: a visitor reaches no table, only the two functions that give out what the website shows anyway (status dots, open forms); every grant is written in a migration; GraphQL off; the `private` schema (sign-in tables, settings, audit log) never reachable through the API | `supabase/migrations/` | ready since Stage 3, tested on every pull request; online when the Supabase project is made |
+| Database: a signed-in member who has not passed the email check, or whose session expired, who signed out, or whose login ended, sees nothing, at once (restrictive `session_ok` rule on every table) | same | same |
+| Database: each role sees only what it needs (PhD: own rows; Submaster: profiles and publish jobs; Master: also forms, applications list, availability, appointments); encrypted application answers and the appointment links' fingerprints cannot be read by any signed-in role | same | same |
+| Database: exactly one Master, at most one Submaster; the Master's login cannot be ended; a member file can only be a plain file in `members/<year>/`; times of status switches are recorded by the database | same | same |
+| Audit log: new entries only, through one function; no role can change, remove or empty it, not even the Master or the server; entries older than two years go only by a reviewed migration | same, and docs/DATABASE.md section 4 | same |
+| The database test logins (four, at `example.com`, no password) exist only on test machines and are never sent online | `supabase/seed.sql` | since Stage 3 |
 
 ## 3. Automatic checks (what a red cross means)
 
@@ -65,6 +72,7 @@ becomes the real site at the launch. What is in place:
 | gitleaks (whole history) | same, and every Monday | anything that looks like a password, key or token is found in any commit |
 | Header check (`scripts/check-headers.mjs`: 122 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
 | Browser tests on the Cloudflare copy | every pull request and branch push | anything above, or anything the security policy would block (Chrome only notes such things quietly, so the tests listen for them) |
+| Database tests (`npm run test:db`: 218 pgTAP checks for every role, the Security and Performance Advisors, 22 Data API checks; docs/DATABASE.md, section 7) | every pull request and branch push, on a database started on the test machine | any role can read or change more (or less) than docs/DATABASE.md says, a role rule or the audit log's lock is broken, the Advisors give a warning, or the Data API exposes a table, the `private` schema or GraphQL |
 
 To run gitleaks on your own computer: download it from https://github.com/gitleaks/gitleaks/releases,
 then, inside the repository folder, run `gitleaks git --redact .` (it prints "no leaks found" when all is well).
@@ -79,7 +87,7 @@ Do each item once. Every new account gets two-step sign-in the moment it is crea
 | GitHub (owner) | Two-step sign-in (authenticator app or passkey); recovery codes stored offline | Stage 0 | |
 | GitHub repository | Dependabot alerts; Dependabot security updates; secret scanning and push protection (already on) | Stage 0 | |
 | Cloudflare | Two-step sign-in; deploy token limited to Workers scripts, saved as a GitHub Actions secret in the `production` environment | Stage 1 | |
-| Supabase (`vsr-test`, then production) | Two-step sign-in (MFA); network restrictions | Stage 3 | |
+| Supabase (`vsr-test`, then production) | Two-step sign-in (MFA); network restrictions | when the online project is made (Stage 3 needed no account) | |
 | Domain registrar | Two-step sign-in; DNSSEC | Stage 4 | |
 | Resend (email) | Two-step sign-in | Stage 4 | |
 | The owners' email accounts | Two-step sign-in (a sign-in code is only as safe as the inbox) | Stage 4 | |
@@ -98,10 +106,10 @@ in the "Expires" column when he creates the key.
 |---|---|---|---|---|
 | Cloudflare deploy token (`CLOUDFLARE_API_TOKEN`; permission: Account → Workers Scripts → Edit, nothing else) | GitHub Actions secret, `production` environment | publishing the test site and previews; looking up the test site's address for the speed check | Stage 1 | 4 December 2027 (made 4 December 2026, valid one year) |
 | Cloudflare account ID (`CLOUDFLARE_ACCOUNT_ID`; not secret, kept next to the token) | same | telling Cloudflare which account to publish to | Stage 1 | never |
-| Supabase secret key (`sb_secret_…`) | Supabase Edge Function secrets | privileged database work in server functions | Stage 3 | |
-| Supabase publishable key (`sb_publishable_…`) | gatekeeper (Worker) settings; never in the browser | the gatekeeper talking to Supabase | Stage 3 | |
-| `SESSION_KEY` | Worker secret | sealing the sign-in cookie | Stage 3 | |
-| `GATEWAY_SECRET` | Worker secret and Edge Function secret | proving a call came through the gatekeeper | Stage 3 | |
+| Supabase secret key (`sb_secret_…`) | Supabase Edge Function secrets | privileged database work in server functions | when first needed online (Stage 4 or later; Stage 3 needed none) | |
+| Supabase publishable key (`sb_publishable_…`) | gatekeeper (Worker) settings; never in the browser | the gatekeeper talking to Supabase | when first needed online (Stage 4 or later; Stage 3 needed none) | |
+| `SESSION_KEY` | Worker secret | sealing the sign-in cookie | when first needed online (Stage 4 or later; Stage 3 needed none) | |
+| `GATEWAY_SECRET` | Worker secret and Edge Function secret | proving a call came through the gatekeeper | when first needed online (Stage 4 or later; Stage 3 needed none) | |
 | `CODE_PEPPER`, `APP_ENC_KEY` | Edge Function secrets | hashing email codes; encrypting applications | Stage 4 | |
 | Resend API key | Edge Function secret and Supabase Auth SMTP setting | sending email | Stage 4 | |
 | Turnstile secret | Supabase Auth captcha setting and Edge Function secret | checking bot tokens | Stage 4 | |

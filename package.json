@@ -12,7 +12,12 @@
     "test": "node --test tests/unit/*.test.mjs worker/test/*.test.ts",
     "test:e2e": "playwright test",
     "cloudflare": "node scripts/build.mjs && wrangler dev",
-    "check-headers": "node scripts/check-headers.mjs"
+    "check-headers": "node scripts/check-headers.mjs",
+    "db:tools": "npm ci --prefix tools/supabase --no-audit --no-fund",
+    "db:start": "tools/supabase/node_modules/.bin/supabase start -x realtime,storage-api,imgproxy,studio,postgres-meta,edge-runtime,logflare,vector,supavisor",
+    "db:stop": "tools/supabase/node_modules/.bin/supabase stop",
+    "db:reset": "tools/supabase/node_modules/.bin/supabase db reset",
+    "test:db": "tools/supabase/node_modules/.bin/supabase test db && tools/supabase/node_modules/.bin/supabase db advisors --type all --level warn --fail-on warn && node scripts/check-db-api.mjs"
   },
   "engines": {
     "node": ">=18"
