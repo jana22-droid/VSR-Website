@@ -9,6 +9,9 @@ insert into public.publish_jobs (user_id, summary, paths)
 insert into private.verified_sessions (session_id, user_id, until) values
   ('b0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', now() + interval '1 day'),
   ('b0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003', now() + interval '1 day');
+-- each verified session belongs to a live sign-in (Supabase Auth's own record of it, auth.sessions)
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  select session_id, user_id, now(), now() from private.verified_sessions on conflict (id) do nothing;
 update public.presence set show_public = true, status = 'in'
   where user_id in ('a0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000003');
 
@@ -60,6 +63,9 @@ select is_empty('select 1 from public.profiles', 'restored, not yet verified: no
 reset role;
 insert into private.verified_sessions (session_id, user_id, until) values
   ('b0000000-0000-4000-8000-0000000000f3', 'a0000000-0000-4000-8000-000000000003', now() + interval '1 day');
+-- each verified session belongs to a live sign-in (Supabase Auth's own record of it, auth.sessions)
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  select session_id, user_id, now(), now() from private.verified_sessions on conflict (id) do nothing;
 set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "a0000000-0000-4000-8000-000000000003", "role": "authenticated", "session_id": "b0000000-0000-4000-8000-0000000000f3"}';

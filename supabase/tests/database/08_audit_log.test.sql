@@ -6,6 +6,9 @@ select plan(21);
 
 insert into private.verified_sessions (session_id, user_id, until) values
   ('b0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', now() + interval '1 day');
+-- each verified session belongs to a live sign-in (Supabase Auth's own record of it, auth.sessions)
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  select session_id, user_id, now(), now() from private.verified_sessions on conflict (id) do nothing;
 
 -- Server functions (service_role, the secret key) write through audit().
 set local role service_role;

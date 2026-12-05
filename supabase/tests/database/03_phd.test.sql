@@ -16,6 +16,9 @@ insert into public.publish_jobs (user_id, summary, paths) values
   ('a0000000-0000-4000-8000-000000000002', 'Anshuman Bera added a photo', array['gallery/2026-11 Lab day 1.jpg']);
 insert into private.verified_sessions (session_id, user_id, until) values
   ('b0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003', now() + interval '1 day');
+-- each verified session belongs to a live sign-in (Supabase Auth's own record of it, auth.sessions)
+insert into auth.sessions (id, user_id, created_at, updated_at)
+  select session_id, user_id, now(), now() from private.verified_sessions on conflict (id) do nothing;
 -- an earlier switch, two hours ago (the database normally records the time itself, so its rule is paused here)
 alter table public.presence disable trigger presence_before_update;
 update public.presence set updated_at = now() - interval '2 hours'

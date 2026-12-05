@@ -117,15 +117,20 @@ insert into private.settings (key, value) values
                   "sign_in_events_days": 90, "trusted_devices_after_expiry_days": 30}');
 
 -- 5. Helpers used by every policy (DB-2): security definer, empty search_path ---------------------------------------
+-- session_ok() also requires Supabase Auth's own record of the sign-in (auth.sessions) to still exist and not be past
+-- its end: signing out, "sign out everywhere" and removing a login delete that record, so the session stops counting
+-- at once instead of when its 15-minute token runs out. If that record cannot be read, the check fails (closed).
 create function private.session_ok() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1
     from private.verified_sessions v
     join public.profiles p on p.user_id = v.user_id
+    join auth.sessions s on s.id = v.session_id and s.user_id = v.user_id
     where v.session_id = (auth.jwt() ->> 'session_id')::uuid
       and v.user_id = auth.uid()
       and v.until > now()
+      and (s.not_after is null or s.not_after > now())
       and p.active);
 $$;
 

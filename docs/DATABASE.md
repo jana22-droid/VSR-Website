@@ -23,7 +23,7 @@ supabase/config.toml                 local settings (sign-ups off, 15-minute tok
 supabase/migrations/*_foundation.sql            profiles, roles, sign-in tables, helpers, settings, audit log
 supabase/migrations/*_tables_and_policies.sql   the back-office tables, their access rules, the public functions
 supabase/seed.sql                    four test logins, for the local database only (section 6)
-supabase/tests/database/*.test.sql   213 checks: every table and function, for every role (section 7)
+supabase/tests/database/*.test.sql   218 checks: every table and function, for every role (section 7)
 scripts/check-db-api.mjs             22 checks from the outside, through the Data API, as a visitor would
 tools/supabase/                      the Supabase command-line tool, pinned to one version (3.2.0)
 ```
@@ -68,7 +68,7 @@ Rules the database itself enforces, whatever the server code does:
 
 | Helper | Answers |
 |---|---|
-| `private.session_ok()` | is this a session that passed the email check, not yet expired, of an active login? Every public table has a **restrictive** rule that calls it, so a failed check overrides everything else |
+| `private.session_ok()` | is this a session that passed the email check, not yet expired, whose sign-in still exists (signing out, "sign out everywhere" or removing the login ends it at once, even though its 15-minute token still looks valid), of an active login? Every public table has a **restrictive** rule that calls it, so a failed check overrides everything else |
 | `private.my_role()` | the role of the signed-in login, if it is active |
 | `private.is_master()`, `private.is_admin()` | Master; Master or Submaster |
 
@@ -125,6 +125,10 @@ logins. `db:reset` starts the database again from nothing. The keys `supabase st
 public test keys for every local Supabase in the world, not secrets, but they are still kept out of the test
 logs. Local settings that are secret (none yet) go in `supabase/.env.local`, which Git ignores.
 
+While it runs, the local database can be reached from other computers on the same network, with the well-known
+local passwords (that is how the Supabase tool sets it up). It holds only the made-up test logins, but stop it with
+`npm run db:stop` when done, and do not run it on a public network (a café or a hotel).
+
 If Docker cannot download from `public.ecr.aws` (some networks block it), the same images come from Docker Hub:
 
 ```bash
@@ -144,17 +148,28 @@ They have no password, so nobody can sign in with them; they exist so the tests 
 
 | Check | What it proves | Command |
 |---|---|---|
-| pgTAP tests (10 files, 213 checks) | for a visitor, a member without the email check, a PhD, the Submaster, the Master and an ended login: every table and function allows exactly what section 3 says and refuses everything else; the role rules; the audit log; the 19:00 switch-off | `npm run test:db` |
+| pgTAP tests (10 files, 218 checks) | for a visitor, a member without the email check, a PhD, the Submaster, the Master and an ended login: every table and function allows exactly what section 3 says and refuses everything else; the role rules; the audit log; the 19:00 switch-off | `npm run test:db` |
 | Security and Performance Advisors (DB-7) | Supabase's own review finds no warning (a few notes remain, 3 on 5 December 2026: indexes that an empty database has not used yet) | same |
 | Data API check (`scripts/check-db-api.mjs`, 22 checks) | from the outside, with the public key: no table answers, the `private` schema is not exposed, GraphQL is off, the public functions give out only the four allowed fields, and a request without the key gets no more than a visitor | same |
 
 All three run on every pull request and branch push, in the **Database tests** job of `.github/workflows/ci.yml`.
 
-**Are the tests strict enough?** On 5 December 2026 the rules were broken on purpose, one at a time, 23 times
+**Are the tests strict enough?** On 5 December 2026 the rules were broken on purpose, one at a time, 24 times
 (for example: a PhD reads every profile, the Submaster counts as the Master, an expired or ended login still
-counts as verified, the audit log can be emptied, a second Master is allowed, a status time can be faked, a member
-file can point outside `members/`). The tests failed every time, as they should. Opening two things to visitors on
-purpose also made the Data API check fail.
+counts as verified, a signed-out session still counts, the audit log can be emptied, a second Master is allowed, a
+status time can be faked, a member file can point outside `members/`). The tests failed every time, as they should.
+Opening two things to visitors on purpose also made the Data API check fail.
+
+**Checked from the outside as well (5 December 2026):**
+
+* An outsider test signed in for real through Supabase Auth, with a real password and real tokens, and made 55
+  attempts to break the rules over the Data API: reading before the email check, reading other people's rows,
+  making itself Master, faking a status time, reaching the `private`, `auth` or `vault` schemas, a token changed by
+  hand, an unsigned token, writing "role: master" into its own account details, after the email check expired and
+  after the login was ended. All 55 were refused.
+* An independent security review of the whole change found no serious or medium problem. Its one useful finding
+  was fixed: before, a signed-out session kept working until its 15-minute token ran out; now `session_ok()` also
+  requires the sign-in to exist, so signing out ends access at once (tested both ways).
 
 ## 8. Changing the database later
 
@@ -164,6 +179,9 @@ purpose also made the Data API check fail.
 * A new table in `public` needs, in the same migration: row level security enabled and forced, the restrictive
   `session_ok` rule, narrow rules for each role, explicit grants (nothing is granted by default), and tests for
   every role in `supabase/tests/database/`.
+* A new function that decides by role and runs with the owner's rights (`security definer`) skips the tables'
+  rules, so it must itself call `private.session_ok()` before `private.is_master()` or `private.is_admin()`
+  (as `public.badges()` does). Those two helpers check the role only, not the email check.
 * `npm run test:db` must pass with no Advisor warning before a pull request is merged.
 
 ## 9. The owner's decisions
