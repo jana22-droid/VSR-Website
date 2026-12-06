@@ -367,6 +367,18 @@ test('a refused bot check is not a wrong password: it never counts against the l
   assert.ok(!w.calls.some((c) => c.body.action === 'failed'));
 });
 
+test('Supabase out of reach: "not available", and the attempt is closed, so it never counts as a wrong password', async () => {
+  const w = world();
+  const real = w.deps.fetch;
+  w.deps.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).endsWith('/auth/v1/token?grant_type=password')) throw new TypeError('fetch failed');
+    return real(input, init);
+  }) as typeof fetch;
+  const { res, body } = await signIn(w);
+  assert.deepEqual([res.status, body.error], [503, 'unavailable']);
+  assert.deepEqual(w.calls.filter((c) => c.body.action).map((c) => c.body.action), ['begin', 'refused']);
+});
+
 // ---- the session -----------------------------------------------------------------------------------------------------
 
 test('the session cookie cannot be changed or moved to another key', async () => {
@@ -454,6 +466,21 @@ test('sign out everywhere: only after the email check; every sign-in of the logi
 });
 
 // ---- passwords ---------------------------------------------------------------------------------------------------------
+
+test('step-up and a new password: only after the email check, never with the password alone', async () => {
+  const w = world({ afterPassword: { state: 'code', reason: 'new', sent: true } });
+  await signIn(w);
+  const before = w.calls.length;
+  const pw = await w.ask('/api/auth/password', { password: PASSWORD, new_password: NEW_PASSWORD, captcha: 'x' });
+  assert.deepEqual([pw.res.status, pw.body.error], [403, 'code_needed']);
+  const up = await w.ask('/api/auth/step-up', { password: PASSWORD, captcha: 'x' });
+  assert.deepEqual([up.res.status, up.body.error], [403, 'code_needed']);
+  assert.equal(w.state.password, PASSWORD, 'the password is unchanged');
+  assert.ok(!w.calls.slice(before).some((c) => c.what === '/auth/v1/token?grant_type=password' || c.body.action === 'begin'),
+    'no password is checked and no attempt counted');
+  assert.equal((await w.ask('/api/auth/code', { code: w.state.code })).body.state, 'ok');
+  assert.equal((await w.ask('/api/auth/step-up', { password: PASSWORD, captcha: 'x' })).res.status, 200, 'after the code: allowed');
+});
 
 test('step-up: the password again, valid 10 minutes; the extra Supabase sign-in ends at once', async () => {
   const w = world();
@@ -580,5 +607,17 @@ test('policy reports: logged as rule, blocked site and page only; anything else 
   assert.equal(r2.status, 204);
   assert.deepEqual(logs, ['csp script-src-elem https://evil.example on /people/', 'csp require-trusted-types-for trusted-types-sink on /']);
   assert.equal((await send('{}', 'text/plain')).status, 400);
+  assert.equal(r1.headers.get('cache-control'), 'no-store');
+  // a body over 16 kB is not read to its end and not logged, whether or not it says its length
+  const big = JSON.stringify({ 'csp-report': { 'effective-directive': 'img-src', 'blocked-uri': `https://x.example/${'a'.repeat(20_000)}` } });
+  assert.equal((await send(big)).status, 204);
+  let pulled = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(c) { pulled += 1; if (pulled > 100) c.close(); else c.enqueue(new Uint8Array(4096)); },
+  });
+  const streamed = await handle(new Request(`${SITE}/api/csp-report`, { method: 'POST', headers: { 'content-type': 'application/csp-report' }, body: stream, duplex: 'half' } as RequestInit), ENV, deps);
+  assert.equal(streamed.status, 204);
+  assert.ok(pulled < 10, `reading stopped early (${pulled} pieces read)`);
+  assert.equal(logs.length, 2, 'nothing more logged');
   assert.deepEqual(reportLines({ 'csp-report': { 'effective-directive': 'x\ny', 'blocked-uri': 'javascript:alert(1)' } }), ['csp ? javascript on ?']);
 });

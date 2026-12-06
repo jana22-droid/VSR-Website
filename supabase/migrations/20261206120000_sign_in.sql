@@ -20,7 +20,8 @@ alter table private.sign_in_events
   alter column ok drop not null;
 create index sign_in_events_ip_at_idx on private.sign_in_events (ip_hash, at);
 
--- A code belongs to the session (and browser) that asked for it: it cannot verify any other session.
+-- A code belongs to the session that asked for it: it cannot verify any other session. The browser it was sent for
+-- is kept with it for the record; the browser trusted on acceptance is the one that types the code.
 alter table private.second_factor_codes
   add column session_id  uuid not null,
   add column device_hash bytea not null check (octet_length(device_hash) = 32);

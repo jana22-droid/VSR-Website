@@ -1,7 +1,7 @@
 // The gatekeeper's sign-in addresses (build context C4, C5, SES-1 to SES-6), asked directly like a browser would, against
 // the local Supabase: sealed cookies, forged requests, the email code, step-up, a new password, the limits, "Forgot
 // password?" and "Sign out everywhere". Runs once (on the computer-dark project): it has no screen to look at.
-import { test, expect, MASTER, PHD, freshAccount, strongPassword, codeFor, clearMail, subjects, findMail, newAddress } from './local.js';
+import { test, expect, MASTER, PHD, PHD2, freshAccount, strongPassword, codeFor, clearMail, subjects, findMail, newAddress } from './local.js';
 
 // Cloudflare's test bot-check token: the local database does not check it; on the test machine (CI) Supabase checks it
 // with Cloudflare's always-passing test secret
@@ -133,6 +133,24 @@ test('sealed cookies, forged requests, the email code, step-up, a new password a
   expect((await b.ask('/api/me')).status, 'the first browser too').toBe(401);
   r = await b.ask('/api/auth/sign-in', { email: MASTER.email, password: pw2, captcha: CAPTCHA });
   expect(r.data, 'afterwards even the first browser needs a code').toMatchObject({ state: 'code', reason: 'expired' });
+});
+
+test('the password alone (before the email code) cannot change the password or give the step-up', async ({ baseURL }) => {
+  const site = new URL(baseURL).origin;
+  const pw = await freshAccount(PHD2);
+  const x = browser(site);
+  let r = await x.ask('/api/auth/sign-in', { email: PHD2.email, password: pw, captcha: CAPTCHA });
+  expect(r.data, 'a new browser stops at the code step').toMatchObject({ state: 'code', reason: 'new' });
+  r = await x.ask('/api/auth/password', { password: pw, new_password: strongPassword(), captcha: CAPTCHA });
+  expect([r.status, r.data.error], 'no new password before the code').toEqual([403, 'code_needed']);
+  r = await x.ask('/api/auth/step-up', { password: pw, captcha: CAPTCHA });
+  expect([r.status, r.data.error], 'no step-up before the code').toEqual([403, 'code_needed']);
+  expect((await subjects(PHD2.email)).filter((t) => /password was changed/.test(t)), 'no "password was changed" email').toEqual([]);
+  // the old password still works, and after the code the same requests are allowed
+  r = await x.ask('/api/auth/code', { code: await codeFor(PHD2.email) });
+  expect(r.data.state).toBe('ok');
+  r = await x.ask('/api/auth/step-up', { password: pw, captcha: CAPTCHA });
+  expect(r.status, 'step-up after the code').toBe(200);
 });
 
 test('wrong passwords: the 5th pauses the login and tells its holder; "Forgot password?" says the same for anyone', async ({ baseURL }) => {

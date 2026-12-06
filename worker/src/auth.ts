@@ -234,6 +234,20 @@ async function me(ctx: Ctx, token: string): Promise<Json | null> {
 }
 
 /**
+ * The password alone is not enough for the account's own settings (TFA-4): the step-up and a new password need a
+ * session that has passed the email check. Null when it has; otherwise the answer to give.
+ */
+async function needsCode(ctx: Ctx, s: Session): Promise<Response | null> {
+  const m = await me(ctx, s.at);
+  if (!m) throw new Unavailable('me unavailable');
+  if (m.state === 'gone') {
+    await endSession(ctx, s);
+    return signedOut(ctx);
+  }
+  return m.state === 'ok' ? null : fail(ctx, 403, 'code_needed', 'Please confirm the email code first.');
+}
+
+/**
  * Checks a password with Supabase Auth, inside the limits (SES-6): first the attempt is opened (pause, network
  * address and maintenance checks), then Supabase Auth checks the password and the bot check token, then the attempt
  * is closed as a failure (wrong password) or as refused by the bot check. A correct password gives new tokens.
@@ -244,9 +258,16 @@ async function tryPassword(ctx: Ctx, kind: 'sign_in' | 'step_up', email: string,
   if (begin.status !== 200) throw new Unavailable(`begin answered ${begin.status}`);
   if (begin.data.ok !== true) return notNow(ctx, begin.data);
   const attempt = Number(begin.data.attempt);
-  const r = await ctx.sb.auth('token?grant_type=password', {
-    email, password, gotrue_meta_security: { captcha_token: captchaToken },
-  });
+  let r: Answer;
+  try {
+    r = await ctx.sb.auth('token?grant_type=password', {
+      email, password, gotrue_meta_security: { captcha_token: captchaToken },
+    });
+  } catch (e) {
+    // Supabase could not be reached: no password was checked, so this try never counts as a wrong password
+    await ctx.sb.fn('second-factor', { action: 'refused', attempt }).catch(() => null);
+    throw new Unavailable(`password check failed: ${(e as Error).message}`);
+  }
   if (r.status === 200 && typeof r.data.access_token === 'string' && typeof r.data.refresh_token === 'string') {
     try {
       return { attempt, at: r.data.access_token, rt: r.data.refresh_token, claims: await ctx.sb.verify(r.data.access_token) };
@@ -373,6 +394,8 @@ async function stepUp(ctx: Ctx): Promise<Response> {
   const b = pick<Json>(await body(ctx), { password: is.password, captcha });
   const cur = await current(ctx);
   if (cur.kind !== 'ok') return signedOut(ctx);
+  const blocked = await needsCode(ctx, cur.s);
+  if (blocked) return blocked;
   const t = await tryPassword(ctx, 'step_up', cur.s.em, b.password as string, b.captcha as string, 'The password is not right.');
   if (t instanceof Response) return t;
   await ctx.sb.fn('second-factor', { action: 'done', attempt: t.attempt }, t.at);
@@ -391,6 +414,8 @@ async function changePassword(ctx: Ctx): Promise<Response> {
   if (b.new_password === b.password) return fail(ctx, 400, 'same', 'The new password must be different from the old one.');
   const cur = await current(ctx);
   if (cur.kind !== 'ok') return signedOut(ctx);
+  const blocked = await needsCode(ctx, cur.s);
+  if (blocked) return blocked;
   // the current password, retyped, is the step-up (SES-4); it also gives a brand-new sign-in, which Supabase's
   // "secure password change" accepts for a new password
   const t = await tryPassword(ctx, 'step_up', cur.s.em, b.password as string, b.captcha as string, 'The current password is not right.');

@@ -53,7 +53,7 @@ scripts/auth-start.mjs, local-secrets.mjs  start everything on your own computer
 | One sealed cookie (`__Host-vsr_s`: HttpOnly, Secure, SameSite=Strict, AES-GCM); another for the browser's id (`__Host-vsr_d`) | gatekeeper | unit tests, `gatekeeper.spec.js` |
 | Requests from other sites are refused, even with the cookies (origin, Fetch Metadata and an `X-VSR` header) | gatekeeper | unit tests, `gatekeeper.spec.js` |
 | A session ends after 14 days unused or 30 days in all (H2-5) | gatekeeper | unit tests |
-| Changing the password needs the current one; every other browser is signed out; this one confirms with a code; a "password was changed" email | gatekeeper, `account` | unit tests, `gatekeeper.spec.js`, `pages.spec.js` |
+| Changing the password needs the current one, and only after the email code (the password alone is not enough, nor for the step-up); every other browser is signed out; this one confirms with a code; a "password was changed" email | gatekeeper, `account` | unit tests, `gatekeeper.spec.js`, `pages.spec.js` |
 | Passwords: 12 characters or more, letters and digits, not a well-known one | Supabase Auth and the window | unit tests, `pages.spec.js` |
 | Set-password and forgot-password links last 1 hour, work once, and their key never reaches a server log (it is after `#`) | Supabase Auth, the password pages | `pages.spec.js` |
 | Signed-in pages (`/profile/`, `/account/`) are never stored and never indexed | `_headers`, the offline helper | header check, unit tests |

@@ -47,20 +47,46 @@ export function reportLines(body: unknown): string[] {
     + `${site(r.blockedURL ?? r['blocked-uri'])} on ${page(r.documentURL ?? r['document-uri'])}`);
 }
 
+const REPORT_MAX = 16_384; // bytes: a report is small; anything bigger is not read further
+
+/** The body as text, or null once it passes `max` bytes (reading stops there, so a huge body is never held). */
+async function cappedText(request: Request, max: number): Promise<string | null> {
+  if (Number(request.headers.get('content-length') || '0') > max) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) { all.set(c, at); at += c.length; }
+  return new TextDecoder().decode(all);
+}
+
 async function cspReport(request: Request, env: Env, log: (line: string) => void): Promise<Response> {
+  const done = () => new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' } });
   if (request.method !== 'POST') return json({ error: 'method', message: 'Use POST.' }, 405, { Allow: 'POST' });
   if (!REPORT_TYPES.test(request.headers.get('content-type') || '')) return json({ error: 'bad_input', message: 'Not a report.' }, 400);
   const ip = (request.headers.get('cf-connecting-ip') || 'unknown').slice(0, 64);
-  if (env.API_LIMIT && !(await env.API_LIMIT.limit({ key: ip })).success) return new Response(null, { status: 204, headers: SECURITY_HEADERS });
-  const text = await request.text();
-  if (text.length <= 16_384) {
+  if (env.API_LIMIT && !(await env.API_LIMIT.limit({ key: ip })).success) return done();
+  const text = await cappedText(request, REPORT_MAX);
+  if (text !== null) {
     try {
       for (const line of reportLines(JSON.parse(text)).slice(0, 5)) log(line);
     } catch {
       // not JSON: ignored
     }
   }
-  return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' } });
+  return done();
 }
 
 export async function handle(request: Request, env: Env, deps: AuthDeps = {}): Promise<Response> {
