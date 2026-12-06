@@ -292,7 +292,15 @@ test('sign-in on a trusted browser: one sealed HttpOnly cookie, no token in the 
   const s = cookies.find((c) => c.startsWith('__Host-vsr_s='))!;
   assert.match(s, /; Path=\/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict$/);
   assert.doesNotMatch(s, /Domain=/i);
-  assert.doesNotMatch(s, /eyJ|rt-/, 'the cookie is sealed: the tokens cannot be read from it');
+  // the cookie holds both tokens, sealed: they cannot be read from it, nor from its bytes (looking for "eyJ" alone
+  // would fail about once in 100 runs, as the sealed bytes are random and can spell it by chance)
+  const value = s.slice('__Host-vsr_s='.length).split(';')[0];
+  const inside = (await unseal(value, KEY))!;
+  assert.ok(inside && inside.at.startsWith('eyJ') && w.state.refresh.has(inside.rt), 'the session opens with the key');
+  const bytes = Buffer.from(value, 'base64url').toString('latin1');
+  for (const secret of [inside.at, inside.at.split('.')[1], inside.rt, EMAIL]) {
+    assert.ok(!value.includes(secret) && !bytes.includes(secret), 'the cookie is sealed: the tokens cannot be read from it');
+  }
   const d = cookies.find((c) => c.startsWith('__Host-vsr_d='))!;
   assert.match(d, /^__Host-vsr_d=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=34560000; Secure; HttpOnly; SameSite=Strict$/);
   // the address went to Supabase trimmed and in small letters; the attempt was opened first, with the network address

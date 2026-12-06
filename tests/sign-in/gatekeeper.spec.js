@@ -6,6 +6,14 @@ import { test, expect, MASTER, PHD, PHD2, freshAccount, strongPassword, codeFor,
 // Cloudflare's test bot-check token: the local database does not check it; on the test machine (CI) Supabase checks it
 // with Cloudflare's always-passing test secret
 const CAPTCHA = 'XXXX.DUMMY.TOKEN.XXXX';
+// A whole token: "eyJ", then three parts joined by dots. The sealed cookie is random-looking letters with no dots, so
+// "eyJ" alone appears in it by chance about once in 200 sign-ins: the test looks for a whole token instead.
+const TOKEN = /eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/;
+/** True when a token, a token's field name or an email address can be read from a cookie value or its bytes. */
+function readable(value) {
+  const bytes = Buffer.from(value, 'base64url').toString('latin1');
+  return TOKEN.test(value) || TOKEN.test(bytes) || /"(at|rt|em|access_token|refresh_token)"|@example\.com/.test(bytes);
+}
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36';
 
 /** A browser reduced to its cookie jar and network address. */
@@ -53,7 +61,7 @@ test('sealed cookies, forged requests, the email code, step-up, a new password a
   const session = r.set.find((x) => x.startsWith('__Host-vsr_s='));
   expect(session, 'a session cookie').toBeTruthy();
   for (const flag of [/;\s*HttpOnly/i, /;\s*Secure/i, /;\s*SameSite=Strict/i, /;\s*Path=\//i]) expect(session).toMatch(flag);
-  expect(session, 'no readable token inside').not.toMatch(/eyJ/);
+  expect(readable(session.slice('__Host-vsr_s='.length).split(';')[0]), 'no readable token inside (the value is not printed)').toBe(false);
   expect(r.set.some((x) => x.startsWith('__Host-vsr_d=')), 'a browser id cookie').toBe(true);
   expect(JSON.stringify(r.data), 'no token in the answer').not.toMatch(/eyJ|access_token|refresh_token/);
 
