@@ -130,6 +130,8 @@ export async function codeFor(to) {
 const TURNSTILE_STUB = `window.turnstile=(()=>{let n=0;const w={};const give=(id)=>setTimeout(()=>{const o=w[id];if(o)o.callback('XXXX.DUMMY.TOKEN.XXXX');},150);
 return{render(el,o){const id='t'+(++n);w[id]=o;give(id);return id;},reset(id){give(id);},remove(id){delete w[id];}};})();`;
 export const realTurnstile = process.env.TURNSTILE === 'real';
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+const SANDBOX_NOTE = /^Blocked script execution in 'about:blank' because the document's frame is sandboxed and the 'allow-scripts' permission is not set\.$/;
 
 let ipSeq = 0;
 const RUN = crypto.randomInt(1, 255);
@@ -167,8 +169,22 @@ export const test = base.extend({
     // the browser notes every 401 or 400 answer as "Failed to load resource": expected for signed-out and wrong answers
     page.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource: the server responded with a status of (401|400)/.test(m.text())) errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(String(e)));
+    // every frame the page ever had, with its parent and the addresses it showed
+    const parentOf = new Map();
+    const urlsOf = new Map();
+    page.on('frameattached', (f) => { parentOf.set(f, f.parentFrame()); urlsOf.set(f, new Set([f.url()])); });
+    page.on('framenavigated', (f) => { if (!urlsOf.has(f)) urlsOf.set(f, new Set()); urlsOf.get(f).add(f.url()); });
     await use(page);
-    expect(errors, 'no console errors').toEqual([]);
+    // The real bot check tests the browser inside its own frame with sandboxed blank frames, and Chrome notes each one
+    // as "Blocked script execution in 'about:blank'…". That note is accepted only from Cloudflare: when the real bot
+    // check ran and every frame the page had was Cloudflare's frame or inside it (the site itself makes no frames).
+    const cloudflare = (f) => {
+      for (let x = f; x; x = parentOf.get(x)) if ([...(urlsOf.get(x) || [])].some((u) => u.startsWith(`${TURNSTILE_ORIGIN}/`))) return true;
+      return false;
+    };
+    const otherFrames = [...parentOf.keys()].filter((f) => !cloudflare(f)).map((f) => [...(urlsOf.get(f) || [])].join(' > ') || '(no address)');
+    const cloudflareNote = (t) => realTurnstile && !otherFrames.length && SANDBOX_NOTE.test(t);
+    expect(errors.filter((t) => !cloudflareNote(t)), `no console errors${otherFrames.length ? ` (frames not from Cloudflare: ${otherFrames.join(', ')})` : ''}`).toEqual([]);
     if (!page.isClosed() && page.url().startsWith('http')) {
       expect(await page.evaluate(() => window.__csp || []), 'nothing blocked by the page policy').toEqual([]);
     }

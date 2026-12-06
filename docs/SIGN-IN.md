@@ -88,7 +88,10 @@ nothing, so it is safe to write here. The real site key is set as a GitHub varia
   2. the header check with the bot check allowed;
   3. the sign-in tests in a real browser on a computer and a phone, dark and light (`npm run test:sign-in`), with
      Cloudflare's real bot check (`TURNSTILE=real`): any console error or anything the page policy blocks fails
-     the test, which shows that the bot check works with the site's strict policy and Trusted Types;
+     the test, which shows that the bot check works with the site's strict policy and Trusted Types. One note is
+     accepted: the bot check tests the browser inside its own frame with sandboxed blank frames, and Chrome logs
+     each as "Blocked script execution in 'about:blank'…". It is accepted only when every frame on the page was
+     Cloudflare's frame or inside it (the site itself makes no frames); a frame of the site's own still fails;
   4. every visitor test again on this copy.
 * **On your own computer** (after section 4): `npm run test:sign-in`. Here the bot check is replaced by a stand-in
   when Cloudflare cannot be reached; the tests say so in their code (`tests/sign-in/local.js`).
