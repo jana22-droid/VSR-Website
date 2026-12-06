@@ -1,7 +1,7 @@
 # Security: rules, checklist and what to do if something goes wrong
 
 Plain-English guide for the site's owner and anyone who looks after it later. It grows with each stage
-of the build (build context, Parts C and F). Last updated: Stage 1, 4 December 2026.
+of the build (build context, Parts C and F). Last updated: Stage 4, 5 December 2026.
 
 ## 1. Golden rules for secrets
 
@@ -11,17 +11,19 @@ A *secret* is any password, key or token. The rules:
    a pull request or any file in this repository.
 2. When a secret is needed, Claude Code says **where** to type it: a Cloudflare, Supabase or GitHub settings page,
    or a `wrangler secret put` / `supabase secrets set` prompt on the owner's own computer. The owner types it
-   there himself.
+   there in person.
 3. Secrets on a computer live only in `.dev.vars` or `supabase/.env.local`. Both are listed in `.gitignore`,
    so git never uploads them.
 4. Recovery codes for every account are kept **offline** (printed, or in a password manager), never in the
    repository.
 5. If a secret was ever pasted somewhere it should not be, treat it as leaked (section 6).
 
-## 2. What protects the site today (Stage 3)
+## 2. What protects the site today (Stage 4)
 
-The site is still a static site with no logins and no forms. The database for the later back office exists since
-Stage 3, but only on test machines; nothing online uses it yet (docs/DATABASE.md). GitHub Pages is still the real
+The site is still a static site with no forms, and nobody can sign in online yet. Signing in is built and tested
+since Stage 4 (docs/SIGN-IN.md), and the database for the back office since Stage 3 (docs/DATABASE.md), but both
+run only on test machines until the owner makes the online accounts (docs/SIGN-IN.md, section 6). GitHub Pages
+never gets signing in. GitHub Pages is still the real
 address; since Stage 1 the same build is also served by Cloudflare at the test site
 (`vsr-lab.vsrgroup.workers.dev`), and the protections marked "Cloudflare" only exist there (GitHub Pages cannot
 send its own headers). The test site becomes the real site at the launch. What is in place:
@@ -44,11 +46,11 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Every page names the version of the code it was built from (`<meta name="build-commit">`: the public fingerprint of a commit in this public repository, nothing secret) | `scripts/build.mjs`, `scripts/lib/render.mjs` | on since Stage 2 |
 | The test-only date setting (`SITE_TODAY`, to try a future day) is never set by the workflows; a wrongly written value stops the build instead of publishing a wrong site | `scripts/build.mjs` | on since Stage 2 |
 | Security headers on every page and file (OWASP's list, section 7): HTTPS only for two years (HSTS), no type guessing, no framing by other sites, referrer kept to the site's name, 30 browser features switched off (camera, microphone, location, payment, USB, Bluetooth and more), windows, pages and files isolated from other sites, no address look-ups before a click | `_headers`, written by `scripts/lib/headers.mjs` at every build | Cloudflare, since Stage 1; OWASP's full list since 4 December 2026 |
-| Content Security Policy: everything is blocked except the site's own scripts, styles, pictures and fonts, plus exactly the inline scripts and styles the build found (by their SHA-256 hash); no outside addresses, no `eval`, no plugins, no framing, forms only to the site itself (section 7) | same | Cloudflare, **switched on** since 4 December 2026 (report only before) |
+| Content Security Policy: everything is blocked except the site's own scripts, styles, pictures and fonts, plus exactly the inline scripts and styles the build found (by their SHA-256 hash); no outside addresses, no `eval`, no plugins, no framing, forms only to the site itself (section 7); anything it blocks is reported to `/api/csp-report` (logged as the rule, the blocked site and the page, never a person's details) | same | Cloudflare, **switched on** since 4 December 2026 (report only before); report address from Stage 4 |
 | Trusted Types: only the site's own code may turn text into page content, which stops DOM-based cross-site scripting (Chrome, Edge and browsers built on them; others ignore it) | the policy, and `src/js/app.js` | Cloudflare, since 4 December 2026 |
 | Pages are checked with the server on every visit; files whose names carry a fingerprint (`app.8db7c0bb.js`) are kept for a year; signed-in pages (`/profile/`, later stages) are never stored | same | Cloudflare, since Stage 1 |
 | The test site and pull-request previews are kept out of search engines (`X-Robots-Tag: noindex`); the real address will not be | same | Cloudflare, since Stage 1 |
-| The gatekeeper (Worker) runs only for `/api/` addresses; it answers "not found" (there are no functions yet), never lets an answer be stored, and sends the same security headers with a policy that allows nothing | `worker/src/index.ts` | Cloudflare, since Stage 1 |
+| The gatekeeper (Worker) runs only for `/api/` addresses; it answers only its fixed list of sign-in addresses and the policy-report address (everything else "not found"; nothing is passed through to the database), never lets an answer be stored, and sends the same security headers with a policy that allows nothing | `worker/src/index.ts`, `worker/src/auth.ts` | Cloudflare, since Stage 1; sign-in addresses from Stage 4 (docs/SIGN-IN.md) |
 | The offline helper never stores or answers `/api/` addresses from a copy | `src/sw.js` | on since Stage 1 |
 | Pages the offline helper builds while offline keep the security headers of the stored copy | `src/sw.js` | on since 4 December 2026 |
 | The connection: TLS 1.3 with post-quantum key exchange, a trusted certificate, forward secrecy, no known weakness, HSTS (SSL Labs, 4 December 2026) | Cloudflare | on. On workers.dev Cloudflare also still accepts TLS 1.0 and 1.1, which no account can change (SSL Labs grade B); on the lab's domain they are switched off at the launch (A+; docs/CLOUDFLARE.md, section 7), and the header check fails if they are not |
@@ -61,6 +63,16 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Database: exactly one Master, at most one Submaster; the Master's login cannot be ended; a member file can only be a plain file in `members/<year>/`; times of status switches are recorded by the database | same | same |
 | Audit log: new entries only, through one function; no role can change, remove or empty it, not even the Master or the server; entries older than two years go only by a reviewed migration | same, and docs/DATABASE.md section 4 | same |
 | The database test logins (four, at `example.com`, no password) exist only on test machines and are never sent online | `supabase/seed.sql` | since Stage 3 |
+| Signing in exists only in the Cloudflare copy built with `SIGN_IN=on`; GitHub Pages and the Cloudflare copy without it have no "Log in", no sign-in code and no bot check in their policy | `scripts/build.mjs`, `scripts/lib/headers.mjs` | ready since Stage 4; online after the owner's setup (docs/SIGN-IN.md, section 6) |
+| The browser never holds a Supabase token: the gatekeeper keeps them in one sealed cookie (`__Host-vsr_s`: AES-GCM with `SESSION_KEY`, HttpOnly, Secure, SameSite=Strict), plus a random browser id (`__Host-vsr_d`) whose hash alone is stored | `worker/src/session.ts`, `worker/src/auth.ts` | same; tested on every pull request (unit tests, `tests/sign-in/gatekeeper.spec.js`) |
+| Forged requests from other sites are refused, even with the cookies (the page's origin, Fetch Metadata and an `X-VSR` header must all agree) | `worker/src/auth.ts` | same |
+| The email check (second factor): a 6-digit code on a new browser, again on the 4th day (00:00 India time), and on the 6th sign-in of a day; 10 minutes, 5 tries, at most 3 codes in 15 minutes, stored only as a keyed hash (`CODE_PEPPER`) | database, `supabase/functions/second-factor` | same, and pgTAP; the day-4 and 6th-sign-in cases in a real browser with a simulated clock |
+| Limits: 10 sign-in requests a minute per network address (Cloudflare); 5 failed attempts pause a login for 15 minutes and tell its holder by email; the same answer for a wrong password, an unknown address and an ended login | gatekeeper (`wrangler.jsonc`), database | same |
+| Bot check (Cloudflare Turnstile) on every password and "Forgot password?" request, checked by Supabase; if Cloudflare cannot be reached, signing in is refused until it can (never let through unchecked), and this does not count as a wrong password | Supabase Auth (captcha), `src/js/account-ui.js` | same (the CI job uses Cloudflare's test keys) |
+| Changing the password needs the current one and a session that has passed the email code (the password alone is not enough), signs out every other browser, asks this one for a code and sends a "password was changed" email; step-up (the password again, also only after the email code) for 10 minutes before sensitive actions; "Sign out everywhere" | gatekeeper, `supabase/functions/account` | same |
+| Passwords: 12 characters or more, letters and digits, not a well-known one; set-password and reset links last 1 hour, work once, and carry their key after `#` (never in a server log) | Supabase Auth, the password pages | same |
+| The policy on the copy with signing in allows exactly one outside address, Cloudflare's bot check (`challenges.cloudflare.com`), and nothing else; the sign-in code loads only when someone presses "Log in" | `scripts/lib/headers.mjs`, `src/js/app.js` | same; the header check fails if the policy allows anything more |
+| Visitors who never sign in get at most 3 kB more JavaScript (today 979 B), no extra request and no layout shift | `scripts/check-visitor-budget.mjs`, `tests/sign-in/pages.spec.js` | checked on every pull request |
 
 ## 3. Automatic checks (what a red cross means)
 
@@ -73,6 +85,8 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Header check (`scripts/check-headers.mjs`: 122 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
 | Browser tests on the Cloudflare copy | every pull request and branch push | anything above, or anything the security policy would block (Chrome only notes such things quietly, so the tests listen for them) |
 | Database tests (`npm run test:db`: 218 pgTAP checks for every role, the Security and Performance Advisors, 22 Data API checks; docs/DATABASE.md, section 7) | every pull request and branch push, on a database started on the test machine | any role can read or change more (or less) than docs/DATABASE.md says, a role rule or the audit log's lock is broken, the Advisors give a warning, or the Data API exposes a table, the `private` schema or GraphQL |
+| Sign-in tests (`npm run test:sign-in`: a real browser on computer and phone, dark and light, against the local gatekeeper and database, with the real bot check in its test mode; docs/SIGN-IN.md, section 5) | every pull request and branch push | a code is not asked when it should be (new browser, day 4, the 6th sign-in) or is asked when it should not, a cookie, limit or forged-request rule is broken, a page has an accessibility error (axe), the keyboard gets lost, or anything moves when the avatar appears |
+| Visitors' budget (`npm run check-budget`) | same | the copy with signing in gives visitors more than 3 kB of extra JavaScript, or a public page loads a sign-in file |
 
 To run gitleaks on your own computer: download it from https://github.com/gitleaks/gitleaks/releases,
 then, inside the repository folder, run `gitleaks git --redact .` (it prints "no leaks found" when all is well).
@@ -99,20 +113,22 @@ repository → **Settings → Advanced Security** (on some accounts "Code securi
 
 ## 5. Where every secret lives
 
-Each row is filled in (with its expiry date, if it has one) when its stage creates it. The owner writes the date
-in the "Expires" column when he creates the key.
+Each row is filled in (with its expiry date, if it has one) when its stage creates it. Whoever creates a key writes
+its expiry date in the "Expires" column at the same time. The sign-in secrets below are not made yet: they are made
+at the online setup (docs/SIGN-IN.md, section 6), each typed only into the place named here.
 
 | Secret | Lives only in | Used for | Created in | Expires |
 |---|---|---|---|---|
 | Cloudflare deploy token (`CLOUDFLARE_API_TOKEN`; permission: Account → Workers Scripts → Edit, nothing else) | GitHub Actions secret, `production` environment | publishing the test site and previews; looking up the test site's address for the speed check | Stage 1 | 4 December 2027 (made 4 December 2026, valid one year) |
 | Cloudflare account ID (`CLOUDFLARE_ACCOUNT_ID`; not secret, kept next to the token) | same | telling Cloudflare which account to publish to | Stage 1 | never |
-| Supabase secret key (`sb_secret_…`) | Supabase Edge Function secrets | privileged database work in server functions | when first needed online (Stage 4 or later; Stage 3 needed none) | |
-| Supabase publishable key (`sb_publishable_…`) | gatekeeper (Worker) settings; never in the browser | the gatekeeper talking to Supabase | when first needed online (Stage 4 or later; Stage 3 needed none) | |
-| `SESSION_KEY` | Worker secret | sealing the sign-in cookie | when first needed online (Stage 4 or later; Stage 3 needed none) | |
-| `GATEWAY_SECRET` | Worker secret and Edge Function secret | proving a call came through the gatekeeper | when first needed online (Stage 4 or later; Stage 3 needed none) | |
-| `CODE_PEPPER`, `APP_ENC_KEY` | Edge Function secrets | hashing email codes; encrypting applications | Stage 4 | |
-| Resend API key | Edge Function secret and Supabase Auth SMTP setting | sending email | Stage 4 | |
-| Turnstile secret | Supabase Auth captcha setting and Edge Function secret | checking bot tokens | Stage 4 | |
+| Supabase secret key (`sb_secret_…`) | Supabase itself: it hands the key to its own server functions; nobody types it anywhere, and it is never in the gatekeeper or the browser | privileged database work in server functions | made by Supabase with the project | |
+| Supabase publishable key (`sb_publishable_…`) | gatekeeper (Worker) secret `SUPABASE_PUBLISHABLE_KEY`; never in the browser | the gatekeeper talking to Supabase | online setup (Stage 4 code) | |
+| `SESSION_KEY` (32 random bytes, base64) | Worker secret | sealing the sign-in cookie (a new key signs everyone out) | online setup (Stage 4 code) | |
+| `GATEWAY_SECRET` (at least 32 random characters) | Worker secret and Edge Function secret (the same value) | proving a call came through the gatekeeper | online setup (Stage 4 code) | |
+| `CODE_PEPPER` (at least 32 random characters) | Edge Function secret | hashing email codes (a new one makes codes already sent stop working) | online setup (Stage 4 code) | |
+| `APP_ENC_KEY` | Edge Function secret | encrypting applications | the stage that adds the application form | |
+| Resend API key | Edge Function secret `RESEND_API_KEY` and Supabase Auth SMTP setting (as the password) | sending email | online setup, after the domain (step D) | |
+| Turnstile secret key (the site key, `TURNSTILE_SITE_KEY`, is public and is a GitHub Actions variable) | Supabase Auth captcha setting only | checking bot tokens | online setup (step B) | |
 | GitHub App private key | Edge Function secret | commits made from the website | Stage 6 | |
 | `DAILY_SECRET` | GitHub Actions secret and Edge Function secret | starting the daily job | later stage | |
 
@@ -174,7 +190,6 @@ publish.
 | `Referrer-Policy` | `strict-origin-when-cross-origin` (`no-referrer` on `/profile/`) | a site a visitor goes on to learns only this site's name, never the page |
 | `Permissions-Policy` | 30 features `()`, and `clipboard-write=(self)` | camera, microphone, location, payment, USB, Bluetooth, sensors, screen capture and the rest are off; only "Copy citation" may use the clipboard |
 | `Cross-Origin-Opener-Policy` | `same-origin` | a window another site opens cannot reach into the site |
-| `Cross-Origin-Embedder-Policy` | `require-corp` | the pages use only files that agree to it (all of the site's own do) |
 | `Cross-Origin-Resource-Policy` | `same-origin` | other sites cannot use the site's files inside their pages |
 | `X-DNS-Prefetch-Control` | `off` | the browser does not look up the addresses of links before they are clicked |
 | `X-Permitted-Cross-Domain-Policies` | `none` | old Flash and PDF readers may not load data from the site |
@@ -201,17 +216,18 @@ site) were identical to the pixel.
 | `default-src 'self'` | `default-src 'none'` plus each kind the site needs | stricter: a kind of file nobody thought of is blocked, not allowed |
 | `base-uri 'none'` | `base-uri 'self'` | every page uses `<base href>` so that it works in any folder (GitHub Pages' `/VSR-Website/`, the offline helper's copies); `'none'` would break every link. `'self'` still stops anyone pointing links at another site. |
 | `style-src 'self' 'sha256-…'` only; "remove inline style attributes or move them to classes" | style elements need their exact hash (`style-src-elem`); `style="…"` attributes are allowed (`style-src-attr 'unsafe-inline'`) | the pages use about 125 different small `style="…"` attributes (animation delays, picture shapes). Moving them into classes changes how every page is built and could change the locked animations, so it is a separate, later step with its own before/after pictures. Style attributes cannot run code; scripts stay strict. |
-| Turnstile (`challenges.cloudflare.com`) in `script-src` and `frame-src` | left out | no page uses it yet; it joins with the forms in Stage 9, on those pages only |
+| Turnstile (`challenges.cloudflare.com`) in `script-src` and `frame-src` | listed only when the build has signing in switched on (Stage 4) | the sign-in window is the only part of the site that uses it so far; with signing in off, no outside address is listed at all |
 | `img-src 'self' data: blob:` | `img-src 'self'` | the site uses neither; the gallery upload (Stage 8) adds what it needs on its own pages |
-| Trusted Types: "try; keep only if Turnstile and the site both still work" | on | every browser test passes with it; it is tried again with Turnstile in Stage 9 |
-| (reports) | no report address yet | the gatekeeper gets one in Stage 4; until then the browser tests catch anything the policy blocks, on every pull request |
+| Trusted Types: "try; keep only if Turnstile and the site both still work" | on | every browser test passes with it; the continuous-integration test with the real Turnstile checks that the bot check still works with it (Stage 4) |
+| (reports) | `report-uri /api/csp-report` (the older form) | every browser understands it; the newer `report-to` needs one more header and is not yet understood by every browser. The gatekeeper keeps only the rule, the blocked site (never a full address) and the page; at most 120 reports a minute from one address, and it stops reading a report after 16 kB. The browser tests still catch anything the policy blocks, on every pull request. |
 
 **Differences from OWASP's list, on purpose:**
 
 | OWASP | Here | Why |
 |---|---|---|
 | `Cache-Control: no-store, max-age=0` | only `/profile/` and `/api/`; pages are checked with the server each time, fingerprinted files kept a year | the public pages hold nothing private, and storing them keeps the site fast. Anything private is never stored. |
-| `Clear-Site-Data: "cache","cookies","storage"` | not yet | it belongs on the sign-out answer (Stage 4); on every page it would wipe each visitor's settings and offline copy |
+| `Clear-Site-Data: "cache","cookies","storage"` | not sent, not even on signing out (decided in Stage 4) | nothing private is ever stored by the browser (`/api/` and `/profile/` answers are `no-store`); signing out ends the session cookie and the page removes the avatar's initials itself. `"cookies"` would also delete the trusted-browser cookie, so every sign-in after a sign-out would need an email code; on every page it would wipe each visitor's settings and offline copy |
+| `Cross-Origin-Embedder-Policy: require-corp` | not sent (since Stage 4) | it would block the frame of Cloudflare's bot check (Turnstile) in the sign-in window; the site uses nothing that needs it (it exists to allow special browser features such as shared memory), and the plan's list (C8) leaves it out |
 | `Referrer-Policy: no-referrer` | `strict-origin-when-cross-origin` (the cheat sheet's value), `no-referrer` on `/profile/` | with `no-referrer` browsers can send "Origin: null" with forms, and the sign-in protection (SES-2) requires the site's own Origin. Other sites still learn only the site's name. |
 | `interest-cohort=()` | left out | Chrome removed that feature (FLoC) and reports the name as an error |
 | `sync-xhr=(self)`, `local-fonts=(self)` | `()` | the site uses neither |

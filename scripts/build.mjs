@@ -17,7 +17,7 @@ import {
   parseRecords, get, all, aliases, parseMonthYear, isPresent, hasLeft, indiaMonth, tenureRules, MEMBER_KEYS, GALLERY_KEYS,
 } from './lib/parse.mjs';
 import { initImages, processImage, IMAGE_EXT, makeIcons } from './lib/images.mjs';
-import { ROUTES, layout, pages, plain } from './lib/render.mjs';
+import { ACCOUNT_PAGES, ROUTES, accountPage, layout, pages, plain } from './lib/render.mjs';
 import { APP_ICON_SVG } from './lib/icons.mjs';
 import { diagram } from './lib/diagrams.mjs';
 import { inlineHashes, contentSecurityPolicy, headersFile } from './lib/headers.mjs';
@@ -117,6 +117,20 @@ function buildCommit() {
   if (!ok(sha)) sha = process.env.GITHUB_SHA || '';
   return ok(sha) ? sha : 'unknown';
 }
+// Signing in (build context C4, D1) is switched on only for the copy that has the gatekeeper (the Cloudflare copy):
+// SIGN_IN=on together with TURNSTILE_SITE_KEY, the public key of Cloudflare's bot check (nothing secret: every visitor's
+// browser sees it). GitHub Pages is always built without it: it has no gatekeeper, so a "Log in" button there could never
+// work. A wrongly written setting stops the build instead of publishing a half-working sign-in.
+function signInSetting() {
+  const v = (process.env.SIGN_IN ?? '').trim().toLowerCase();
+  if (v === '' || v === 'off') return null;
+  if (v !== 'on') throw new Error(`SIGN_IN must be "on" or "off", not "${process.env.SIGN_IN}"`);
+  const siteKey = (process.env.TURNSTILE_SITE_KEY ?? '').trim();
+  if (!/^[0-3]x[A-Za-z0-9_-]{16,64}$/.test(siteKey)) {
+    throw new Error('SIGN_IN=on needs TURNSTILE_SITE_KEY, the site key of the Cloudflare Turnstile widget (it starts with 0x; docs/SIGN-IN.md)');
+  }
+  return { siteKey };
+}
 
 // ---------------------------------------------------------------------------
 async function main() {
@@ -128,6 +142,8 @@ async function main() {
   const commit = buildCommit();
   if (testDay) console.log(`  TEST BUILD: the site is built as it will look on ${process.env.SITE_TODAY} (SITE_TODAY)`);
   console.log(`  built from commit ${commit}`);
+  const signIn = signInSetting();
+  if (signIn) console.log('  signing in: ON (Log in button, Profile page, password pages; only for the copy with the gatekeeper)');
   fs.rmSync(SITE, { recursive: true, force: true });
   fs.mkdirSync(SITE, { recursive: true });
   const img = (abs, group, preset, name, extra = {}) => abs ? processImage(abs, { site: SITE, cache: CACHE, group, preset, name, ...extra }) : null;
@@ -285,6 +301,7 @@ async function main() {
   }
 
   const members = [];
+  const avatarSources = []; // { key: 'members/2022/Name.txt' (as the database names the login's member file), abs, name, focus }
   for (const p of people) {
     const where = rel(p.txt || p.img);
     let rec = new Map();
@@ -326,6 +343,7 @@ async function main() {
     const website = all(rec, 'website').find(isHttp) || '';
     if (all(rec, 'email').length && !email) warn(`${where}: email address looks invalid — not shown`);
     const id = `${slug(name)}-${hash(where).slice(0, 5)}`;
+    if (p.txt && photoAbs) avatarSources.push({ key: rel(p.txt), abs: photoAbs, name, focus: get(rec, 'focus') });
     members.push({
       id, name, role, category, idno: get(rec, 'id'), joined: get(rec, 'joined'), left: alumni ? (left || '') : '',
       joinedKey: parseMonthYear(get(rec, 'joined')) || (batch ? Number(batch) * 100 : 999999),
@@ -466,7 +484,10 @@ async function main() {
   let cssSrc = fs.readFileSync(path.join(ROOT, 'src/css/style.css'), 'utf8');
 
   // fonts: keep only the letters this website uses — same look, a fraction of the download
-  const usedText = secs.map((x) => x.inner).join('') + layout(d, 'home', '', { css: '', js: '', preload: [] }) + notFound(lab, commit) + Object.values(jsSrc).join('') + cssSrc;
+  // (the sign-in code's own letters, such as • and “ ”, only in the copy built with signing in)
+  const usedText = secs.map((x) => x.inner).join('') + layout(d, 'home', '', { css: '', js: '', preload: [] }) + notFound(lab, commit)
+    + Object.entries(jsSrc).filter(([f]) => signIn || !f.startsWith('account-')).map(([, t]) => t).join('') + cssSrc
+    + (signIn ? fs.readFileSync(path.join(ROOT, 'src/css/account.css'), 'utf8') + Object.keys(ACCOUNT_PAGES).map((k) => accountPage(k, d)).join('') : '');
   const fontURL = await buildFonts(path.join(ROOT, 'src/fonts'), usedText);
   cssSrc = cssSrc.replace(/url\(\.\.\/fonts\/([\w.-]+\.woff2)\)/g, (m, f) => `url(../${fontURL[f] || 'fonts/' + f})`);
 
@@ -478,9 +499,25 @@ async function main() {
     try { return (await esbuild.transform(code, { loader, minify: true, legalComments: 'none', ...(loader === 'js' ? { format: 'esm' } : {}) })).code; } catch (e) { warn(`could not minify ${name}: ${e.message}`); return code; }
   };
   fs.mkdirSync(path.join(SITE, 'js'), { recursive: true });
+  // Each file is written after the files it imports, so that its imports can name their fingerprinted files
+  // (app.js imports hero.js; account-passwords.js imports account-common-passwords.js). A missing file or two files
+  // importing each other stops the build instead of publishing a page with a broken import.
+  const LOCAL_IMPORT = /(from\s+|import\()(['"])\.\/([\w-]+\.js)\2/g;
+  const jsOrder = [];
+  const seen = {};
+  const visit = (f, trail) => {
+    if (seen[f] === 'done') return;
+    if (!(f in jsSrc)) throw new Error(`src/js/${trail.at(-1)} imports ./${f}, which is not in src/js`);
+    if (seen[f] === 'busy') throw new Error(`src/js: these files import each other in a circle: ${[...trail, f].join(' → ')}`);
+    seen[f] = 'busy';
+    for (const m of jsSrc[f].matchAll(LOCAL_IMPORT)) visit(m[3], [...trail, f]);
+    seen[f] = 'done';
+    jsOrder.push(f);
+  };
+  for (const f of [...jsFiles].sort()) visit(f, []);
   const jsURL = {};
-  for (const f of [...jsFiles.filter((x) => x !== 'app.js'), ...jsFiles.filter((x) => x === 'app.js')]) {
-    let code = jsSrc[f].replace(/(from\s+|import\()(['"])\.\/([\w-]+\.js)\2/g, (m, a, q, file) => `${a}${q}./${(jsURL[file] || file).replace(/^js\//, '')}${q}`);
+  for (const f of jsOrder) {
+    let code = jsSrc[f].replace(LOCAL_IMPORT, (m, a, q, file) => `${a}${q}./${jsURL[file].replace(/^js\//, '')}${q}`);
     code = await minify(code, 'js', f);
     jsURL[f] = fingerprinted('js', f, code);
     fs.writeFileSync(path.join(SITE, jsURL[f]), code);
@@ -489,9 +526,14 @@ async function main() {
   fs.mkdirSync(path.join(SITE, 'css'), { recursive: true });
   const cssURL = fingerprinted('css', 'style.css', css);
   fs.writeFileSync(path.join(SITE, cssURL), css);
+  // the sign-in window, the Profile page and the password pages have their own styles, downloaded only with them
+  const accountCss = await minify(fs.readFileSync(path.join(ROOT, 'src/css/account.css'), 'utf8'), 'css', 'account.css');
+  const accountCssURL = fingerprinted('css', 'account.css', accountCss);
+  fs.writeFileSync(path.join(SITE, accountCssURL), accountCss);
   const assets = {
     css: cssURL, js: jsURL['app.js'],
     preload: ['source-sans-3-latin-wght-normal.woff2', 'source-serif-4-latin-wght-normal.woff2'].filter((f) => fontURL[f]).map((f) => fontURL[f]),
+    signIn: signIn ? { siteKey: signIn.siteKey, css: accountCssURL, pi: pi.short || 'the PI' } : null,
   };
 
   // icons + manifest + social image
@@ -539,10 +581,33 @@ async function main() {
     fs.writeFileSync(out, html);
   }
 
+  // signing in: the Profile page and the two password pages (account/welcome/ for a new login, account/reset/ after
+  // "Forgot password?"), and each login's small round photo for the avatar in the top bar (account/avatars.json: the
+  // member file the database names a login by, and its photo; the Master's is the PI photo). Never on GitHub Pages.
+  if (signIn) {
+    for (const [key, r] of Object.entries(ACCOUNT_PAGES)) {
+      const out = path.join(SITE, r.path, 'index.html');
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, minHTML(layout(d, key, accountPage(key, d), assets)));
+    }
+    const avatar = async (abs, name, focus) => {
+      const r = await img(abs, 'avatars', 'avatar', name, { focus });
+      return r ? (r.webp ? r.webp.split(' ')[0] : r.src) : null;
+    };
+    const avatars = {};
+    if (piPhotoAbs) avatars[''] = await avatar(piPhotoAbs, 'pi', get(piRec, 'focus') || '50% 45%');
+    for (const a of avatarSources) avatars[a.key] = await avatar(a.abs, a.name, a.focus);
+    for (const k of Object.keys(avatars)) if (!avatars[k]) delete avatars[k];
+    fs.writeFileSync(path.join(SITE, 'account', 'avatars.json'), JSON.stringify(avatars));
+  }
+
   // service worker (needs to know the version + core files). Pages visited (or fetched in the
   // background) are kept too, so the site keeps working offline.
   const version = hash(css + Object.values(jsURL).join() + Object.values(partURL).join() + Object.values(fontURL).join() + now.toISOString().slice(0, 13)).slice(0, 10);
-  const core = ['./', assets.css, ...Object.values(jsURL), ...assets.preload, 'manifest.webmanifest', 'icons/icon.svg'];
+  // account-*.js files are only for signing in (the sign-in window, the set-password pages, the password rules with their
+  // 83 kB list of common passwords): visitors never download them, so they are not pre-loaded either
+  const visitorJS = Object.entries(jsURL).filter(([f]) => !f.startsWith('account-')).map(([, u]) => u);
+  const core = ['./', assets.css, ...visitorJS, ...assets.preload, 'manifest.webmanifest', 'icons/icon.svg'];
   const sw = fs.readFileSync(path.join(ROOT, 'src/sw.js'), 'utf8')
     .split('__VERSION__').join(version).split('__CORE__').join(JSON.stringify(core)).split('__PARTS__').join(JSON.stringify(Object.values(partURL)));
   fs.writeFileSync(path.join(SITE, 'sw.js'), sw);
@@ -555,7 +620,7 @@ async function main() {
   // scripts and styles of every page, page part and the "not found" page, found by reading the finished files
   const htmlFiles = walk(SITE).filter((f) => f.endsWith('.html'));
   const inline = inlineHashes(htmlFiles.map((f) => fs.readFileSync(f, 'utf8')));
-  fs.writeFileSync(path.join(SITE, '_headers'), headersFile(contentSecurityPolicy(inline)));
+  fs.writeFileSync(path.join(SITE, '_headers'), headersFile(contentSecurityPolicy({ ...inline, turnstile: !!signIn })));
 
   // ---- report ---------------------------------------------------------------------------------------------
   const size = walk(SITE).reduce((a, f) => a + fs.statSync(f).size, 0);

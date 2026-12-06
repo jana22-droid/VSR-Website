@@ -254,10 +254,17 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# The two emails with a set-password link lead to the website's own pages (account/welcome/, account/reset/). The
+# one-time key goes after # in the link, so it is never sent to a server or kept in its logs; the page removes it from
+# the address bar at once and uses it only when the person presses the button (an email scanner that opens the link
+# uses nothing). The hosted project gets the same subjects and text: docs/SIGN-IN.md.
+[auth.email.template.invite]
+subject = "Your login for the VSR lab website"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.recovery]
+subject = "Choose a new password for the VSR lab website"
+content_path = "./supabase/templates/recovery.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
@@ -401,6 +408,14 @@ deno_version = 2
 
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
+
+# The server functions of the sign-in (Stage 4). They are called only by the gatekeeper and check its secret and the
+# user's token themselves, so the gateway's own token check is off (some of their calls come before anyone is signed in).
+[functions.second-factor]
+verify_jwt = false
+
+[functions.account]
+verify_jwt = false
 
 [analytics]
 enabled = false

@@ -36,13 +36,26 @@ test('the policy blocks everything except the site itself: nothing inline withou
   assert.deepEqual(dir['require-trusted-types-for'], ["'script'"]);
   assert.deepEqual(dir['trusted-types'], ['vsr']);
   assert.deepEqual(dir['upgrade-insecure-requests'], []);
-  // no frames, no outside addresses (Cloudflare's bot check joins only with the forms, in Stage 9)
+  assert.deepEqual(dir['report-uri'], ['/api/csp-report'], 'blocked things are reported to the gatekeeper');
+  // no frames, no outside addresses (Cloudflare's bot check is listed only when signing in is switched on)
   assert.equal(dir['frame-src'], undefined);
   assert.doesNotMatch(csp, /https?:|data:|blob:|\*/);
   for (const d of ['script-src', 'style-src-elem', 'default-src']) {
     assert.ok(!dir[d].includes("'unsafe-inline'") && !dir[d].includes("'unsafe-eval'"), d);
   }
   assert.doesNotMatch(csp, /'unsafe-eval'|'unsafe-hashes'|'strict-dynamic'/);
+});
+
+test('with signing in switched on, the policy adds exactly Cloudflare\'s bot check: its script and its frame', () => {
+  const plain = contentSecurityPolicy({ scripts: [cspHash('a()')], styles: [cspHash('p{}')] });
+  const csp = contentSecurityPolicy({ scripts: [cspHash('a()')], styles: [cspHash('p{}')], turnstile: true });
+  const dir = Object.fromEntries(csp.split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)]));
+  assert.deepEqual(dir['script-src'], ["'self'", 'https://challenges.cloudflare.com', cspHash('a()')]);
+  assert.deepEqual(dir['frame-src'], ['https://challenges.cloudflare.com']);
+  assert.deepEqual(dir['connect-src'], ["'self'"]);
+  const rest = (p) => p.split('; ').filter((d) => !/^(script-src|frame-src) /.test(d));
+  assert.deepEqual(rest(csp), rest(plain), 'nothing else changes');
+  assert.equal((csp.match(/https:/g) || []).length, 2);
 });
 
 test('the security headers: OWASP\'s list, with the policy switched on and no HSTS preload before the launch', () => {
@@ -54,12 +67,12 @@ test('the security headers: OWASP\'s list, with the policy switched on and no HS
   assert.equal(h['X-Content-Type-Options'], 'nosniff');
   assert.equal(h['Referrer-Policy'], 'strict-origin-when-cross-origin');
   assert.equal(h['Cross-Origin-Opener-Policy'], 'same-origin');
-  assert.equal(h['Cross-Origin-Embedder-Policy'], 'require-corp');
+  assert.equal(h['Cross-Origin-Embedder-Policy'], undefined, 'it would block the bot check frame (C8 leaves it out)');
   assert.equal(h['Cross-Origin-Resource-Policy'], 'same-origin');
   assert.equal(h['X-DNS-Prefetch-Control'], 'off');
   assert.equal(h['X-Permitted-Cross-Domain-Policies'], 'none');
   assert.equal(h['Permissions-Policy'], PERMISSIONS);
-  assert.equal(Object.keys(h).length, 11);
+  assert.equal(Object.keys(h).length, 10);
 });
 
 test('Permissions-Policy: every feature off except copying to the clipboard from the site itself', () => {
@@ -90,12 +103,12 @@ const rulesOf = (text) => {
 test('the _headers file: security headers everywhere, a year only for fingerprinted files, noindex only on workers.dev', () => {
   const csp = contentSecurityPolicy({ scripts: [cspHash('a()')] });
   const rules = rulesOf(headersFile(csp));
-  assert.deepEqual(Object.keys(rules), ['/*', ...IMMUTABLE, '/profile/*', 'https://:worker.:account.workers.dev/*']);
+  assert.deepEqual(Object.keys(rules), ['/*', ...IMMUTABLE, '/profile/*', '/account/*', 'https://:worker.:account.workers.dev/*']);
   assert.deepEqual(rules['/*'], securityHeaders(csp));
   // pages keep Cloudflare's default (checked every time): the catch-all rule must not set a cache time
   assert.equal(rules['/*']['Cache-Control'], undefined);
   for (const p of IMMUTABLE) assert.deepEqual(rules[p], { 'Cache-Control': YEAR });
-  assert.deepEqual(rules['/profile/*'], { '!Referrer-Policy': true, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  for (const p of ['/profile/*', '/account/*']) assert.deepEqual(rules[p], { '!Referrer-Policy': true, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
   assert.deepEqual(rules['https://:worker.:account.workers.dev/*'], { 'X-Robots-Tag': 'noindex' });
   // each rule has at most one *, as Cloudflare requires
   for (const p of Object.keys(rules)) assert.ok((p.match(/\*/g) || []).length <= 1, p);
@@ -105,7 +118,8 @@ test('headersOfRule reads back exactly what headersFile wrote (the header check 
   const csp = contentSecurityPolicy({ scripts: [cspHash('a()')], styles: [cspHash('b{}')] });
   const text = headersFile(csp);
   assert.deepEqual(headersOfRule(text), securityHeaders(csp));
-  assert.deepEqual(headersOfRule(text, '/profile/*'), { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  assert.deepEqual(headersOfRule(text, '/profile/*'), { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
+  assert.deepEqual(headersOfRule(text, '/account/*'), { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
   assert.deepEqual(headersOfRule(text, '/js/*'), { 'Cache-Control': YEAR });
   assert.deepEqual(headersOfRule(text, '/nothing/*'), {});
   assert.deepEqual(headersOfRule(''), {});

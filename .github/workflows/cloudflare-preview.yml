@@ -5,7 +5,8 @@
 # search engines (X-Robots-Tag: noindex) and their headers are checked like the test site's.
 #
 # Needs the Cloudflare key saved in the "production" environment (docs/CLOUDFLARE.md). Until then this workflow only
-# says "Cloudflare is not set up yet" and passes. Pull requests from other people's copies (forks) never get the key.
+# says "Cloudflare is not set up yet" and passes. Pull requests from other people's copies (forks) never get the key,
+# and neither do Dependabot's (GitHub keeps secrets from them on purpose): those pass with a note and no preview.
 #
 # A preview needs the test site to exist. The very first run, when there is no test site yet, creates it from the
 # pull request instead (once only: from then on every run makes a preview and the test site changes only when main
@@ -39,9 +40,12 @@ jobs:
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACTOR: ${{ github.actor }}
         run: |
           if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
+          elif [ "$ACTOR" = "dependabot[bot]" ]; then
+            echo "::notice title=No preview for Dependabot::GitHub does not give Dependabot's pull requests the Cloudflare key (a safety rule), so no preview was made. The Checks still test this update."
           else
             echo "::notice title=Cloudflare is not set up yet::No preview was made. Save CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the production environment (docs/CLOUDFLARE.md)."
           fi
@@ -72,6 +76,10 @@ jobs:
 
       - name: Build site
         if: steps.ready.outputs.ok == 'true'
+        env:
+          # the same as the test site: signing in only once it is switched on (docs/SIGN-IN.md)
+          SIGN_IN: ${{ vars.SIGN_IN == 'on' && 'on' || 'off' }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: npm run build
 
       # A preview is a new version of an existing Worker, so first ask Cloudflare (read only) whether the test site's

@@ -24,7 +24,9 @@ const TAB_OF = { home: 'home', research: 'research', funding: 'research', people
 const SEG = Object.fromEntries(Object.entries(ROUTES).filter(([, p]) => p).map(([k, p]) => [p.replace(/\/$/, ''), k]));
 
 const pages = Object.fromEntries($$('[data-page]').map((el) => [el.dataset.page, el]));
-let current = root.dataset.route in pages ? root.dataset.route : 'home';
+// the Profile and password pages (built only with signing in) are pages of their own: every link there opens normally
+const standalone = !Object.keys(pages).length;
+let current = standalone || root.dataset.route in pages ? root.dataset.route : 'home';
 const emit = (name, detail) => window.dispatchEvent(new CustomEvent(name, { detail }));
 // slow: data saver on, a 2G connection, or measured speed below ~300 kbit/s
 function isSlow() {
@@ -36,12 +38,15 @@ const idle = (fn, delay = 0, wait = 2500) => setTimeout(() => ('requestIdleCallb
 // Trusted Types (build context C8): the site's security policy lets only this one policy turn text into page
 // content, so any other code that tried would be stopped by the browser. It is used for the site's own page parts
 // (fetched from its own address) and its own fixed messages, and it only accepts this site's sw.js as the offline
-// helper. Browsers without Trusted Types, and copies without the policy (GitHub Pages), use the text as it is.
+// helper and, for signing in, Cloudflare's bot check (Turnstile; the page policy lists it only when signing in is on).
+// Browsers without Trusted Types, and copies without the policy (GitHub Pages), use the text as it is.
+const TURNSTILE_JS = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const trusted = (() => {
   try {
     return window.trustedTypes?.createPolicy('vsr', {
       createHTML: (html) => html,
       createScriptURL: (url) => {
+        if (url === TURNSTILE_JS) return url;
         const u = new URL(url, BASE);
         if (u.origin === location.origin && u.pathname.endsWith('/sw.js')) return u.href;
         throw new TypeError(`Only the site's own sw.js may be the offline helper, not ${u.href}`);
@@ -827,7 +832,7 @@ document.addEventListener('click', (e) => {
   const href = a.getAttribute('href');
   if (/^(mailto:|tel:)/i.test(href)) return;
   if (a.hasAttribute('data-skip')) { e.preventDefault(); $('#main').focus({ preventScroll: false }); return; }
-  const r = routeOf(a.href);
+  const r = standalone ? null : routeOf(a.href);
   if (!r) return;
   e.preventDefault();
   // the page it leads to is already on its way (a second click while it opens, or Home while it closes): let it be
@@ -837,6 +842,7 @@ document.addEventListener('click', (e) => {
 
 window.addEventListener('popstate', (e) => {
   if (modalOpen()) { closeModals(); return; }
+  if (standalone) return;
   const st = e.state || {};
   const r = routeOf(location.href);
   const key = r ? r.key : st.key && pages[st.key] ? st.key : 'home';
@@ -869,9 +875,10 @@ function updateNav(key = current) {
     s.classList.toggle('is-active', on);
   });
   placePill();
-  if (appTitle) {
-    appTitle.textContent = key === 'home' ? '' : (pages[key].dataset.short || '');
-    if (pages[key].dataset.tiny) appTitle.dataset.tiny = pages[key].dataset.tiny; else delete appTitle.dataset.tiny;
+  const pg = pages[key] || $('[data-account-page]');
+  if (appTitle && pg) {
+    appTitle.textContent = key === 'home' ? '' : (pg.dataset.short || '');
+    if (pg.dataset.tiny) appTitle.dataset.tiny = pg.dataset.tiny; else delete appTitle.dataset.tiny;
   }
 }
 
@@ -1073,7 +1080,9 @@ const profile = $('.profile');
 const lightbox = $('.lightbox');
 let lastFocus = null;
 const isOpen = (el) => !el.hidden && !el.classList.contains('is-closing');
-const modalOpen = () => isOpen(sheet) || isOpen(profile) || isOpen(lightbox);
+// a window from another module (the sign-in window, account-ui.js): { isOpen(), close() }; it follows the same rules
+let outside = null;
+const modalOpen = () => isOpen(sheet) || isOpen(profile) || isOpen(lightbox) || !!(outside && outside.isOpen());
 
 function lockScroll(on) {
   if (on) {
@@ -1093,6 +1102,13 @@ function openModal(el, focusSel) {
   history.pushState({ ...(history.state || {}), modal: true }, '');
   const f = focusSel ? $(focusSel, el) : null;
   (f || el).focus?.({ preventScroll: true });
+}
+/** The sign-in window joins the panels: the page behind stays still, and Back or Escape closes it (see closeModals). */
+function openOutside(win) {
+  outside = win;
+  lastFocus = document.activeElement;
+  lockScroll(true);
+  history.pushState({ ...(history.state || {}), modal: true }, '');
 }
 // a closing panel or picture: stop its animations and hide it
 function finishClose(el) {
@@ -1122,6 +1138,11 @@ function closeAnimated(el) {
   return true;
 }
 function closeModals() {
+  if (outside) {
+    const win = outside;
+    outside = null;
+    if (win.isOpen()) win.close();
+  }
   for (const el of [sheet, profile, lightbox]) {
     if (el.hidden || el.classList.contains('is-closing')) continue;
     if (el === sheet && !reduced.matches) {
@@ -1610,6 +1631,52 @@ function preparePages() {
 }
 
 // ---------------------------------------------------------------------------
+//  Signing in (build context C4, C5, D1): only in copies built with signing in switched on (the Cloudflare copy, which
+//  has the gatekeeper). The sign-in window, the Profile page and the password pages live in account-ui.js, downloaded
+//  the first time they are needed: visitors never download it. "vsr-who" (localStorage) holds only the initials, role
+//  and photo address, so that the avatar paints at once (see the first script in each page); it holds no key: the
+//  session is a sealed cookie that page code cannot read.
+// ---------------------------------------------------------------------------
+const whoSlot = $('[data-who-slot]');
+function setWho(w) {
+  if (w && /^\p{L}{1,3}$/u.test(w.i)) {
+    root.style.setProperty('--who-i', `"${w.i}"`);
+    if (/^\/[\w/.-]{1,200}\.webp$/.test(w.p || '')) root.style.setProperty('--who-p', `url("${w.p}")`); else root.style.removeProperty('--who-p');
+    root.classList.add('who');
+  } else root.classList.remove('who');
+  try { if (root.classList.contains('who')) localStorage.setItem('vsr-who', JSON.stringify(w)); else localStorage.removeItem('vsr-who'); } catch { /* private mode */ }
+  requestAnimationFrame(placePill); // the Profile item came or went: the menu's pill measures again
+}
+let accountUI = null;
+// what the sign-in window reuses from this file: the panels' Back-button rules and their grow-out and shrink-back motion
+const panelRules = { open: openOutside, close: requestClose };
+const panelMotion = { origin: (el) => (motionOK() ? originRect(el) : null), grow: growFrom, shrink: shrinkInto };
+const account = () => (accountUI ??= import('./account-ui.js').then((m) => m.init({ slot: whoSlot, base: BASE, trusted, toast, setWho, modal: panelRules, motion: panelMotion })))
+  .catch((err) => { accountUI = null; throw err; });
+const accountFailed = () => toast('Signing in could not start. Please check your connection and try again.');
+if (whoSlot) {
+  const login = $('[data-login]', whoSlot);
+  login.addEventListener('click', () => account().then((u) => u.signIn({ from: login })).catch(accountFailed));
+  // pointing at "Log in" (or reaching it with the keyboard) already fetches the window, so the click opens it at once
+  for (const ev of ['pointerenter', 'focus']) login.addEventListener(ev, () => { if (!accountUI) account().catch(() => {}); }, { once: true, passive: true });
+  // back on the site with the avatar showing: the gatekeeper confirms the session in the background, and the avatar
+  // fades back into "Log in" if it has ended (a new initial or photo is picked up too)
+  if (root.classList.contains('who') && !standalone) {
+    idle(async () => {
+      try {
+        const res = await fetch('/api/me', { headers: { 'X-VSR': '1' }, credentials: 'same-origin', cache: 'no-store' });
+        if (res.status === 401) { setWho(null); return; }
+        const d = res.ok ? await res.json() : null;
+        let w = null;
+        try { w = JSON.parse(localStorage.getItem('vsr-who')); } catch { /* private mode */ }
+        const initials = d && d.who ? String(d.who.initials || '').replace(/[^\p{L}]/gu, '').slice(0, 3).toUpperCase() : '';
+        if (d && d.state === 'ok' && d.who && (!w || (initials && initials !== w.i) || String(d.who.role || '') !== w.r)) account().then((u) => u.showWho(d.who)).catch(() => {});
+      } catch { /* offline or the gatekeeper is busy: the avatar stays */ }
+    }, 800);
+  }
+}
+
+// ---------------------------------------------------------------------------
 //  Self-repair: browsers can remember an old "moved permanently" answer for the
 //  main address (e.g. after a custom domain was set and removed again) and keep
 //  redirecting to a dead address. Re-fetching the main address with
@@ -1650,6 +1717,14 @@ function registerSW() {
 //  Start
 // ---------------------------------------------------------------------------
 function start() {
+  if (standalone) {
+    updateNav();
+    onScroll();
+    registerSW();
+    const kind = $('[data-account-page]')?.dataset.accountPage;
+    if (kind && whoSlot) account().then((u) => u.page(kind)).catch(accountFailed);
+    return;
+  }
   // the address bar decides which page is shown (also when an offline copy of another page was served)
   const fromUrl = routeOf(location.href);
   if (fromUrl && fromUrl.key !== current && pages[fromUrl.key]) {

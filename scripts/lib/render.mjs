@@ -22,6 +22,15 @@ export const ROUTES = {
   contact: { path: 'contact/', title: 'Contact', nav: 'contact' },
 };
 
+// Pages that exist only when the site is built with signing in switched on (scripts/build.mjs, SIGN_IN=on): each is a
+// page of its own (not switched inside the one document like the pages above), never stored by the offline helper or
+// by browsers, and kept out of search engines. Their content comes from the gatekeeper (src/js/account-ui.js).
+export const ACCOUNT_PAGES = {
+  profile: { path: 'profile/', title: 'Profile', nav: 'profile', desc: 'Your profile and account on the lab website.' },
+  welcome: { path: 'account/welcome/', title: 'Set your password', tiny: 'Password', desc: 'Set the password for your lab website login.' },
+  reset: { path: 'account/reset/', title: 'Choose a new password', tiny: 'Password', desc: 'Choose a new password for your lab website login.' },
+};
+
 // ---- helpers ---------------------------------------------------------------
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const rich = (s) => esc(s).replace(/&lt;(\/?)(i|b|em|strong|sub|sup)&gt;/gi, '<$1$2>');
@@ -117,13 +126,20 @@ const MORE = [
   ['contact', 'Contact', 'mail'],
 ];
 
+// Signing in only: paints the avatar (initials, or the small photo) before the first frame, from what the last sign-in
+// on this browser saved (vsr-who: initials, role and photo address, nothing secret), so the top bar never jumps; the
+// page then asks the gatekeeper in the background whether the session is still there (src/js/app.js).
+const WHO_SCRIPT = "try{var w=JSON.parse(localStorage.getItem('vsr-who'));if(w&&/^\\p{L}{1,3}$/u.test(w.i)){var s=document.documentElement;s.classList.add('who');s.style.setProperty('--who-i','\"'+w.i+'\"');if(/^\\/[\\w\\/.-]{1,200}\\.webp$/.test(w.p))s.style.setProperty('--who-p','url(\"'+w.p+'\")');}}catch(e){}";
+
 export function layout(d, route, body, assets) {
-  const r = ROUTES[route];
-  const base = route === 'home' ? './' : '../';
+  const own = route in ACCOUNT_PAGES;
+  const r = own ? ACCOUNT_PAGES[route] : ROUTES[route];
+  const base = route === 'home' ? './' : '../'.repeat(r.path.split('/').filter(Boolean).length);
   const title = route === 'home' ? `${d.lab.name} · ${d.lab.group} · ${d.lab.institute}` : `${r.title} · ${d.lab.name}`;
-  const desc = d.descriptions[route] || d.lab.intro;
+  const desc = own ? r.desc : d.descriptions[route] || d.lab.intro;
   const site = d.lab.siteURL ? d.lab.siteURL.replace(/\/?$/, '/') : '';
-  const og = site ? `
+  const sign = assets.signIn;
+  const og = site && !own ? `
 <meta property="og:url" content="${esc(site + (route === 'home' ? '' : r.path))}">
 <meta property="og:image" content="${esc(site + 'icons/og.jpg')}">
 <link rel="canonical" href="${esc(site + (route === 'home' ? '' : r.path))}">` : '';
@@ -135,7 +151,7 @@ export function layout(d, route, body, assets) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(plain(desc)).slice(0, 300)}">
-<meta name="build-commit" content="${esc(d.commit || 'unknown')}">
+<meta name="build-commit" content="${esc(d.commit || 'unknown')}">${own ? '\n<meta name="robots" content="noindex">' : ''}
 <meta name="theme-color" content="#070a1a">
 <meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
@@ -149,8 +165,8 @@ export function layout(d, route, body, assets) {
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 ${assets.preload.map((f) => `<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`).join('\n')}
-<link rel="stylesheet" href="${assets.css}">
-<script>document.documentElement.className='js';try{var t=localStorage.getItem('vsr-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="${assets.css}">${own ? `\n<link rel="stylesheet" href="${sign.css}">` : ''}
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('vsr-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}${sign ? WHO_SCRIPT : ''}</script>
 <script type="module" src="${assets.js}"></script>
 </head>
 <body>
@@ -163,12 +179,17 @@ ${assets.preload.map((f) => `<link rel="preload" href="${f}" as="font" type="fon
   </a>
   <span class="appbar-title" data-appbar-title aria-hidden="true"></span>
   <nav class="mainnav" aria-label="Main">
-    ${NAV.map(([k, label]) => `<a ${link(k)} data-nav="${k}" class="mainnav-link${ROUTES[route].nav === k ? ' is-active' : ''}"${ROUTES[route].nav === k ? ' aria-current="page"' : ''}>${label}</a>`).join('\n    ')}
+    ${NAV.map(([k, label]) => `<a ${link(k)} data-nav="${k}" class="mainnav-link${r.nav === k ? ' is-active' : ''}"${r.nav === k ? ' aria-current="page"' : ''}>${label}</a>`).join('\n    ')}${sign ? `
+    <a href="profile/" data-nav="profile" class="mainnav-link nav-profile${r.nav === 'profile' ? ' is-active" aria-current="page' : ''}">Profile</a>` : ''}
     <span class="nav-pill" aria-hidden="true"></span>
   </nav>
   <div class="top-actions">
     <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch colour theme">${icon('sun', 'ic-sun')}${icon('moon', 'ic-moon')}</button>
-    <a class="btn btn-glow btn-sm join-btn" ${link('contact')}>Join us</a>
+    <a class="btn btn-glow btn-sm join-btn" ${link('contact')}>Join us</a>${sign ? `
+    <div class="who-slot" data-who-slot data-site-key="${esc(sign.siteKey)}" data-css="${esc(sign.css)}" data-pi="${esc(sign.pi)}">
+      <button class="btn btn-glow btn-sm login-btn" type="button" data-login aria-haspopup="dialog">${icon('user')}<span>Log in</span></button>
+      <a class="who-btn" href="profile/" aria-label="Your profile"><span class="who-i" aria-hidden="true"></span></a>
+    </div>` : ''}
   </div>
 </header>
 
@@ -179,7 +200,7 @@ ${body}
 ${footer(d)}
 
 <nav class="tabbar" aria-label="Sections">
-  ${TABS.map(([k, label, ic]) => `<a ${link(k)} data-tab="${k}" class="tab${ROUTES[route].nav === k ? ' is-active' : ''}">${icon(ic)}<span>${label}</span></a>`).join('\n  ')}
+  ${TABS.map(([k, label, ic]) => `<a ${link(k)} data-tab="${k}" class="tab${r.nav === k ? ' is-active' : ''}">${icon(ic)}<span>${label}</span></a>`).join('\n  ')}
   <button type="button" class="tab" data-tab="more" data-open-sheet aria-haspopup="dialog" aria-controls="more-sheet">${icon('grid')}<span>More</span></button>
   <span class="tab-indicator" aria-hidden="true"></span>
 </nav>
@@ -188,7 +209,8 @@ ${footer(d)}
   <div class="sheet-scrim" data-close-sheet></div>
   <div class="sheet-panel" data-sheet-panel>
     <div class="sheet-grabber" aria-hidden="true"></div>
-    <div class="sheet-grid">
+    <div class="sheet-grid">${sign ? `
+      <a href="profile/" class="sheet-link sheet-profile">${icon('user')}<span>Profile</span></a>` : ''}
       ${MORE.map(([k, label, ic]) => `<a ${link(k)} class="sheet-link" data-close-sheet-link>${icon(ic)}<span>${label}</span></a>`).join('\n      ')}
     </div>
     <button type="button" class="sheet-theme" data-theme-toggle>${icon('sun', 'ic-sun')}${icon('moon', 'ic-moon')}<span>Switch light / dark theme</span></button>
@@ -214,6 +236,29 @@ ${footer(d)}
 </body>
 </html>
 `;
+}
+
+/** The body of a page that exists only with signing in (ACCOUNT_PAGES): a frame the page's code fills in. */
+export function accountPage(key, d) {
+  const r = ACCOUNT_PAGES[key];
+  const noJs = '<noscript><p class="acct-note">This page needs JavaScript switched on.</p></noscript>';
+  if (key === 'profile') {
+    return `<section class="page acct-page" data-account-page="profile" data-short="Profile">
+  <div class="container">
+    <header class="page-head acct-head"><p class="eyebrow">Profile</p><h1 class="page-title acct-title" data-acct-title>Your profile</h1><p class="acct-sub" data-acct-sub></p></header>
+    <div class="acct-body" data-acct-body><p class="acct-wait">Checking your sign-in…</p></div>
+    ${noJs}
+  </div>
+</section>`;
+  }
+  return `<section class="page acct-page" data-account-page="${key}" data-short="${esc(r.tiny)}">
+  <div class="container acct-narrow">
+    <header class="page-head acct-head"><p class="eyebrow">${key === 'welcome' ? 'Welcome' : 'Forgot password'}</p><h1 class="page-title acct-title">${esc(r.title)}</h1>
+    <p class="acct-sub">For your ${esc(d.lab.short)} website login. The link in the email works once, for 1 hour.</p></header>
+    <div class="acct-body" data-acct-body><p class="acct-wait">Loading…</p></div>
+    ${noJs}
+  </div>
+</section>`;
 }
 
 function footer(d) {

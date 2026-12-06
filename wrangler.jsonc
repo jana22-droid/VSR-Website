@@ -18,6 +18,18 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"]
   },
+  // limits per network address, checked by the gatekeeper before Supabase is asked (build context SES-6). They are
+  // approximate (counted per Cloudflare location); the exact limits per login live in the database.
+  "ratelimits": [
+    // sign-in, email code, password and reset requests: 10 a minute
+    { "name": "AUTH_LIMIT", "namespace_id": "4101", "simple": { "limit": 10, "period": 60 } },
+    // everything else under /api/ (who am I, the Profile page, policy reports): 120 a minute
+    { "name": "API_LIMIT", "namespace_id": "4102", "simple": { "limit": 120, "period": 60 } }
+  ],
+  // The gatekeeper's settings are not in this file: SESSION_KEY, GATEWAY_SECRET, SUPABASE_URL and
+  // SUPABASE_PUBLISHABLE_KEY are typed by the owner as Worker secrets (docs/SIGN-IN.md), and for the copy on your own
+  // computer they are in .dev.vars (made by scripts/local-secrets.mjs, never committed). Without them every sign-in
+  // address answers "not set up" (it fails closed).
   // error logs of the gatekeeper, kept by Cloudflare for a few days (no visitor data is logged)
   "observability": { "enabled": true }
 }
