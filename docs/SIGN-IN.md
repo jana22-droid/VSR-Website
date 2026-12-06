@@ -17,8 +17,11 @@ Stage 4 of the build (build context C2, C4, C5, D1, D2, D15, D16). Last updated:
   `/api/` addresses) talks to Supabase. The browser keeps one cookie that page code cannot read, sealed with a key
   only the gatekeeper has. Even a bad script in the page could not steal a login.
 * **Visitors who never sign in are not slowed down.** The sign-in window and its files load only when someone
-  presses **Log in** (or points at it). A public page loads 979 bytes more JavaScript than before (gzipped; the
-  budget is 3 kB) and makes no new request. Nothing in the top bar moves when the avatar replaces **Log in**.
+  presses **Log in** (or points at it). A public page loads 2,413 bytes more JavaScript than before (gzipped; the
+  budget is 3 kB; this includes the status dots of Stage 5). Only the four pages that show status dots make one small
+  request, after the page has loaded (docs/STATUS.md); other pages make no new request. When the avatar replaces
+  **Log in**, the right end of the top bar stays where it was; the only change is the status switch (Stage 5) that
+  appears next to the theme button on computers.
 * **GitHub Pages never gets signing in.** It has no gatekeeper. Only the Cloudflare copy does, and only once the
   owner switches it on (section 6).
 

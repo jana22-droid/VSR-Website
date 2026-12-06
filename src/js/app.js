@@ -1579,6 +1579,7 @@ function hydrate(key) {
   countersSetup(el);
   deferSetup(el);
   if (INIT[key]) INIT[key](el);
+  if (key === current) dots(); // a page whose content arrived later: its dots as soon as it is in place
 }
 
 // Fetch the other pages quietly once this one has loaded, so they open instantly, in the same way on every
@@ -1638,12 +1639,15 @@ function preparePages() {
 //  session is a sealed cookie that page code cannot read.
 // ---------------------------------------------------------------------------
 const whoSlot = $('[data-who-slot]');
+let whoRole = '';
+try { whoRole = JSON.parse(localStorage.getItem('vsr-who')).r || ''; } catch { /* none, or private mode */ }
 function setWho(w) {
   if (w && /^\p{L}{1,3}$/u.test(w.i)) {
     root.style.setProperty('--who-i', `"${w.i}"`);
     if (/^\/[\w/.-]{1,200}\.webp$/.test(w.p || '')) root.style.setProperty('--who-p', `url("${w.p}")`); else root.style.removeProperty('--who-p');
     root.classList.add('who');
-  } else root.classList.remove('who');
+    whoRole = String(w.r || '');
+  } else { root.classList.remove('who'); setStatus(null); }
   try { if (root.classList.contains('who')) localStorage.setItem('vsr-who', JSON.stringify(w)); else localStorage.removeItem('vsr-who'); } catch { /* private mode */ }
   requestAnimationFrame(placePill); // the Profile item came or went: the menu's pill measures again
 }
@@ -1651,7 +1655,7 @@ let accountUI = null;
 // what the sign-in window reuses from this file: the panels' Back-button rules and their grow-out and shrink-back motion
 const panelRules = { open: openOutside, close: requestClose };
 const panelMotion = { origin: (el) => (motionOK() ? originRect(el) : null), grow: growFrom, shrink: shrinkInto };
-const account = () => (accountUI ??= import('./account-ui.js').then((m) => m.init({ slot: whoSlot, base: BASE, trusted, toast, setWho, modal: panelRules, motion: panelMotion })))
+const account = () => (accountUI ??= import('./account-ui.js').then((m) => m.init({ slot: whoSlot, base: BASE, trusted, toast, setWho, setStatus, modal: panelRules, motion: panelMotion })))
   .catch((err) => { accountUI = null; throw err; });
 const accountFailed = () => toast('Signing in could not start. Please check your connection and try again.');
 if (whoSlot) {
@@ -1667,6 +1671,7 @@ if (whoSlot) {
         const res = await fetch('/api/me', { headers: { 'X-VSR': '1' }, credentials: 'same-origin', cache: 'no-store' });
         if (res.status === 401) { setWho(null); return; }
         const d = res.ok ? await res.json() : null;
+        if (d && d.state === 'ok') setStatus(d.presence);
         let w = null;
         try { w = JSON.parse(localStorage.getItem('vsr-who')); } catch { /* private mode */ }
         const initials = d && d.who ? String(d.who.initials || '').replace(/[^\p{L}]/gu, '').slice(0, 3).toUpperCase() : '';
@@ -1674,6 +1679,130 @@ if (whoSlot) {
       } catch { /* offline or the gatekeeper is busy: the avatar stays */ }
     }, 800);
   }
+}
+
+// ---------------------------------------------------------------------------
+//  Status (build context D4, PRES-1 to PRES-5), also only in the copy with signing in.
+//  The switch, for signed-in users (the top bar on computers, the More sheet on phones and tablets, the Profile page):
+//  one tap changes it at once and puts it back if the gatekeeper says no. "In" switched on before the last 19:00
+//  India time counts as "out" (worked out here too, so a page left open past 19:00 shows it).
+//  The dots: only on a page with a place for one (data-dot), after it has loaded, at most once a minute while it is
+//  in view; on any problem, no dots and no message. Pages without a dot never ask.
+// ---------------------------------------------------------------------------
+const IST = { timeZone: 'Asia/Kolkata' };
+const lastSeven = () => Math.floor((Date.now() - 486e5) / 864e5) * 864e5 + 486e5; // 19:00 India time is 13:30 UTC
+const isIn = (p) => !!p && p.status === 'in' && Date.parse(p.since) >= lastSeven();
+const sinceOf = (p) => (p.status === 'in' && !isIn(p) ? new Date(lastSeven()).toISOString() : p.since);
+function sinceText(iso) {
+  const t = new Date(iso);
+  if (isNaN(t)) return '';
+  const day = (x) => x.toLocaleDateString('en-GB', IST);
+  return `since ${day(t) === day(new Date())
+    ? t.toLocaleTimeString('en-GB', { ...IST, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + (new Date().getTimezoneOffset() === -330 ? '' : ' IST')
+    : t.toLocaleDateString('en-GB', { ...IST, day: 'numeric', month: 'short' })}`;
+}
+const words = (pi, on) => (pi ? (on ? 'In office' : 'Not in office') : on ? 'In the lab' : 'Not in the lab');
+
+let mine = null; // the signed-in user's own status: { status, since, show }
+function setStatus(p) {
+  mine = p && /^(in|out)$/.test(p.status) && typeof p.since === 'string' ? p : null;
+  const now = mine ? `${words(whoRole === 'master', isIn(mine))}, ${sinceText(sinceOf(mine))}` : '';
+  for (const b of $$('[data-status]')) {
+    if (mine) b.dataset.state = isIn(mine) ? 'in' : 'out'; else delete b.dataset.state;
+    const t = $('[data-status-text]', b);
+    if (t) t.textContent = now ? now.replace(', ', ' · ') : 'My status';
+    else b.setAttribute('aria-label', now ? `${now}. Change status` : 'My status');
+    b.title = now ? `${now}. Tap to change.` : '';
+  }
+}
+let switching = false;
+async function switchStatus() {
+  if (switching) return;
+  switching = true;
+  const before = mine;
+  let s = 0, d = null;
+  try {
+    if (!before) { // not known yet (the check after loading has not answered): ask first, then switch
+      const r = await fetch('/api/me', { headers: { 'X-VSR': '1' }, credentials: 'same-origin', cache: 'no-store' });
+      const m = r.ok ? await r.json() : null;
+      setStatus(m && m.presence);
+    }
+    if (mine) {
+      const want = isIn(mine) ? 'out' : 'in';
+      setStatus({ ...mine, status: want, since: new Date().toISOString() }); // at once; put back below if refused
+      const r = await fetch('/api/presence', { method: 'PATCH', credentials: 'same-origin', cache: 'no-store', headers: { 'X-VSR': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ status: want }) });
+      s = r.status;
+      d = await r.json();
+    }
+  } catch { /* offline */ }
+  switching = false;
+  if (s === 200 && d && d.presence) {
+    setStatus(d.presence);
+    toast(`Status: ${words(whoRole === 'master', isIn(mine)).toLowerCase()}`);
+    dotsAt = -1e9; // the public dots show the change at once
+    dots();
+    return;
+  }
+  setStatus(before);
+  if (s === 401) setWho(null);
+  toast(s > 0 && s < 500 && d && d.message ? d.message : 'Your status could not be changed. Please try again.');
+}
+document.addEventListener('click', (e) => { if (whoSlot && e.target.closest('[data-status]')) switchStatus(); });
+
+let dots = () => {};
+let dotsAt = -1e9;
+if (whoSlot && !standalone) {
+  let data = null, timer = 0, ready = false;
+  const chip = (host, dot, pi, full, owner) => {
+    if (!host) return;
+    let c = host.querySelector(':scope > .dot-chip');
+    if (!dot) {
+      if (c) { c.remove(); host.classList.remove('dot-host'); owner?.removeAttribute('aria-describedby'); }
+      return;
+    }
+    if (!c) {
+      c = document.createElement('span');
+      c.className = 'dot-chip';
+      c.append(document.createElement('i'), document.createElement('span'), document.createElement('small'));
+      host.classList.add('dot-host');
+      host.append(c);
+    }
+    c.classList.toggle('is-in', dot.in === true);
+    c.children[1].textContent = pi && dot.in === true ? 'In office now' : words(pi, dot.in === true);
+    // the space keeps the words apart for screen readers; the "·" between them is drawn by the style sheet
+    c.children[2].textContent = full ? ` ${sinceText(dot.since)}` : '';
+    // on a member card the status is the card's description (its name stays what the card says, WCAG 2.5.3)
+    if (owner) { c.id = `dot-${owner.dataset.member}`; c.setAttribute('aria-hidden', 'true'); owner.setAttribute('aria-describedby', c.id); }
+  };
+  const paint = () => {
+    const people = (data && data.people) || {};
+    for (const el of $$('[data-dot]')) chip(el, data && data.pi, true, true);
+    // a member's key is the end of their card's id; two cards whose ids end alike get no dot (never the wrong one)
+    const ids = {};
+    for (const c of $$('[data-member]')) (ids[c.dataset.member.slice(-5)] ??= new Set()).add(c.dataset.member);
+    const dotOf = (id) => { const k = id.slice(-5); return ids[k] && ids[k].size === 1 && Object.hasOwn(people, k) ? people[k] : null; };
+    for (const c of $$('[data-member]')) chip($('.member-photo', c), dotOf(c.dataset.member), false, false, c);
+    for (const t of $$('template[id^="tpl-"]')) chip(t.content.querySelector('.profile-photo'), dotOf(t.id.slice(4)), false, true);
+    if (profileFrom && isOpen(profile)) chip($('[data-profile-body] .profile-photo', profile), dotOf(profileFrom.dataset.member), false, true);
+  };
+  dots = () => {
+    clearTimeout(timer);
+    if (!ready || document.hidden || !pages[current].querySelector('[data-dot]')) return;
+    const wait = dotsAt + 6e4 - Date.now();
+    if (wait > 0) { paint(); timer = setTimeout(dots, wait); return; }
+    dotsAt = Date.now();
+    fetch('/api/public/presence', { headers: { 'X-VSR': '1' }, credentials: 'omit', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((d) => {
+        data = d && typeof d === 'object' && d.people && typeof d.people === 'object' ? d : null;
+        paint();
+        timer = setTimeout(dots, 6e4);
+      });
+  };
+  const begin = () => idle(() => { ready = true; dots(); }, 600);
+  if (document.readyState === 'complete') begin(); else window.addEventListener('load', begin, { once: true });
+  window.addEventListener('vsr:route', () => dots());
+  document.addEventListener('visibilitychange', () => dots());
 }
 
 // ---------------------------------------------------------------------------

@@ -61,6 +61,15 @@ export function supabase(env: SupabaseSettings, fetchFn: typeof fetch, requestId
     });
   }
 
+  /** A public database function, as a visitor (the publishable key alone): public_presence(). */
+  function publicRpc(name: string): Promise<Answer> {
+    return call(`${base}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      headers: { ...json, accept: 'application/json', apikey: env.SUPABASE_PUBLISHABLE_KEY },
+      body: '{}',
+    });
+  }
+
   /** A server function (second-factor, account), with the gateway secret and, when signed in, the user's token. */
   function fn(name: string, body: Record<string, unknown>, token?: string): Promise<Answer> {
     return call(`${base}/functions/v1/${name}`, {
@@ -115,7 +124,7 @@ export function supabase(env: SupabaseSettings, fetchFn: typeof fetch, requestId
     }
   }
 
-  return { auth, rpc, fn, verify, logout };
+  return { auth, rpc, publicRpc, fn, verify, logout };
 }
 
 export type Supabase = ReturnType<typeof supabase>;

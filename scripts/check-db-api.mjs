@@ -73,6 +73,9 @@ check(audit.status === 404 || audit.status === 401, 'the audit function is not r
 const badges = await call('POST', '/rest/v1/rpc/badges', visitor, {});
 check(badges.status === 401 && badges.json?.code === '42501', 'visitor cannot ask for red-dot counts', `HTTP ${badges.status}`);
 
+const sw = await call('POST', '/rest/v1/rpc/set_presence', visitor, { p_status: 'in' });
+check(sw.status === 401 && sw.json?.code === '42501', 'visitor cannot use the status switch', `HTTP ${sw.status} ${sw.json?.code}`);
+
 const pres = await call('POST', '/rest/v1/rpc/public_presence', visitor, {});
 const keysOk = Array.isArray(pres.json) && pres.json.every((row) =>
   Object.keys(row).sort().join(',') === 'is_master,member_path,since,status');

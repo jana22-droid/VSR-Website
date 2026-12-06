@@ -118,6 +118,18 @@ dialog.auth.is-fading .auth-panel { animation: fade .18s var(--ease-in) reverse 
 :root[data-theme="light"] .acct-danger { color: #be185d; }
 .acct-panel { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--border); max-width: 460px; }
 .acct-tile .auth-msg { margin-top: 10px; }
+/* "My status": one big switch, and whether the website shows it */
+.acct-status {
+  display: inline-flex; align-items: center; gap: 12px; min-height: 52px; padding: 12px 22px 12px 18px; margin-bottom: 10px;
+  border-radius: 999px; font: inherit; font-size: 1.05rem; font-weight: 650; color: var(--text); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border-2); transition: border-color .2s var(--ease), background-color .2s var(--ease);
+}
+.acct-status:hover { border-color: rgba(var(--glow-rgb), .5); }
+.acct-status[data-state="in"] { border-color: rgba(47, 211, 107, .55); background: rgba(47, 211, 107, .08); }
+.acct-status[data-state="out"] { border-color: rgba(255, 77, 79, .45); }
+.acct-status .status-dot { width: 16px; height: 16px; flex: none; }
+.acct-check { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-weight: 600; color: var(--text); cursor: pointer; }
+.acct-check-box { width: 20px; height: 20px; flex: none; accent-color: var(--cyan); cursor: pointer; }
 
 /* ---- phones: the window is a sheet from the bottom ---- */
 @media (max-width: 599px) {
@@ -135,7 +147,7 @@ dialog.auth.is-fading .auth-panel { animation: fade .18s var(--ease-in) reverse 
   .auth-panel, dialog.auth::backdrop, .acct-tile, dialog.auth.is-fading .auth-panel, dialog.auth.is-closing::backdrop { animation: none; }
 }
 @media (forced-colors: active) {
-  .auth-panel, .acct-tile, .acct-li { border: 1px solid CanvasText; }
+  .auth-panel, .acct-tile, .acct-li, .acct-status { border: 1px solid CanvasText; }
   .pw-meter i { background: GrayText; }
   .pw-meter[data-level] i { forced-color-adjust: none; }
 }

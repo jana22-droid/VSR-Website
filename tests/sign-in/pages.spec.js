@@ -113,7 +113,7 @@ test('a set-password link that is cut short says so, and how to get a new one', 
   await axe(page, 'main');
 });
 
-test('visitors who never sign in: nothing new is fetched, nothing moves', async ({ page }) => {
+test('visitors who never sign in: nothing new is fetched (but the status dots), nothing moves', async ({ page }) => {
   const asked = [];
   page.on('request', (r) => asked.push(new URL(r.url())));
   for (const path of ['./', 'people/']) {
@@ -121,7 +121,8 @@ test('visitors who never sign in: nothing new is fetched, nothing moves', async 
     await page.waitForTimeout(2000);
     expect(await page.evaluate(() => window.__cls), `${path}: layout shift (budget 0.02)`).toBeLessThanOrEqual(0.02);
   }
-  const extra = asked.filter((u) => u.pathname.startsWith('/api/') || /account|avatars/.test(u.pathname) || u.hostname === 'challenges.cloudflare.com');
+  // the status dots (status.spec.js) are the one thing visitors ask the gatekeeper for
+  const extra = asked.filter((u) => (u.pathname.startsWith('/api/') && u.pathname !== '/api/public/presence') || /account|avatars/.test(u.pathname) || u.hostname === 'challenges.cloudflare.com');
   expect(extra.map((u) => u.href), 'no sign-in request for visitors').toEqual([]);
   await expect(page.locator('[data-login]')).toBeVisible();
   await expect(page.locator('html.who')).toHaveCount(0);

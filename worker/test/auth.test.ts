@@ -49,7 +49,8 @@ function world(opts: { afterPassword?: Record<string, unknown>; captcha?: boolea
   const refresh = new Map<string, string>(); // refresh token -> session id
   let n = 0;
   let failures = 0;
-  const state = { password: PASSWORD, code: '246810', verified: new Set<string>(), sessions, refresh };
+  const state = { password: PASSWORD, code: '246810', verified: new Set<string>(), sessions, refresh,
+    presence: { status: 'out', since: '2026-12-06T13:30:00+00:00', show: true } as Record<string, unknown> };
 
   async function newSession(user = USER) {
     const sid = `c0000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
@@ -111,11 +112,16 @@ function world(opts: { afterPassword?: Record<string, unknown>; captcha?: boolea
         if (opts.me) return out(200, opts.me);
         if (!live) return out(200, { state: 'gone' });
         return out(200, state.verified.has(claims.session_id)
-          ? { state: 'ok', role: 'master', name: 'Dr. Siva', initials: 'VS', member: null, until: '2026-12-09T18:30:00+00:00' }
+          ? { state: 'ok', role: 'master', name: 'Dr. Siva', initials: 'VS', member: null, until: '2026-12-09T18:30:00+00:00', presence: state.presence }
           : { state: 'code' });
       }
       if (!state.verified.has(claims.session_id)) return out(403, { code: '42501' });
-      if (name === 'dashboard') return out(200, { account: { browsers: [{ id: 1, label: 'Chrome on Windows', until: '2026-12-09T18:30:00+00:00', current: true }] } });
+      if (name === 'dashboard') return out(200, { presence: state.presence, account: { browsers: [{ id: 1, label: 'Chrome on Windows', until: '2026-12-09T18:30:00+00:00', current: true }] } });
+      if (name === 'set_presence') {
+        if (body.p_status !== null) state.presence = { ...state.presence, status: body.p_status, since: new Date(clock).toISOString() };
+        if (body.p_show !== null) state.presence = { ...state.presence, show: body.p_show };
+        return out(200, state.presence);
+      }
       if (name === 'forget_browser') return out(200, true);
     }
     if (path === '/functions/v1/second-factor' || path === '/functions/v1/account') {
@@ -439,7 +445,8 @@ test('/api/me: who is signed in; a sign-in that ended in the database is cleared
   await signIn(w);
   const ok = await w.ask('/api/me');
   assert.deepEqual(ok.body, { state: 'ok', who: { name: 'Dr. Siva', initials: 'VS', role: 'master', member: null },
-    until: '2026-12-09T18:30:00+00:00', untilText: 'Wed night', stepUp: false });
+    until: '2026-12-09T18:30:00+00:00', untilText: 'Wed night', stepUp: false,
+    presence: { status: 'out', since: '2026-12-06T13:30:00+00:00', show: true } });
   const gone = world({ me: { state: 'gone' } });
   await signIn(gone);
   const g = await gone.ask('/api/me');
@@ -572,6 +579,36 @@ test('dashboard and "Forget this browser": only after the email check', async ()
   const f = await w.ask('/api/auth/forget-browser', { id: 1 });
   assert.deepEqual(f.body, { ok: true });
   assert.equal((await w.ask('/api/auth/forget-browser', { id: 'all' })).res.status, 400);
+});
+
+test('the status switch (PATCH /api/presence): own status only, after the email check, strictly checked', async () => {
+  const w = world({ afterPassword: { state: 'code', reason: 'new', sent: true } });
+  const patch = (body: unknown, extra: Record<string, unknown> = {}) => w.ask('/api/presence', body, { method: 'PATCH', ...extra });
+  assert.equal((await patch({ status: 'in' })).res.status, 401, 'signed out: refused');
+  await signIn(w);
+  const early = await patch({ status: 'in' });
+  assert.equal(early.res.status, 403, 'password right, email code not entered yet: refused');
+  assert.equal(early.body.error, 'code_needed');
+  await w.ask('/api/auth/code', { code: '246810' });
+  let forgotten = 0;
+  w.deps.afterSwitch = async () => { forgotten += 1; };
+  const on = await patch({ status: 'in' });
+  assert.equal(on.res.status, 200);
+  assert.deepEqual(on.body, { presence: { status: 'in', since: new Date(clock).toISOString(), show: true } });
+  assert.equal(on.res.headers.get('cache-control'), 'no-store');
+  const rpc = w.calls.filter((c) => c.what === '/rest/v1/rpc/set_presence').at(-1)!;
+  assert.deepEqual(rpc.body, { p_status: 'in', p_show: null });
+  assert.match(rpc.auth, /^eyJ/, 'the database is asked with the user\'s own token');
+  assert.equal(forgotten, 1, 'the public dots forget their kept answer, so the change shows at once');
+  const hide = await patch({ show: false });
+  assert.deepEqual(hide.body.presence, { status: 'in', since: new Date(clock).toISOString(), show: false });
+  for (const [name, body] of [['nothing to change', {}], ['a third state', { status: 'away' }], ['show as text', { show: 'yes' }],
+    ['someone else', { status: 'in', user: OTHER }], ['a list', ['in']]] as const) {
+    assert.equal((await patch(body)).res.status, 400, name);
+  }
+  assert.equal((await w.ask('/api/presence', { status: 'in' })).res.status, 405, 'POST is not the method');
+  assert.equal((await patch({ status: 'in' }, { headers: { origin: 'https://evil.example' } })).res.status, 403, 'another site cannot switch it');
+  assert.equal(forgotten, 2);
 });
 
 test('logs hold no address, password, token or code', async () => {

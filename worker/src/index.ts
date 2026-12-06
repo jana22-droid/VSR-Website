@@ -2,11 +2,13 @@
 //
 // It only answers addresses that start with /api/ (Cloudflare serves every other address straight from the finished
 // website files, without starting this code):
-//   * the sign-in endpoints and /api/me, /api/dashboard (auth.ts; build context C4, C5, D12);
+//   * the sign-in endpoints and /api/me, /api/dashboard, /api/presence (auth.ts; build context C4, C5, D4, D12);
+//   * /api/public/presence, the public status dots, kept for 30 seconds (presence.ts; PRES-5);
 //   * /api/csp-report, where browsers report anything the page policy blocked (logged without personal data);
 //   * every other /api/ address answers "not found".
 import { handleAuth, type AuthDeps, type AuthEnv } from './auth.ts';
 import { json, SECURITY_HEADERS } from './http.ts';
+import { forgetPublicPresence, PUBLIC_PRESENCE, publicPresence, type PresenceDeps } from './presence.ts';
 
 export { json, SECURITY_HEADERS };
 
@@ -89,11 +91,12 @@ async function cspReport(request: Request, env: Env, log: (line: string) => void
   return done();
 }
 
-export async function handle(request: Request, env: Env, deps: AuthDeps = {}): Promise<Response> {
+export async function handle(request: Request, env: Env, deps: AuthDeps & PresenceDeps = {}): Promise<Response> {
   const { pathname } = new URL(request.url);
   if (pathname === '/api' || pathname.startsWith('/api/')) {
     if (pathname === '/api/csp-report') return cspReport(request, env, deps.log ?? ((l) => console.log(l)));
-    const answer = await handleAuth(request, env, deps);
+    if (pathname === PUBLIC_PRESENCE) return publicPresence(request, env, deps);
+    const answer = await handleAuth(request, env, { afterSwitch: (r) => forgetPublicPresence(r, deps), ...deps });
     if (answer) return answer;
     return json({ error: 'not_found', message: 'There is nothing at this address.' }, 404);
   }

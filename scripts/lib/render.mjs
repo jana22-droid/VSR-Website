@@ -98,6 +98,10 @@ function subnav(items, active) {
 const RESEARCH_TABS = [['research', 'Research themes', 'atom', 'Themes'], ['funding', 'Funding &amp; facilities', 'wallet', 'Funding']];
 const PEOPLE_TABS = [['people', 'Team', 'users', 'Team'], ['pi', 'Principal Investigator', 'star', 'PI'], ['alumni', 'Alumni', 'cap', 'Alumni']];
 
+/** Where the Master's status dot may appear (build context PRES-2), "In office now" with "since 10:42": only in the
+ *  copy built with signing in. app.js fills these in. */
+const dotAt = (d) => (d.signIn ? ' data-dot' : '');
+
 function avatar(m, cls = 'avatar') {
   return `<div class="${cls}" style="--h:${m.hue}" aria-hidden="true"><span>${esc(m.initials)}</span></div>`;
 }
@@ -183,7 +187,8 @@ ${assets.preload.map((f) => `<link rel="preload" href="${f}" as="font" type="fon
     <a href="profile/" data-nav="profile" class="mainnav-link nav-profile${r.nav === 'profile' ? ' is-active" aria-current="page' : ''}">Profile</a>` : ''}
     <span class="nav-pill" aria-hidden="true"></span>
   </nav>
-  <div class="top-actions">
+  <div class="top-actions">${sign ? `
+    <button class="icon-btn status-btn" type="button" data-status aria-label="My status"><span class="status-dot" aria-hidden="true"></span></button>` : ''}
     <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch colour theme">${icon('sun', 'ic-sun')}${icon('moon', 'ic-moon')}</button>
     <a class="btn btn-glow btn-sm join-btn" ${link('contact')}>Join us</a>${sign ? `
     <div class="who-slot" data-who-slot data-site-key="${esc(sign.siteKey)}" data-css="${esc(sign.css)}" data-pi="${esc(sign.pi)}">
@@ -212,7 +217,8 @@ ${footer(d)}
     <div class="sheet-grid">${sign ? `
       <a href="profile/" class="sheet-link sheet-profile">${icon('user')}<span>Profile</span></a>` : ''}
       ${MORE.map(([k, label, ic]) => `<a ${link(k)} class="sheet-link" data-close-sheet-link>${icon(ic)}<span>${label}</span></a>`).join('\n      ')}
-    </div>
+    </div>${sign ? `
+    <button type="button" class="sheet-theme sheet-status" data-status><span class="status-dot" aria-hidden="true"></span><span data-status-text>My status</span></button>` : ''}
     <button type="button" class="sheet-theme" data-theme-toggle>${icon('sun', 'ic-sun')}${icon('moon', 'ic-moon')}<span>Switch light / dark theme</span></button>
   </div>
 </div>
@@ -453,7 +459,7 @@ ${covers.length ? `<section class="block covers-block" aria-labelledby="h-covers
 
 <section class="block container" aria-labelledby="h-pi">
   <div class="pi-spot spot reveal">
-    <div class="pi-spot-photo">${pic(d.pi.photo, { alt: d.pi.name, sizes: '(min-width: 900px) 320px, 70vw' })}</div>
+    <div class="pi-spot-photo"${dotAt(d)}>${pic(d.pi.photo, { alt: d.pi.name, sizes: '(min-width: 900px) 320px, 70vw' })}</div>
     <div class="pi-spot-body">
       <p class="eyebrow">Principal Investigator</p>
       <h2 id="h-pi" class="block-title">${esc(d.pi.name)}</h2>
@@ -642,7 +648,9 @@ export function memberPeriod(m) {
   return m.joined ? `since ${m.joined}` : '';
 }
 function memberCard(m, i) {
-  return `<button type="button" class="member reveal" style="--i:${i % 8}" data-member="${esc(m.id)}" data-batch="${esc(m.batch)}" aria-label="${esc(m.name)}, ${esc(m.role)}, open profile">
+  // the spoken name holds everything the card shows (WCAG 2.5.3, "label in name"), then what a tap does
+  const label = [m.name, m.role, m.idno, memberPeriod(m), 'open profile'].filter(Boolean).join(', ');
+  return `<button type="button" class="member reveal" style="--i:${i % 8}" data-member="${esc(m.id)}" data-batch="${esc(m.batch)}" aria-label="${esc(label)}">
   <span class="member-photo" style="--ph:${m.photo ? m.photo.color : 'transparent'}">${m.photo ? pic(m.photo, { alt: '', sizes: '(min-width: 1100px) 240px, (min-width: 700px) 30vw, 45vw' }) : avatar(m)}</span>
   <span class="member-body">
     <span class="member-name">${esc(m.name)}</span>
@@ -691,7 +699,7 @@ function pagePeople(d) {
 <div class="container">
   ${pageHead('People', 'Meet the team', `${M.current.length} researchers and students working with ${esc(d.pi.short)} at ${esc(d.lab.institute)}.`)}
   ${subnav(PEOPLE_TABS, 'people')}
-  <a class="pi-strip spot reveal" ${link('pi')}>
+  <a class="pi-strip spot reveal" ${link('pi')}${dotAt(d)}>
     <span class="pi-strip-photo">${pic(d.pi.photo, { alt: '', sizes: '96px' })}</span>
     <span class="pi-strip-body"><span class="eyebrow">Principal Investigator</span><b>${esc(d.pi.name)}</b><span class="muted">${esc(d.pi.title)}, ${esc(d.lab.school)}</span></span>
     <span class="pi-strip-go">${icon('arrow')}</span>
@@ -724,7 +732,7 @@ function pagePI(d) {
 <div class="container">
   ${subnav(PEOPLE_TABS, 'pi')}
   <div class="pi-hero">
-    <figure class="pi-photo reveal">${pic(P.photo, { alt: P.name, sizes: '(min-width: 900px) 380px, 80vw', full: true, eager: false })}</figure>
+    <figure class="pi-photo reveal"${dotAt(d)}>${pic(P.photo, { alt: P.name, sizes: '(min-width: 900px) 380px, 80vw', full: true, eager: false })}</figure>
     <div class="pi-intro reveal">
       <p class="eyebrow">Principal Investigator</p>
       <h1 class="page-title" data-page-title>${esc(P.name)}</h1>
@@ -983,7 +991,7 @@ function pageContact(d) {
   <div class="contact-grid">
     <a class="contact-card spot reveal" style="--i:0" href="mailto:${esc(L.email)}">${icon('mail')}<span class="cc-k">Email</span><span class="cc-v">${esc(L.email)}</span></a>
     <a class="contact-card spot reveal" style="--i:1" href="tel:${esc(L.phone.replace(/[^0-9+]/g, ''))}">${icon('phone')}<span class="cc-k">Phone</span><span class="cc-v">${esc(L.phone)}</span></a>
-    <a class="contact-card spot reveal" style="--i:2" href="${esc(safeUrl(L.mapLink))}" target="_blank" rel="noopener">${icon('pin')}<span class="cc-k">Office</span><span class="cc-v">${esc(L.office)}</span></a>
+    <a class="contact-card spot reveal" style="--i:2" href="${esc(safeUrl(L.mapLink))}" target="_blank" rel="noopener"${dotAt(d)}>${icon('pin')}<span class="cc-k">Office</span><span class="cc-v">${esc(L.office)}</span></a>
     <a class="contact-card spot reveal" style="--i:3" href="${esc(safeUrl(L.instituteLink))}" target="_blank" rel="noopener">${icon('building')}<span class="cc-k">Institute</span><span class="cc-v">${esc(L.institute)}</span></a>
   </div>
   <div class="contact-split">

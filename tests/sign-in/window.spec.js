@@ -83,7 +83,13 @@ test('a wrong password, a wrong code, then the right code: the avatar takes the 
   expect(saved.r).toBe(who.role);
   const after = await page.locator('.top-actions').boundingBox();
   const avatar = await page.locator('.who-btn').boundingBox();
-  expect(Math.abs(after.x - bar.x) + Math.abs(after.width - bar.width), 'the top bar did not move').toBeLessThan(1);
+  // the right end of the top bar stays put; on computers the one new thing is the status switch (Stage 5, PRES-1: left
+  // of the theme button, so the buttons left of the avatar make room for it once, as the window closes)
+  const sw = await page.locator('.status-btn').boundingBox();
+  const gap = await page.locator('.top-actions').evaluate((el) => parseFloat(getComputedStyle(el).columnGap) || 0);
+  expect(Math.abs(after.x + after.width - (bar.x + bar.width)), 'the right end of the top bar did not move').toBeLessThan(1);
+  expect(Math.abs(after.width - bar.width - (sw ? sw.width + gap : 0)), 'the only change in the top bar is the status switch').toBeLessThan(1);
+  if (isPhone(info)) expect(sw, 'phones: the switch is in the More sheet, the top bar is unchanged').toBeNull();
   expect(Math.abs(avatar.x + avatar.width - (loginBox.x + loginBox.width)), 'the avatar ends where "Log in" ended').toBeLessThan(1);
   if (isPhone(info)) expect(Math.round(avatar.width), 'phones: the same 42 px round place').toBe(42);
 

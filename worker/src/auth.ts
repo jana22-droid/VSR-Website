@@ -34,6 +34,8 @@ export interface AuthDeps {
   fetch?: typeof fetch;
   now?: () => number;
   log?: (line: string) => void;
+  /** after a status switch: the public status dots forget their kept answer (presence.ts, index.ts) */
+  afterSwitch?: (request: Request) => Promise<void>;
 }
 
 const WRONG = 'Email or password is not right.';
@@ -67,6 +69,7 @@ interface Ctx {
   ip: string;
   browser: string;
   place: string;
+  afterSwitch?: AuthDeps['afterSwitch'];
 }
 
 type Json = Record<string, unknown>;
@@ -105,12 +108,20 @@ function signedOut(ctx: Ctx): Response {
 const isCaptchaRefusal = (a: Answer) =>
   a.data.error_code === 'captcha_failed' || /captcha/i.test(String(a.data.msg ?? a.data.error_description ?? ''));
 
-/** What a user's own data looks like to the page: name, initials, role, the trust's end in words. */
+/** The user's own status as the switch shows it (PRES-1): "in" or "out", since when, and "show on website". */
+function presenceOf(p: unknown): Json | null {
+  if (!p || typeof p !== 'object') return null;
+  const { status, since, show } = p as Json;
+  if ((status !== 'in' && status !== 'out') || typeof since !== 'string' || typeof show !== 'boolean') return null;
+  return { status, since, show };
+}
+
+/** What a user's own data looks like to the page: name, initials, role, the trust's end in words, the own status. */
 function who(me: Json): Json {
   const until = typeof me.until === 'string' ? me.until : '';
   return {
     who: { name: me.name ?? '', initials: me.initials ?? '', role: me.role ?? '', member: me.member ?? null },
-    until, untilText: until ? trustedUntilText(until) : '',
+    until, untilText: until ? trustedUntilText(until) : '', presence: presenceOf(me.presence),
   };
 }
 
@@ -515,6 +526,24 @@ async function meEndpoint(ctx: Ctx): Promise<Response> {
   return reply(ctx, { state: 'ok', ...who(m), stepUp: cur.s.su > ctx.now });
 }
 
+/** The status switch and "Show my status on the website" (PRES-1, PRES-3): {status?: "in"|"out", show?: boolean}. */
+async function presence(ctx: Ctx): Promise<Response> {
+  const b = pick<Json>(await body(ctx), {
+    status: is.optional(is.oneOf('in', 'out')),
+    show: is.optional((v: unknown) => typeof v === 'boolean'),
+  });
+  if (b.status === undefined && b.show === undefined) throw new BadInput('nothing to change');
+  const cur = await current(ctx);
+  if (cur.kind !== 'ok') return signedOut(ctx);
+  const r = await ctx.sb.rpc('set_presence', { p_status: b.status ?? null, p_show: b.show ?? null }, cur.s.at);
+  if (r.status === 403) return fail(ctx, 403, 'code_needed', 'Please confirm the email code first.');
+  if (r.status === 401) return signedOut(ctx);
+  const p = r.status === 200 ? presenceOf(r.data) : null;
+  if (!p) throw new Unavailable(`set_presence answered ${r.status}`);
+  if (ctx.afterSwitch) await ctx.afterSwitch(ctx.request);
+  return reply(ctx, { presence: p });
+}
+
 async function dashboard(ctx: Ctx): Promise<Response> {
   const cur = await current(ctx);
   if (cur.kind !== 'ok') return signedOut(ctx);
@@ -525,13 +554,13 @@ async function dashboard(ctx: Ctx): Promise<Response> {
   const account = (r.data.account ?? {}) as Json;
   const browsers = Array.isArray(account.browsers) ? account.browsers as Json[] : [];
   for (const x of browsers) x.untilText = typeof x.until === 'string' ? trustedUntilText(x.until) : '';
-  return reply(ctx, { ...r.data, account: { ...account, browsers } });
+  return reply(ctx, { ...r.data, presence: presenceOf(r.data.presence), account: { ...account, browsers } });
 }
 
 // ---- the list (D12) and the doors every request passes -------------------------------------------------------------
 
 type Limit = 'auth' | 'api';
-export const ROUTES: Record<string, { method: 'GET' | 'POST'; limit: Limit; run: (ctx: Ctx) => Promise<Response> }> = {
+export const ROUTES: Record<string, { method: 'GET' | 'POST' | 'PATCH'; limit: Limit; run: (ctx: Ctx) => Promise<Response> }> = {
   '/api/auth/sign-in': { method: 'POST', limit: 'auth', run: signIn },
   '/api/auth/code': { method: 'POST', limit: 'auth', run: code },
   '/api/auth/resend': { method: 'POST', limit: 'auth', run: resend },
@@ -544,6 +573,7 @@ export const ROUTES: Record<string, { method: 'GET' | 'POST'; limit: Limit; run:
   '/api/auth/forget-browser': { method: 'POST', limit: 'auth', run: forgetBrowser },
   '/api/me': { method: 'GET', limit: 'api', run: meEndpoint },
   '/api/dashboard': { method: 'GET', limit: 'api', run: dashboard },
+  '/api/presence': { method: 'PATCH', limit: 'api', run: presence },
 };
 
 /**
@@ -571,7 +601,7 @@ export async function handleAuth(request: Request, env: AuthEnv, deps: AuthDeps 
   const ctx = {
     env, request, rid, now, cookies: cookiesOf(request), setCookies: [] as string[], ip,
     browser: browserLabel(request.headers.get('user-agent')),
-    place: placeOf((request as Request & { cf?: unknown }).cf),
+    place: placeOf((request as Request & { cf?: unknown }).cf), afterSwitch: deps.afterSwitch,
   } as Ctx;
   let res: Response;
   try {

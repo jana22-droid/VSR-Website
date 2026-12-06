@@ -65,9 +65,9 @@ function loadCss(href) {
 }
 
 /** One request to the gatekeeper: { status, data } (status 0: no connection). Never throws. */
-async function api(path, body) {
+async function api(path, body, method = 'POST') {
   const opts = { headers: { 'X-VSR': '1' }, credentials: 'same-origin', cache: 'no-store' };
-  if (body !== undefined) Object.assign(opts, { method: 'POST', headers: { 'X-VSR': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (body !== undefined) Object.assign(opts, { method, headers: { 'X-VSR': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   let res;
   try { res = await fetch(`/api/${path}`, opts); } catch { return { status: 0, data: { message: OFFLINE } }; }
   let data = null;
@@ -323,7 +323,7 @@ async function signIn(opts = {}) {
     const me = await api('me');
     if (w.body.firstChild !== shown || !w.d.open) return; // something else happened meanwhile
     if (me.status === 200 && me.data.state === 'code') stepCode({ resumed: true });
-    else if (me.status === 200 && me.data.state === 'ok') await done(me.data.who);
+    else if (me.status === 200 && me.data.state === 'ok') await done(me.data.who, me.data.presence);
   }
 }
 
@@ -358,7 +358,7 @@ function stepSignIn(note) {
     if (!token) { busy(form, false); say(msg, checkFailedText(w.check)); w.check.again(); return; }
     const r = await api('auth/sign-in', { email: address, password: pw.input.value, captcha: token });
     busy(form, false);
-    if (r.status === 200 && r.data.state === 'ok') { pw.input.value = ''; await done(r.data.who); return; }
+    if (r.status === 200 && r.data.state === 'ok') { pw.input.value = ''; await done(r.data.who, r.data.presence); return; }
     if (r.status === 200 && r.data.state === 'code') { pw.input.value = ''; stepCode({ ...r.data, email: address }); return; }
     w.check.again();
     say(msg, r.data.message || BUSY);
@@ -430,7 +430,7 @@ function stepCode(o) {
     const r = await api('auth/code', { code: value });
     busy(form, false);
     submitting = false;
-    if (r.status === 200 && r.data.state === 'ok') { await done(r.data.who); return; }
+    if (r.status === 200 && r.data.state === 'ok') { await done(r.data.who, r.data.presence); return; }
     if (r.status === 401) { stepSignIn('Please sign in again.'); return; }
     say(msg, r.data.message || BUSY);
     boxes.clear();
@@ -448,7 +448,7 @@ function stepCode(o) {
     resend.disabled = true;
     const r = await api('auth/resend', {});
     resend.disabled = false;
-    if (r.status === 200 && r.data.state === 'ok') { await done(r.data.who); return; }
+    if (r.status === 200 && r.data.state === 'ok') { await done(r.data.who, r.data.presence); return; }
     if (r.status === 401) { stepSignIn('Please sign in again.'); return; }
     if (r.status === 200) {
       if (first) lead.textContent = 'We sent a 6-digit code to your login email. It works for 10 minutes.';
@@ -503,15 +503,17 @@ function stepForgot(prefill) {
   });
 }
 
-async function done(who) {
+async function done(who, presence) {
   const w = win;
   const after = w && w.onDone;
   let me = who;
   if (!me || !me.initials) {
     const r = await api('me');
     me = r.status === 200 && r.data.who ? r.data.who : { initials: lastEmail.slice(0, 1).toUpperCase(), name: '' };
+    presence = r.status === 200 ? r.data.presence : null;
   }
   await showWho(me);
+  ctx.setStatus?.(presence); // the status switch in the top bar shows it at once
   // "Log in" fades out as the avatar takes its place: the window shrinks into the avatar, and the keyboard lands there
   if (w && w.opener && ctx.slot.contains(w.opener)) w.opener = ctx.slot.querySelector('.who-btn') || w.opener;
   await closeWindow();
@@ -568,7 +570,38 @@ async function profilePage() {
     put(tile('Not available just now', p(dash.data.message || BUSY), h('div', { class: 'acct-actions' }, button('Try again', () => profilePage()))));
     return;
   }
-  put(h('div', { class: 'acct-grid' }, accountTile((dash.data.account || {}).browsers || [])));
+  put(h('div', { class: 'acct-grid' }, dash.data.presence ? statusTile(dash.data.presence, who.role) : null, accountTile((dash.data.account || {}).browsers || [])));
+  ctx.setStatus?.(dash.data.presence); // fills in the big switch below as well as the one in the top bar
+}
+
+/** "My status" (build context D4, PRES-1, PRES-4): the big switch (app.js handles every [data-status] button) and
+ *  whether the website shows it at all. */
+function statusTile(presence, role) {
+  const msg = message();
+  const show = h('input', { type: 'checkbox', class: 'acct-check-box', checked: presence.show !== false });
+  show.addEventListener('change', async () => {
+    const want = show.checked;
+    show.disabled = true;
+    const r = await api('presence', { show: want }, 'PATCH');
+    show.disabled = false;
+    if (r.status === 200 && r.data.presence) {
+      say(msg, '');
+      ctx.setStatus?.(r.data.presence);
+      ctx.toast(want ? 'Your status now shows on the website' : 'Your status is now hidden from the website');
+      return;
+    }
+    show.checked = !want;
+    if (r.status === 401) { ctx.setWho(null); profilePage(); return; }
+    say(msg, r.data.message || BUSY);
+  });
+  const out = role === 'master' ? 'Not in office' : 'Not in the lab';
+  return tile('My status',
+    h('button', { type: 'button', class: 'acct-status', 'data-status': true },
+      h('span', { class: 'status-dot', 'aria-hidden': 'true' }), h('span', { 'data-status-text': true }, 'My status')),
+    p(`Tap to switch. At 7 pm India time it goes back to "${out}" by itself.`, 'acct-small'),
+    h('label', { class: 'acct-check' }, show, h('span', {}, 'Show my status on the website')),
+    p('When this is off, no dot shows anywhere on the website. You still see your own status here and in the top bar.', 'acct-small'),
+    msg);
 }
 
 function accountTile(browsers) {

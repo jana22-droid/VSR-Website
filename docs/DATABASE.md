@@ -93,6 +93,15 @@ The tables behind them (`private.trusted_devices`, `private.second_factor_codes`
 `private.verified_sessions`, `private.sign_in_guard`) are in the `private` schema: no role can reach them through
 the Data API.
 
+### Status dots (Stage 5, docs/STATUS.md)
+
+| What | Who may use it | Does |
+|---|---|---|
+| `set_presence(p_status, p_show)` | the signed-in person, with their own token, through the gatekeeper (`PATCH /api/presence`), only after the email check | switches their own status ("in"/"out") and/or "Show my status on the website"; the database records the time of a switch itself; changing only "show" keeps the time |
+| `public_presence()` | anyone (the gatekeeper asks it as a visitor for `GET /api/public/presence`) | the statuses shown on the website: member file, Master or not, "in"/"out" and since when; nothing else |
+| `me()`, `dashboard()` | as above | also give the person's own status (`presence`: status, since, show) |
+| `private.presence_cut`, `private.presence_now` | the database itself | the last 19:00 India time, and a status as it reads now: "in" switched on before that time counts as "out" since 19:00 (PRES-4, H2-8) |
+
 ## 4. The audit log (DB-4)
 
 * New entries go in only through `private.audit()`, which only the server functions may call. Someone signed in
@@ -166,9 +175,9 @@ They have no password, so nobody can sign in with them; they exist so the tests 
 
 | Check | What it proves | Command |
 |---|---|---|
-| pgTAP tests (11 files, 310 checks) | for a visitor, a member without the email check, a PhD, the Submaster, the Master and an ended login: every table and function allows exactly what section 3 says and refuses everything else; the role rules; the audit log; the 19:00 switch-off; signing in (limits, codes, the 3-day trust, the 6th sign-in, a password change ending the trust) | `npm run test:db` |
+| pgTAP tests (11 files, 332 checks) | for a visitor, a member without the email check, a PhD, the Submaster, the Master and an ended login: every table and function allows exactly what section 3 says and refuses everything else; the role rules; the audit log; the 19:00 switch-off and the status switch (Stage 5); signing in (limits, codes, the 3-day trust, the 6th sign-in, a password change ending the trust) | `npm run test:db` |
 | Security and Performance Advisors (DB-7) | Supabase's own review finds no warning (a few notes remain, 3 on 5 December 2026: indexes that an empty database has not used yet) | same |
-| Data API check (`scripts/check-db-api.mjs`, 22 checks) | from the outside, with the public key: no table answers, the `private` schema is not exposed, GraphQL is off, the public functions give out only the four allowed fields, and a request without the key gets no more than a visitor | same |
+| Data API check (`scripts/check-db-api.mjs`, 23 checks) | from the outside, with the public key: no table answers, nobody can use the status switch without signing in, the `private` schema is not exposed, GraphQL is off, the public functions give out only the four allowed fields, and a request without the key gets no more than a visitor | same |
 
 All three run on every pull request and branch push, in the **Database tests** job of `.github/workflows/ci.yml`.
 
