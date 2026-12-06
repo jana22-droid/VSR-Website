@@ -173,6 +173,9 @@ jobs:
 
   deploy:
     needs: build
+    # publish whenever the build succeeded: on pushes and at the nightly rebuild the publication check is skipped on
+    # purpose, and without this line GitHub would skip publishing too (a skipped job earlier in the chain)
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -188,6 +191,9 @@ jobs:
   cloudflare:
     name: Cloudflare test site
     needs: build
+    # publish whenever the build succeeded: on pushes and at the nightly rebuild the publication check is skipped on
+    # purpose, and without this line GitHub would skip publishing too (a skipped job earlier in the chain)
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
