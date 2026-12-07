@@ -123,3 +123,19 @@ export function noticeMail(env: MailSettings, to: string, kind: 'locked' | 'many
   }[kind];
   return { to, subject: texts.subject, text: [...texts.lines, `${lab} website`].join('\n\n') };
 }
+
+/** A change made on the website did not reach GitHub (C11: "a publish that failed"). */
+export function publishFailedMail(env: MailSettings, to: string, summary: string): Mail {
+  const lab = env.LAB_NAME || 'VSR Lab';
+  const pi = env.LAB_PI_NAME || 'Dr. Siva';
+  return {
+    to,
+    subject: `${lab}: a change on the website was not published`,
+    text: [
+      `This change could not be published: ${summary}.`,
+      'Nothing on the website changed. Open the website, make the change again and press "Publish changes". Your Profile page shows it under "Recent changes".',
+      `If it fails again, please tell ${pi} or the website's owner.`,
+      `${lab} website`,
+    ].join('\n\n'),
+  };
+}

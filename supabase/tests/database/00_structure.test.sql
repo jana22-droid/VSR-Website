@@ -15,8 +15,8 @@ select set_eq(
   $$select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'private' and c.relkind in ('r', 'p', 'v', 'm', 'f')$$,
   array['trusted_devices', 'verified_sessions', 'second_factor_codes', 'sign_in_events', 'settings', 'audit_log',
-        'sign_in_guard'],
-  'private holds exactly the security tables of D11 (and the sign-in pause of Stage 4)');
+        'sign_in_guard', 'photo_uploads'],
+  'private holds exactly the security tables of D11 (and the sign-in pause of Stage 4, the photo count of Stage 6)');
 
 select is_empty(
   $$select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -108,7 +108,7 @@ select set_eq(
     where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')$$,
   array['public.public_presence()', 'public.open_form(p_kind text)', 'public.badges()',
         'public.me()', 'public.dashboard(p_device text)', 'public.forget_browser(p_id bigint)',
-        'public.set_presence(p_status text, p_show boolean)',
+        'public.set_presence(p_status text, p_show boolean)', 'public.recent_changes(p_before timestamp with time zone)',
         'private.session_ok()', 'private.my_role()', 'private.is_master()', 'private.is_admin()'],
   'signed-in users can run exactly these functions (not private.audit, no srv_ function)');
 
@@ -120,8 +120,10 @@ select set_eq(
   -- (public.badges: the secret key's role reaches everything anyway; the daily job may count with it later)
   array['private.audit', 'public.badges', 'public.srv_attempt_begin', 'public.srv_attempt_failed', 'public.srv_attempt_done',
         'public.srv_attempt_refused', 'public.srv_after_password', 'public.srv_code_store', 'public.srv_code_take', 'public.srv_code_accept',
-        'public.srv_sign_out_everywhere'],
-  'the server functions'' role can run exactly the audit, the red-dot counts and the sign-in functions (beyond what visitors can)');
+        'public.srv_sign_out_everywhere',
+        'public.srv_publisher', 'public.srv_publish_start', 'public.srv_publish_done', 'public.srv_publish_job',
+        'public.srv_publish_live', 'public.srv_photo_upload'],
+  'the server functions'' role can run exactly the audit, the red-dot counts, the sign-in and the publish functions (beyond what visitors can)');
 
 select is_empty(
   $$select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -139,7 +141,10 @@ select set_eq(
         'public.set_presence',
         'public.srv_attempt_begin', 'public.srv_attempt_failed', 'public.srv_attempt_done', 'public.srv_attempt_refused',
         'public.srv_after_password',
-        'public.srv_code_store', 'public.srv_code_take', 'public.srv_code_accept', 'public.srv_sign_out_everywhere'],
+        'public.srv_code_store', 'public.srv_code_take', 'public.srv_code_accept', 'public.srv_sign_out_everywhere',
+        'private.verified', 'private.recent_changes', 'private.publish_alert', 'public.recent_changes',
+        'public.srv_publisher', 'public.srv_publish_start', 'public.srv_publish_done', 'public.srv_publish_job',
+        'public.srv_publish_live', 'public.srv_photo_upload'],
   'exactly these functions run with the owner''s rights (security definer)');
 
 select is_empty(

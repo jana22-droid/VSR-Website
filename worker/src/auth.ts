@@ -8,6 +8,7 @@ import { BadToken, type Claims } from '../../supabase/functions/_shared/jwt.ts';
 import { passwordProblem } from '../../src/js/account-passwords.js';
 import { browserLabel, placeOf } from './browser.ts';
 import { json } from './http.ts';
+import { buildCommitOf, PUBLISH_JOB, publishRoutes } from './publish.ts';
 import {
   clearSessionCookie, cookiesOf, deviceCookie, deviceHash, deviceOf, expired, SESSION_COOKIE, type Session,
   sessionCookie, STEP_UP, touch, unseal, validSessionKey,
@@ -28,6 +29,7 @@ export interface AuthEnv {
   MAINTENANCE_MESSAGE?: string;
   AUTH_LIMIT?: RateLimit; // sign-in, code, password and reset requests per network address
   API_LIMIT?: RateLimit; // everything else per network address
+  ASSETS?: { fetch(request: Request): Promise<Response> }; // the website's files (the build's commit, publish.ts)
 }
 
 export interface AuthDeps {
@@ -121,8 +123,13 @@ function who(me: Json): Json {
   const until = typeof me.until === 'string' ? me.until : '';
   return {
     who: { name: me.name ?? '', initials: me.initials ?? '', role: me.role ?? '', member: me.member ?? null },
-    until, untilText: until ? trustedUntilText(until) : '', presence: presenceOf(me.presence),
+    until, untilText: until ? trustedUntilText(until) : '', presence: presenceOf(me.presence), alerts: alertsOf(me.alerts),
   };
+}
+
+/** Things the person must look at (NOTE-4): a failed publish. */
+function alertsOf(a: unknown): Json {
+  return { publishFailed: !!a && typeof a === 'object' && (a as Json).publish_failed === true };
 }
 
 /** What happened to "send a code", in the page's terms ("problem" after a sign-in, "reason" after "send"). */
@@ -554,8 +561,24 @@ async function dashboard(ctx: Ctx): Promise<Response> {
   const account = (r.data.account ?? {}) as Json;
   const browsers = Array.isArray(account.browsers) ? account.browsers as Json[] : [];
   for (const x of browsers) x.untilText = typeof x.until === 'string' ? trustedUntilText(x.until) : '';
-  return reply(ctx, { ...r.data, presence: presenceOf(r.data.presence), account: { ...account, browsers } });
+  return reply(ctx, {
+    ...r.data, presence: presenceOf(r.data.presence), alerts: alertsOf(r.data.alerts), account: { ...account, browsers },
+  });
 }
+
+// Editing and publishing (publish.ts): the routes get the session, the answers and the build's commit from here.
+const publishing = publishRoutes<Ctx>({
+  async token(ctx) {
+    const cur = await current(ctx);
+    return cur.kind === 'ok' ? cur.s.at : null;
+  },
+  fn: (ctx, name, b, token) => ctx.sb.fn(name, b, token),
+  rpc: (ctx, name, args, token) => ctx.sb.rpc(name, args, token),
+  reply, fail, signedOut,
+  unavailable: (why) => new Unavailable(why),
+  request: (ctx) => ctx.request,
+  buildCommit: (ctx) => buildCommitOf(ctx.env.ASSETS, new URL(ctx.request.url).origin),
+});
 
 // ---- the list (D12) and the doors every request passes -------------------------------------------------------------
 
@@ -574,7 +597,13 @@ export const ROUTES: Record<string, { method: 'GET' | 'POST' | 'PATCH'; limit: L
   '/api/me': { method: 'GET', limit: 'api', run: meEndpoint },
   '/api/dashboard': { method: 'GET', limit: 'api', run: dashboard },
   '/api/presence': { method: 'PATCH', limit: 'api', run: presence },
+  '/api/publish/read': { method: 'POST', limit: 'api', run: publishing.read },
+  '/api/publish/photo': { method: 'POST', limit: 'api', run: publishing.photo },
+  '/api/publish': { method: 'POST', limit: 'api', run: publishing.publish },
+  '/api/changes': { method: 'GET', limit: 'api', run: publishing.changes },
 };
+/** GET /api/publish/<job id>: the one address with a part that changes. */
+const PUBLISH_STATUS = { method: 'GET', limit: 'api', run: publishing.status } as const;
 
 /**
  * Forged requests (SES-2): every request must come from the site's own pages. The browser itself sets Origin and
@@ -592,7 +621,8 @@ export function fromOwnPage(request: Request, url: URL): boolean {
 /** Answers one /api/ request from the list, or null when the address is not on it. */
 export async function handleAuth(request: Request, env: AuthEnv, deps: AuthDeps = {}): Promise<Response | null> {
   const url = new URL(request.url);
-  const route = Object.hasOwn(ROUTES, url.pathname) ? ROUTES[url.pathname] : undefined;
+  const route = Object.hasOwn(ROUTES, url.pathname) ? ROUTES[url.pathname]
+    : PUBLISH_JOB.test(url.pathname) ? PUBLISH_STATUS : undefined;
   if (!route) return null;
   const now = deps.now ? deps.now() : Date.now();
   const log = deps.log ?? ((line: string) => console.log(line));

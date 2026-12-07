@@ -45,7 +45,7 @@ export function missingSettings(env: ServerEnv): string[] {
 
 const bytea = (bytes: Uint8Array) => `\\x${toHex(bytes)}`;
 
-function context(env: ServerEnv, deps: Deps) {
+export function context(env: ServerEnv, deps: Deps) {
   const fetchFn = deps.fetch ?? fetch;
   const log = deps.log ?? ((line: string) => console.log(line));
   const keys: Jwk[] = usableKeys(env.JWKS);
@@ -78,9 +78,9 @@ function context(env: ServerEnv, deps: Deps) {
   return { fetchFn, log, send, rpc, user, pepper, codeHmac };
 }
 
-/** Wraps an action table into a request handler: method, settings, gateway secret, body, errors. */
-function serve(env: ServerEnv, deps: Deps, name: string,
-               actions: Record<string, (body: Json, request: Request, rid: string) => Promise<Response>>) {
+/** Wraps an action table into a request handler: method, settings, gateway secret, body (at most maxBytes), errors. */
+export function serve(env: ServerEnv, deps: Deps, name: string,
+               actions: Record<string, (body: Json, request: Request, rid: string) => Promise<Response>>, maxBytes = 8192) {
   const log = deps.log ?? ((line: string) => console.log(line));
   const missing = missingSettings(env);
   return async (request: Request): Promise<Response> => {
@@ -96,7 +96,7 @@ function serve(env: ServerEnv, deps: Deps, name: string,
     }
     let action = '';
     try {
-      const body = (await readJson(request)) as Json;
+      const body = (await readJson(request, maxBytes)) as Json;
       action = typeof body?.action === 'string' ? body.action : '';
       const run = Object.hasOwn(actions, action) ? actions[action] : undefined;
       if (!run) throw new BadInput('unknown action');
