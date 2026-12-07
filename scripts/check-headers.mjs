@@ -19,10 +19,12 @@
 // checks the connection the way SSL Labs grades it: TLS 1.3 and 1.2 offered, TLS 1.1 and 1.0 refused (a server that
 // accepts them is capped at grade B). On workers.dev Cloudflare still accepts the old two and no account can change
 // that, so there they are printed as a note instead of a failure; on any other address they must be refused.
-// Addresses on workers.dev (the test site and previews) must carry "X-Robots-Tag: noindex"; any other address
-// must not (it would hide the real site from search engines).
+// Until the launch (the repository variable SITE_LIVE is not "on"; the check reads it from SITE_LIVE, as the build
+// does) every address must carry "X-Robots-Tag: noindex", the lab's domain too. After it, addresses on workers.dev
+// (the test site and previews) still must; any other address must not (it would hide the real site from search
+// engines).
 import fs from 'node:fs';
-import { headersOfRule, inlineHashes, securityHeaders, TRUSTED_TYPES_POLICY, TURNSTILE, YEAR } from './lib/headers.mjs';
+import { headersOfRule, inlineHashes, liveSetting, securityHeaders, TRUSTED_TYPES_POLICY, TURNSTILE, YEAR } from './lib/headers.mjs';
 import { tlsVersion, TLS_NAMES } from './lib/tls.mjs';
 
 const base = process.argv.slice(2).find((a) => /^https?:\/\//.test(a));
@@ -37,6 +39,14 @@ if (!Number.isFinite(WAIT) || WAIT < 0) {
   process.exit(2);
 }
 const testSite = new URL(base).hostname.endsWith('.workers.dev');
+let live;
+try {
+  live = liveSetting(process.env.SITE_LIVE);
+} catch (e) {
+  console.error(e.message);
+  process.exit(2);
+}
+const hidden = testSite || !live; // must this address tell search engines to stay away?
 const edge = base.startsWith('https://');
 const ROUTES = ['', 'research/', 'funding/', 'people/', 'pi/', 'alumni/', 'publications/', 'collaborators/', 'gallery/', 'news/', 'contact/'];
 const SECURITY = securityHeaders('');
@@ -95,7 +105,8 @@ const same = (a, b) => (a ?? '').replace(/\s+/g, ' ').trim() === (b ?? '').repla
  */
 async function settle(seconds) {
   const built = builtHeaders();
-  const { 'Content-Security-Policy': _pagePolicy, ...gatekeeper } = built || {}; // /api/ has its own policy
+  // /api/ has its own policy, and no "noindex" (the gatekeeper's answers are not pages)
+  const { 'Content-Security-Policy': _pagePolicy, 'X-Robots-Tag': _robots, ...gatekeeper } = built || {};
   const wanted = built
     ? [...ROUTES.map((r) => [r, 200, built]), ['no-such-page/', 404, built], ['api/anything', 404, gatekeeper]]
     : ROUTES.map((r) => [r, 200, {}]);
@@ -148,7 +159,10 @@ function securityOf(label, res) {
   check(csp && !missing.length && !loose && turnstileOk && !h(res, 'Content-Security-Policy-Report-Only'),
     `${label}: the policy is switched on and strict (only the site itself${signInSite ? ', plus the bot check from challenges.cloudflare.com' : ''}; no other outside addresses, no eval)${missing.length ? ` (missing: ${missing.join(', ')})` : ''}${loose ? ' (allows something loose)' : ''}${turnstileOk ? '' : ' (the bot check is not where it should be)'}`);
   const robots = h(res, 'X-Robots-Tag');
-  check(testSite ? robots === 'noindex' : !robots, `${label}: ${testSite ? 'kept out of search engines (X-Robots-Tag: noindex)' : 'visible to search engines (no X-Robots-Tag)'}`);
+  const why = testSite ? 'a workers.dev address' : 'not launched yet: SITE_LIVE is not on';
+  const robotsOk = hidden ? robots === 'noindex' : !robots;
+  check(robotsOk,
+    `${label}: ${hidden ? `kept out of search engines (X-Robots-Tag: noindex; ${why})` : 'visible to search engines (no X-Robots-Tag; SITE_LIVE is on)'}${robotsOk ? '' : ` (sent: ${robots ? `X-Robots-Tag: ${robots}` : 'no X-Robots-Tag'})`}`);
 }
 
 /** A page: 200, HTML, checked with the server each time, security headers, and a policy that allows its inline code. */
@@ -182,7 +196,8 @@ try {
   const first = await get('');
   if (first.res.status !== 200) throw new Error(`the home page did not open at ${base} (status ${first.res.status}): is the site running at this address?`);
   signInSite = /\sdata-login[\s>]/.test(first.text);
-  console.log(signInSite ? 'This copy is built with signing in ("Log in" button).\n' : 'This copy is built without signing in.\n');
+  console.log(signInSite ? 'This copy is built with signing in ("Log in" button).' : 'This copy is built without signing in.');
+  console.log(hidden ? `This address must keep search engines away (${testSite ? 'a workers.dev address' : 'SITE_LIVE is not on'}).\n` : 'This address must be open to search engines (SITE_LIVE is on).\n');
 
   // every page, and the files the home page uses
   const home = await page('');

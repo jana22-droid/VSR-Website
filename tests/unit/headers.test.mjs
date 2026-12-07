@@ -2,7 +2,7 @@
 // for Cloudflare. The live check of a running copy is scripts/check-headers.mjs. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cspHash, inlineHashes, contentSecurityPolicy, securityHeaders, headersFile, headersOfRule, PERMISSIONS, IMMUTABLE, YEAR, MAX_LINE } from '../../scripts/lib/headers.mjs';
+import { cspHash, inlineHashes, contentSecurityPolicy, securityHeaders, headersFile, headersOfRule, liveSetting, PERMISSIONS, IMMUTABLE, YEAR, MAX_LINE } from '../../scripts/lib/headers.mjs';
 
 test('cspHash gives the SHA-256 form browsers expect', () => {
   // the well-known hash of empty text, and of a short script (checked against Chrome's own report)
@@ -100,9 +100,20 @@ const rulesOf = (text) => {
   return rules;
 };
 
-test('the _headers file: security headers everywhere, a year only for fingerprinted files, noindex only on workers.dev', () => {
+test('the _headers file before the launch: security headers and noindex on every address, a year only for fingerprinted files', () => {
   const csp = contentSecurityPolicy({ scripts: [cspHash('a()')] });
-  const rules = rulesOf(headersFile(csp));
+  for (const rules of [rulesOf(headersFile(csp)), rulesOf(headersFile(csp, { live: false }))]) {
+    // no separate workers.dev rule: the first rule covers it, and a second one would send "noindex, noindex"
+    assert.deepEqual(Object.keys(rules), ['/*', ...IMMUTABLE, '/profile/*', '/account/*']);
+    assert.deepEqual(rules['/*'], { ...securityHeaders(csp), 'X-Robots-Tag': 'noindex' });
+    for (const p of IMMUTABLE) assert.deepEqual(rules[p], { 'Cache-Control': YEAR });
+    for (const p of ['/profile/*', '/account/*']) assert.deepEqual(rules[p], { '!Referrer-Policy': true, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
+  }
+});
+
+test('the _headers file after the launch: security headers everywhere, a year only for fingerprinted files, noindex only on workers.dev', () => {
+  const csp = contentSecurityPolicy({ scripts: [cspHash('a()')] });
+  const rules = rulesOf(headersFile(csp, { live: true }));
   assert.deepEqual(Object.keys(rules), ['/*', ...IMMUTABLE, '/profile/*', '/account/*', 'https://:worker.:account.workers.dev/*']);
   assert.deepEqual(rules['/*'], securityHeaders(csp));
   // pages keep Cloudflare's default (checked every time): the catch-all rule must not set a cache time
@@ -114,10 +125,17 @@ test('the _headers file: security headers everywhere, a year only for fingerprin
   for (const p of Object.keys(rules)) assert.ok((p.match(/\*/g) || []).length <= 1, p);
 });
 
+test('the launch switch (SITE_LIVE): only "on" opens the site to search engines; a typo stops the build', () => {
+  for (const v of [undefined, null, '', '  ', 'off', 'OFF', ' Off ']) assert.equal(liveSetting(v), false, String(v));
+  for (const v of ['on', 'ON', ' On ']) assert.equal(liveSetting(v), true, v);
+  for (const v of ['yes', 'true', '1', 'onn', 'live', 'of']) assert.throws(() => liveSetting(v), /SITE_LIVE must be "on" or "off"/, v);
+});
+
 test('headersOfRule reads back exactly what headersFile wrote (the header check waits for these)', () => {
   const csp = contentSecurityPolicy({ scripts: [cspHash('a()')], styles: [cspHash('b{}')] });
+  assert.deepEqual(headersOfRule(headersFile(csp, { live: true })), securityHeaders(csp));
+  assert.deepEqual(headersOfRule(headersFile(csp, { live: false })), { ...securityHeaders(csp), 'X-Robots-Tag': 'noindex' });
   const text = headersFile(csp);
-  assert.deepEqual(headersOfRule(text), securityHeaders(csp));
   assert.deepEqual(headersOfRule(text, '/profile/*'), { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
   assert.deepEqual(headersOfRule(text, '/account/*'), { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' });
   assert.deepEqual(headersOfRule(text, '/js/*'), { 'Cache-Control': YEAR });

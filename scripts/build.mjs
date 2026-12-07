@@ -20,7 +20,7 @@ import { initImages, processImage, IMAGE_EXT, makeIcons } from './lib/images.mjs
 import { ACCOUNT_PAGES, ROUTES, accountPage, layout, pages, plain } from './lib/render.mjs';
 import { APP_ICON_SVG } from './lib/icons.mjs';
 import { diagram } from './lib/diagrams.mjs';
-import { inlineHashes, contentSecurityPolicy, headersFile } from './lib/headers.mjs';
+import { inlineHashes, contentSecurityPolicy, headersFile, liveSetting } from './lib/headers.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, '_site');
@@ -165,6 +165,10 @@ async function main() {
   console.log(`  built from commit ${commit}`);
   const signIn = signInSetting();
   if (signIn) console.log('  signing in: ON (Log in button, Profile page, password pages; only for the copy with the gatekeeper)');
+  const live = liveSetting(process.env.SITE_LIVE); // checked before anything is built, like SIGN_IN
+  console.log(live
+    ? '  search engines: welcome on the lab\'s domain (SITE_LIVE=on); the workers.dev addresses stay hidden'
+    : '  search engines: kept away from every Cloudflare address until the launch (SITE_LIVE is not on)');
   fs.rmSync(SITE, { recursive: true, force: true });
   fs.mkdirSync(SITE, { recursive: true });
   const img = (abs, group, preset, name, extra = {}) => abs ? processImage(abs, { site: SITE, cache: CACHE, group, preset, name, ...extra }) : null;
@@ -652,7 +656,7 @@ async function main() {
   // scripts and styles of every page, page part and the "not found" page, found by reading the finished files
   const htmlFiles = walk(SITE).filter((f) => f.endsWith('.html'));
   const inline = inlineHashes(htmlFiles.map((f) => fs.readFileSync(f, 'utf8')));
-  fs.writeFileSync(path.join(SITE, '_headers'), headersFile(contentSecurityPolicy({ ...inline, turnstile: !!signIn })));
+  fs.writeFileSync(path.join(SITE, '_headers'), headersFile(contentSecurityPolicy({ ...inline, turnstile: !!signIn }), { live }));
 
   // ---- report ---------------------------------------------------------------------------------------------
   const size = walk(SITE).reduce((a, f) => a + fs.statSync(f).size, 0);

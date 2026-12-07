@@ -121,8 +121,8 @@ a chat**; type each one only where these steps say.
 |---|---|---|---|
 | A | A Supabase test project `vsr-test` in Mumbai (India), with two-step sign-in on the account | a free Supabase account | any time |
 | B | A Turnstile widget in Cloudflare (the bot check) for the test site's address | the Cloudflare account (exists) | any time |
-| C | The lab's domain, added to Cloudflare | a decision with Dr. Siva (G2-2), and payment | before email can go to members |
-| D | A Resend account (email), with `mail.<domain>` verified | the domain (C) | after C |
+| C | The lab's domain, added to Cloudflare | a decision with Dr. Siva (G2-2), and payment | **done** (December 2026); connecting it to the website: docs/CLOUDFLARE.md, section 8 |
+| D | A Resend account (email), with `mail.<domain>` verified | the domain (C) | **done** (December 2026): verified, TLS Enforced (docs/SECURITY.md, section 8) |
 | E | Publish the database and the server functions to `vsr-test`, then type the secrets and settings | A to D | together with Claude Code |
 
 Step E is done together, because it needs the values from A to D in the right places (the menu names below are
@@ -135,7 +135,9 @@ Cloudflare's and Supabase's today; if one differs a little, take the nearest mat
   least 32 random characters), `RESEND_API_KEY`, `MAIL_FROM` (for example `VSR Lab <no-reply@mail.<domain>>`).
   Supabase gives the functions their own address and keys by itself.
 * **Supabase → Authentication**, the same as `supabase/config.toml`: sign-ups off; passwords of 12 characters or
-  more with letters and digits; email links valid 1 hour (3600 seconds); site address = the site; the two email
+  more with letters and digits; email links valid 1 hour (3600 seconds); **Site URL** = `https://` and the lab's domain, without www and without a `/` at the
+  end (every link in the emails is built from it, so they point only to the lab's domain: build context C10), and
+  **Redirect URLs** left empty; the two email
   templates (subjects in `config.toml`, text in `supabase/templates/`); the bot check (Turnstile, with the widget's
   secret key); email through Resend (SMTP).
 * **Supabase → Authentication → Rate Limits**: Supabase counts sign-in attempts per network address, and every

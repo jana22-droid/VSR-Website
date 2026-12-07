@@ -124,20 +124,37 @@ export const IMMUTABLE = ['/img/*', '/js/*', '/css/*', '/fonts/*.woff2'];
 export const YEAR = 'public, max-age=31536000, immutable';
 
 /**
+ * Whether the site has launched (build context E1 and G2, step 9): the repository variable SITE_LIVE = on. Until then
+ * every address of the Cloudflare copy, the lab's domain included, tells search engines to stay away (GitHub Pages
+ * stays the site people find). After it, only the test address on workers.dev and the previews do. Empty or "off"
+ * means not launched; anything else stops the build and the header check, so a typo can neither let the test copy
+ * into search results nor hide the real site.
+ */
+export function liveSetting(value) {
+  const v = String(value ?? '').trim().toLowerCase();
+  if (v === '' || v === 'off') return false;
+  if (v === 'on') return true;
+  throw new Error(`SITE_LIVE must be "on" or "off", not "${value}" (docs/CLOUDFLARE.md, section 8)`);
+}
+
+/**
  * The text of _site/_headers. Pages and everything else keep Cloudflare's default
  * "public, max-age=0, must-revalidate": the browser checks with the server each time (a tiny "not changed"
- * answer when nothing changed), so an update shows at once.
+ * answer when nothing changed), so an update shows at once. `live` is liveSetting(): before the launch every address
+ * gets "X-Robots-Tag: noindex"; after it, only workers.dev.
  */
-export function headersFile(csp) {
+export function headersFile(csp, { live = false } = {}) {
   const block = (path, headers, unset = []) => [path, ...unset.map((h) => `  ! ${h}`), ...Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`)].join('\n');
   const rules = [
-    block('/*', securityHeaders(csp)),
+    // before the launch, "noindex" on every address of this copy (the test address, the previews and the lab's domain)
+    block('/*', live ? securityHeaders(csp) : { ...securityHeaders(csp), 'X-Robots-Tag': 'noindex' }),
     ...IMMUTABLE.map((p) => block(p, { 'Cache-Control': YEAR })),
     // signed-in pages (the Profile page, the two password pages): never stored, kept out of search engines, and no
     // address passed on to other sites
     ...['/profile/*', '/account/*'].map((p) => block(p, { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' }, ['Referrer-Policy'])),
-    // the test site and pull-request previews on workers.dev stay out of search engines; the real address does not match
-    block('https://:worker.:account.workers.dev/*', { 'X-Robots-Tag': 'noindex' }),
+    // after the launch, the test site and pull-request previews on workers.dev still stay out of search engines; the
+    // lab's domain does not match. (Before it, the first rule covers them already: a second rule would send it twice.)
+    ...(live ? [block('https://:worker.:account.workers.dev/*', { 'X-Robots-Tag': 'noindex' })] : []),
   ];
   const text = [
     '# Made by scripts/build.mjs (scripts/lib/headers.mjs) on every build: do not edit by hand.',

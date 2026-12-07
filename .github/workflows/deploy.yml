@@ -125,6 +125,7 @@ jobs:
         run: npm run build
         env:
           SIGN_IN: 'off'   # GitHub Pages has no gatekeeper, so it never gets a "Log in" button
+          SITE_LIVE: ${{ vars.SITE_LIVE }}   # on only from the launch: until then search engines stay away (docs/CLOUDFLARE.md, section 8)
 
       # the Cloudflare job publishes exactly these files, with Cloudflare's header rules (_headers); with signing in
       # switched on (repository variable SIGN_IN = on), the Cloudflare copy is built separately below
@@ -156,6 +157,7 @@ jobs:
         env:
           SIGN_IN: 'on'
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}   # public: every visitor's browser sees it
+          SITE_LIVE: ${{ vars.SITE_LIVE }}   # on only from the launch: until then search engines stay away (docs/CLOUDFLARE.md, section 8)
         run: npm run build
 
       - name: Keep the Cloudflare copy (with signing in)
@@ -261,7 +263,23 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         env:
           URL: ${{ steps.publish.outputs.deployment-url }}
+          SITE_LIVE: ${{ vars.SITE_LIVE }}
         run: |
           case "$URL" in https://*) ;; *) echo "::error::Cloudflare gave no address for the test site"; exit 1 ;; esac
           URL="${URL%/}/"
           node scripts/check-headers.mjs "$URL" --wait 300   # first waits until every server sends this build (up to 5 minutes)
+
+      # The lab's domain (docs/CLOUDFLARE.md, section 8): once the repository variable SITE_ADDRESS names it (for
+      # example example.org, without www), the same header check runs there, plus the moves from www and from http://
+      # that Cloudflare makes before the site answers. Runs even if the check above failed, so both lists are there.
+      - name: Check the lab's domain
+        if: ${{ !cancelled() && steps.ready.outputs.ok == 'true' && steps.publish.outcome == 'success' }}
+        env:
+          SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
+          SITE_LIVE: ${{ vars.SITE_LIVE }}
+        run: |
+          if [ -z "$SITE_ADDRESS" ]; then
+            echo "::notice title=The lab's domain is not checked yet::Add the repository variable SITE_ADDRESS (the domain, without www) once the domain is connected (docs/CLOUDFLARE.md, section 8)."
+            exit 0
+          fi
+          node scripts/check-domain.mjs "$SITE_ADDRESS" --wait 120

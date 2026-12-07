@@ -50,12 +50,14 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Content Security Policy: everything is blocked except the site's own scripts, styles, pictures and fonts, plus exactly the inline scripts and styles the build found (by their SHA-256 hash); no outside addresses, no `eval`, no plugins, no framing, forms only to the site itself (section 7); anything it blocks is reported to `/api/csp-report` (logged as the rule, the blocked site and the page, never a person's details) | same | Cloudflare, **switched on** since 4 December 2026 (report only before); report address from Stage 4 |
 | Trusted Types: only the site's own code may turn text into page content, which stops DOM-based cross-site scripting (Chrome, Edge and browsers built on them; others ignore it) | the policy, and `src/js/app.js` | Cloudflare, since 4 December 2026 |
 | Pages are checked with the server on every visit; files whose names carry a fingerprint (`app.8db7c0bb.js`) are kept for a year; signed-in pages (`/profile/`, later stages) are never stored | same | Cloudflare, since Stage 1 |
-| The test site and pull-request previews are kept out of search engines (`X-Robots-Tag: noindex`); the real address will not be | same | Cloudflare, since Stage 1 |
+| Kept out of search engines (`X-Robots-Tag: noindex`): until the launch, every Cloudflare address, the lab's domain included; after it (`SITE_LIVE` = `on`), only the test site and the previews on workers.dev. A wrongly written `SITE_LIVE` stops the build | same | Cloudflare: workers.dev since Stage 1, every address since 7 December 2026 |
 | The gatekeeper (Worker) runs only for `/api/` addresses; it answers only its fixed list of sign-in addresses, the two status addresses and the policy-report address (everything else "not found"; nothing is passed through to the database), never lets a browser store an answer, and sends the same security headers with a policy that allows nothing | `worker/src/index.ts`, `worker/src/auth.ts`, `worker/src/presence.ts` | Cloudflare, since Stage 1; sign-in addresses from Stage 4 (docs/SIGN-IN.md); status addresses from Stage 5 (docs/STATUS.md) |
 | Status dots: only the signed-in member can switch their own status, and only after the email check; the database records the time of a switch; visitors get only "in/out since" with a 5-letter key per member (no name, email or id), under 2 kB, kept 30 seconds by the gatekeeper and Cloudflare's cache (so a flood of visitors cannot flood the database; the per-address limit counts only database reads); the address takes nothing added to it, so the cache cannot be bypassed; any problem shows no dots | database, `worker/src/presence.ts`, `worker/src/auth.ts` | ready since Stage 5; tested on every pull request (pgTAP, unit tests, Data API check, `tests/sign-in/status.spec.js`, header check) |
 | The offline helper never stores or answers `/api/` addresses from a copy | `src/sw.js` | on since Stage 1 |
 | Pages the offline helper builds while offline keep the security headers of the stored copy | `src/sw.js` | on since 4 December 2026 |
-| The connection: TLS 1.3 with post-quantum key exchange, a trusted certificate, forward secrecy, no known weakness, HSTS (SSL Labs, 4 December 2026) | Cloudflare | on. On workers.dev Cloudflare also still accepts TLS 1.0 and 1.1, which no account can change (SSL Labs grade B); on the lab's domain they are switched off at the launch (A+; docs/CLOUDFLARE.md, section 7), and the header check fails if they are not |
+| The connection: TLS 1.3 with post-quantum key exchange, a trusted certificate, forward secrecy, no known weakness, HSTS (SSL Labs, 4 December 2026) | Cloudflare | on. On workers.dev Cloudflare also still accepts TLS 1.0 and 1.1, which no account can change (SSL Labs grade B); on the lab's domain the owner switched them off in December 2026 (A+; docs/CLOUDFLARE.md, section 7), and the domain check fails if they come back |
+| The lab's domain (section 8): DNSSEC, HTTPS only, TLS 1.2 or newer; the website on the address without www, www and http:// moving there for good; checked after every publish once `SITE_ADDRESS` is set (`scripts/check-domain.mjs`) | Cloudflare dashboard (never `wrangler.jsonc`, so publishing cannot change it) | DNS, DNSSEC and TLS done by the owner, December 2026; the address without www and the www rule: docs/CLOUDFLARE.md, section 8 |
+| Email from `mail.<domain>` only, signed (DKIM) and with DMARC `p=quarantine`; the domain itself may send no email at all (SPF `-all`, DMARC `p=reject`) | Cloudflare DNS, Resend | DNS records in place and verified (December 2026); no email is sent until docs/SIGN-IN.md, step E |
 | The Cloudflare deploy key can only publish Workers (no DNS, no billing, no other settings), lives only in the GitHub `production` environment, and is never shown in logs | GitHub → Settings → Environments | on since 4 December 2026 (expires 4 December 2027, section 5) |
 | Pull requests from other people's copies of the repository (forks) never get the deploy key | `.github/workflows/cloudflare-preview.yml` | on since Stage 1 |
 | The repository is public: anyone can read the code and its whole history (checked 4 December 2026: no keys or passwords in it, and no location or camera data in any photo, past or present) | GitHub → Settings | **public until the owner decides, at the launch** (docs/CLOUDFLARE.md, section 1) |
@@ -84,7 +86,8 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Browser tests (`npm run test:e2e`) | same | a page shows an error, breaks a layout rule, or a locked animation takes the wrong path |
 | `npm audit --omit=dev --audit-level=high` | same, and every Monday | a library used to build the site has a known high or critical problem |
 | gitleaks (whole history) | same, and every Monday | anything that looks like a password, key or token is found in any commit |
-| Header check (`scripts/check-headers.mjs`: 137 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
+| Header check (`scripts/check-headers.mjs`: 137 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or the search-engine setting is wrong ("noindex" missing before the launch or on workers.dev, or present on the domain after the launch) |
+| Domain check (`scripts/check-domain.mjs`: the moves from `http://` and `www`, then the header check on the domain; docs/CLOUDFLARE.md, section 8) | after every publish to the test site, once the repository variable `SITE_ADDRESS` is set | the address without www is not the site, www or `http://` does not move there for good keeping the rest of the address, a move goes elsewhere, or anything the header check finds there (including TLS 1.0 or 1.1 accepted) |
 | Browser tests on the Cloudflare copy | every pull request and branch push | anything above, or anything the security policy would block (Chrome only notes such things quietly, so the tests listen for them) |
 | Database tests (`npm run test:db`: 332 pgTAP checks for every role, the Security and Performance Advisors, 23 Data API checks; docs/DATABASE.md, section 7) | every pull request and branch push, on a database started on the test machine | any role can read or change more (or less) than docs/DATABASE.md says, a role rule or the audit log's lock is broken, the Advisors give a warning, or the Data API exposes a table, the `private` schema or GraphQL |
 | Sign-in tests (`npm run test:sign-in`: a real browser on computer and phone, dark and light, against the local gatekeeper and database, with the real bot check in its test mode; docs/SIGN-IN.md, section 5) | every pull request and branch push | a code is not asked when it should be (new browser, day 4, the 6th sign-in) or is asked when it should not, a cookie, limit or forged-request rule is broken, a page has an accessibility error (axe), the keyboard gets lost, or anything moves when the avatar appears |
@@ -104,7 +107,7 @@ Do each item once. Every new account gets two-step sign-in the moment it is crea
 | GitHub repository | Dependabot alerts; Dependabot security updates; secret scanning and push protection (already on) | Stage 0 | |
 | Cloudflare | Two-step sign-in; deploy token limited to Workers scripts, saved as a GitHub Actions secret in the `production` environment | Stage 1 | |
 | Supabase (`vsr-test`, then production) | Two-step sign-in (MFA); network restrictions | when the online project is made (Stage 3 needed no account) | |
-| Domain registrar | Two-step sign-in; DNSSEC | Stage 4 | |
+| Domain registrar | Two-step sign-in; DNSSEC | Stage 4 | done (December 2026): the domain is at Cloudflare Registrar, so Cloudflare's two-step sign-in covers it; DNSSEC Active |
 | Resend (email) | Two-step sign-in | Stage 4 | |
 | The owners' email accounts | Two-step sign-in (a sign-in code is only as safe as the inbox) | Stage 4 | |
 
@@ -248,3 +251,29 @@ through the policy.
 The hashes change whenever an inline script or style changes; the build recomputes them, and the header check and
 the browser tests fail if one is missing. Never add `'unsafe-inline'` or `'unsafe-eval'` to `script-src`, and never
 create a second Trusted Types policy.
+
+## 8. The lab's domain and its email: the settings on record
+
+Set by the owner in Cloudflare and Resend in December 2026 (docs/CLOUDFLARE.md, sections 7 and 8). The rows marked
+★ are checked after every publish once the repository variable `SITE_ADDRESS` is set; the others are looked at by
+hand when something changes, and again at the launch. The domain name itself is not written in the repository: it
+lives in Cloudflare and in `SITE_ADDRESS`.
+
+| What | Setting | Why |
+|---|---|---|
+| Registration | Cloudflare Registrar, in the owner's Cloudflare account (two-step sign-in), auto-renew on | build context C9. At the launch it moves to Dr. Siva's account (G2, step 2): DNSSEC is switched off first, and the domain is then locked for 30 days |
+| DNSSEC | **Active** (the domain → DNS → Settings) | nobody can fake the domain's DNS answers |
+| Always Use HTTPS ★ | On | `http://` moves to `https://` |
+| Minimum TLS version ★ | TLS 1.2; TLS 1.3 on ★ | SSL Labs A+; old, weak lock types refused (docs/CLOUDFLARE.md, section 7) |
+| Automatic HTTPS Rewrites | On | a stray `http://` link to the site's own files is loaded over HTTPS |
+| Certificate Transparency Monitoring | On | Cloudflare emails the owner if anyone gets a certificate for the domain |
+| Cloudflare's own HSTS setting | Off | the site sends its own (section 7); two settings could disagree |
+| Advanced Certificate Manager | not bought | the free certificates cover the address without www and www |
+| The address without www ★ | a custom domain of the Worker `vsr-lab` | the website (build context E1) |
+| www ★ | a custom domain of `vsr-lab`, and the redirect rule "Redirect from WWW to Root" (301, keeps the rest of the address) | one address for search engines and for HSTS preload |
+| Search engines ★ | `X-Robots-Tag: noindex` on every address until `SITE_LIVE` = `on` | GitHub Pages stays the site people find until the launch |
+| Free firewall rules | Cloudflare Free Managed Ruleset, on (Cloudflare's default) | build context C9 |
+| Email: `mail.<domain>` | Resend, region Tokyo; the three records Resend's "auto configure" added (a TXT key for DKIM signatures, two CNAMEs); TLS **Enforced**; no open or click tracking | build context C10. Tracking would rewrite the links in emails, and sign-in links must point only to the lab's domain |
+| DMARC for `mail.<domain>` | `_dmarc.mail`: `v=DMARC1; p=quarantine` | C10: **move it to `p=reject` two weeks after emails start going out without problems** (after docs/SIGN-IN.md, step E) |
+| The domain itself sends no email | the domain: `v=spf1 -all`; `_dmarc`: `v=DMARC1; p=reject` | nobody can send email that claims to come from the lab's main address |
+| Receiving email | none (no MX record) | the site only sends; the PI's own address receives replies |

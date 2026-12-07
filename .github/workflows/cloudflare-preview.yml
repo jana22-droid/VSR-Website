@@ -82,6 +82,7 @@ jobs:
           # the same as the test site: signing in only once it is switched on (docs/SIGN-IN.md)
           SIGN_IN: ${{ vars.SIGN_IN == 'on' && 'on' || 'off' }}
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          SITE_LIVE: ${{ vars.SITE_LIVE }}   # on only from the launch: until then search engines stay away (docs/CLOUDFLARE.md, section 8)
         run: npm run build
 
       # A preview is a new version of an existing Worker, so first ask Cloudflare (read only) whether the test site's
@@ -146,6 +147,7 @@ jobs:
         if: steps.url.outputs.url
         env:
           URL: ${{ steps.url.outputs.url }}
+          SITE_LIVE: ${{ vars.SITE_LIVE }}
         run: |
           node scripts/check-headers.mjs "$URL" --wait 300   # first waits until every server sends this build (up to 5 minutes)
 
