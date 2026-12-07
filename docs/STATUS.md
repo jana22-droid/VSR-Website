@@ -63,8 +63,8 @@ supabase/tests/database/09_presence.test.sql   the database's tests of the switc
 
 ## 5. Speed
 
-* Visitors' JavaScript: the switch and the dots add about 1.4 kB (gzipped); the copy with signing in now gives visitors
-  2,413 bytes more than the copy without it, within the 3 kB budget (D15).
+* Visitors' JavaScript: the switch and the dots add about 1.4 kB (gzipped); the copy with signing in gave visitors
+  2,413 bytes more than the copy without it at Stage 5 (2,511 bytes after Stage 6), within the 3 kB budget (D15).
 * One small request (about 60 bytes for a lab of this size, never more than 2 kB) on the home page, PI, People and
   Contact, made after the page has finished loading, so it never slows the page down. Other pages never ask.
 * The dots sit on top of the photos (they take no room of their own), so nothing on the page moves when they appear.

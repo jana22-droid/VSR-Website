@@ -131,6 +131,112 @@ dialog.auth.is-fading .auth-panel { animation: fade .18s var(--ease-in) reverse 
 .acct-check { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-weight: 600; color: var(--text); cursor: pointer; }
 .acct-check-box { width: 20px; height: 20px; flex: none; accent-color: var(--cyan); cursor: pointer; }
 
+/* ---- editing (build context D5, PUB-1 to PUB-6): the pencils, the editor window, the tray and the "Publishing" chip.
+   Only for someone signed in (account-edit.js). Nothing here changes how the page looks for visitors. ---- */
+/* PUB-1: a 28 px round glass button; the invisible ring around it makes the tap area 44 px */
+.edit-pen {
+  position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%;
+  color: var(--accent-text); background: color-mix(in srgb, var(--surface-solid) 88%, transparent);
+  border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge);
+  box-shadow: var(--glass-hi), 0 6px 16px -8px rgba(0, 0, 0, .5); cursor: pointer;
+  transition: box-shadow .2s var(--ease), transform .2s var(--ease);
+}
+/* measured from inside the 1 px border: 8 px past the edge all round, so 28 + 16 = 44 px */
+.edit-pen::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+.edit-pen .ic { width: 14px; height: 14px; }
+.edit-pen:hover { box-shadow: var(--glass-hi), var(--neon); }
+.edit-pen:active { transform: scale(.92); }
+.edit-pen:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.edit-pen-inline { margin-left: 12px; vertical-align: middle; }
+.edit-pen-row { display: flex; justify-content: flex-end; margin: -6px 0 2px; }
+/* on a card: a small badge at the top right (the status dot sits at the bottom left) */
+.member-photo:has(> .edit-pen), .profile-photo:has(> .edit-pen), .pi-photo:has(> .edit-pen) { position: relative; }
+.member-photo > .edit-pen, .profile-photo > .edit-pen, .pi-photo > .edit-pen { position: absolute; top: 10px; right: 10px; z-index: 2; }
+.profile-photo > .edit-pen { top: 26px; right: 26px; }
+.page-title > .edit-pen, .section-h > .edit-pen { margin-left: auto; }
+.page-title > .edit-pen { margin-left: 14px; }
+
+/* the editor: the sign-in window, a little wider, with room for longer text */
+dialog.auth.ed { width: min(640px, calc(100vw - 32px)); }
+.ed-form { display: grid; gap: 16px; margin-top: 6px; }
+.ed-fields { display: grid; gap: 14px; }
+.ed-field textarea, .ed-field select {
+  width: 100%; min-width: 0; padding: 12px 16px; border-radius: var(--radius-sm); font: inherit; font-size: 1rem; line-height: 1.5; color: var(--text);
+  background: var(--glass-fill); border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge);
+  box-shadow: var(--glass-hi); outline: 0; transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.ed-field textarea { resize: vertical; min-height: 96px; }
+.ed-field select { height: 48px; padding-block: 0; }
+.ed-field select option { background: var(--surface-solid); color: var(--text); }
+.ed-field textarea:focus, .ed-field select:focus { border-color: rgba(var(--glow-rgb), .6); box-shadow: var(--glass-hi), var(--neon); }
+.ed-hint { margin: 0; font-size: .84rem; }
+.ed-photo { padding: 14px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.ed-photo .acct-h3 { margin-top: 0; }
+.ed-photo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+.ed-photo-preview { display: grid; place-items: center; width: 96px; aspect-ratio: 4 / 5; flex: none; overflow: hidden; border-radius: var(--radius-sm); background: var(--bg-3); color: var(--muted); font-size: .8rem; text-align: center; }
+.ed-photo-preview img, .ed-photo-canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ed-photo-actions { display: grid; justify-items: start; gap: 4px; }
+.ed-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ed-file:focus-visible + .auth-link, label.btn:has(+ .ed-file:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.ed-photo-note { margin: 10px 0 0; }
+.ed-photo-note:empty { display: none; }
+.ed-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.ed-actions .btn { min-width: 120px; }
+
+/* the tray: what is waiting to be published, above the tab bar on phones and tablets */
+.tray {
+  position: fixed; inset-inline: 0; bottom: calc(16px + var(--tabbar-h) + var(--tabbar-gap) + var(--safe-b)); z-index: 90;
+  width: min(560px, calc(100vw - 24px)); margin-inline: auto; padding: 10px 12px; border-radius: 22px;
+  background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
+  -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur);
+  border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge);
+  box-shadow: var(--glass-hi), 0 24px 60px -24px rgba(0, 0, 0, .7); animation: pop .35s var(--ease-out) both;
+}
+.tray-row { display: flex; align-items: center; gap: 8px; }
+.tray-count { margin-right: auto; padding: 8px 10px; border-radius: 12px; font-weight: 650; color: var(--text); white-space: nowrap; }
+.tray-count::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(-135deg); transition: transform .2s var(--ease); }
+.tray-count[aria-expanded="false"]::after { transform: translateY(-4px) rotate(45deg); }
+.tray-count:hover { background: var(--surface-2); }
+.tray-list { display: grid; gap: 4px; max-height: 40vh; overflow: auto; margin: 2px 0 8px; padding: 0 0 8px; border-bottom: 1px solid var(--border); }
+.tray-list[hidden] { display: none; }
+.tray-li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: 10px; font-size: .92rem; color: var(--text-2); }
+.tray-li-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tray-x { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
+.tray-x:hover { color: var(--text); background: var(--surface-2); }
+.tray-x .ic { width: 16px; height: 16px; }
+.tray-msg { margin: 0 4px 8px; font-size: .92rem; color: var(--text-2); }
+.tray-msg:empty { display: none; }
+.tray .btn:disabled { opacity: .7; cursor: progress; }
+/* the toast just above the tray, whatever its height (--tray-h, measured by account-edit.js) */
+:root:has(.tray) .toast { bottom: calc(16px + var(--tray-h, 64px) + 12px + var(--tabbar-h) + var(--tabbar-gap) + var(--safe-b)); }
+/* room at the foot of the page, so the tray never hides its last lines or the footer */
+:root:has(.tray) body { padding-bottom: calc(16px + var(--tray-h, 64px) + 16px + var(--tabbar-h) + var(--tabbar-gap) + var(--safe-b)); }
+
+/* "Publishing... live in about 2 minutes", then "Live" */
+.pub-chip {
+  position: fixed; top: calc(var(--topbar-h) + 10px + env(safe-area-inset-top, 0px)); left: 50%; z-index: 91;
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 9px 16px; border-radius: 999px;
+  font-size: .92rem; font-weight: 600; color: var(--text);
+  background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
+  border: 1px solid; border-color: var(--glass-edge) var(--glass-edge-2) var(--glass-edge-2) var(--glass-edge);
+  box-shadow: var(--glass-hi), 0 16px 40px -20px rgba(0, 0, 0, .7);
+  transform: translate(-50%, -12px); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform .4s var(--ease-out), opacity .3s var(--ease), visibility 0s linear .4s;
+}
+.pub-chip.is-on { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .4s var(--ease-out), opacity .3s var(--ease), visibility 0s; }
+.pub-chip-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--gold); }
+.pub-chip[data-state="busy"] .pub-chip-dot { animation: pub-pulse 1.4s var(--ease) infinite; }
+.pub-chip[data-state="live"] .pub-chip-dot { background: var(--in); }
+.pub-chip[data-state="failed"] .pub-chip-dot { background: var(--out); }
+@keyframes pub-pulse { 50% { opacity: .35; } }
+
+/* the Profile page: "Recent changes" */
+.chg-status { font-size: .8rem; font-weight: 650; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border-2); color: var(--text-2); white-space: nowrap; }
+.chg-status[data-status="live"] { color: var(--accent-text); border-color: rgba(var(--glow-rgb), .35); }
+.chg-status[data-status="failed"] { color: var(--pink); border-color: rgba(255, 77, 79, .45); }
+:root[data-theme="light"] .chg-status[data-status="failed"] { color: #be185d; }
+.chg-new { outline: 2px solid rgba(255, 77, 79, .55); outline-offset: -1px; }
+
 /* ---- phones: the window is a sheet from the bottom ---- */
 @media (max-width: 599px) {
   dialog.auth { width: calc(100vw - 16px); margin: auto auto 8px; max-height: calc(100dvh - 16px); }
@@ -139,15 +245,23 @@ dialog.auth.is-fading .auth-panel { animation: fade .18s var(--ease-in) reverse 
   .code-row { gap: 6px; }
   .code-box { height: 52px; font-size: 1.35rem; }
   .code-row .code-box:nth-child(3) { margin-right: 4px; }
+  dialog.auth.ed { width: calc(100vw - 16px); }
+  .ed-actions .btn { flex: 1 1 0; min-width: 0; }
+  .tray-row .btn-sm { padding-inline: 12px; }
+  /* phones: the count on its own line, the two buttons side by side under it (as in the editor) */
+  .tray-row { flex-wrap: wrap; }
+  .tray-count { flex-basis: 100%; text-align: left; }
+  .tray-row .btn { flex: 1 1 0; min-width: 0; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .auth-panel { background: var(--surface-solid); }
+  .auth-panel, .tray, .pub-chip, .edit-pen { background: var(--surface-solid); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .auth-panel, dialog.auth::backdrop, .acct-tile, dialog.auth.is-fading .auth-panel, dialog.auth.is-closing::backdrop { animation: none; }
+  .auth-panel, dialog.auth::backdrop, .acct-tile, dialog.auth.is-fading .auth-panel, dialog.auth.is-closing::backdrop, .tray, .pub-chip[data-state="busy"] .pub-chip-dot { animation: none; }
+  .pub-chip, .pub-chip.is-on { transition: none; }
 }
 @media (forced-colors: active) {
-  .auth-panel, .acct-tile, .acct-li, .acct-status { border: 1px solid CanvasText; }
+  .auth-panel, .acct-tile, .acct-li, .acct-status, .edit-pen, .tray, .pub-chip, .ed-photo, .ed-field textarea, .ed-field select { border: 1px solid CanvasText; }
   .pw-meter i { background: GrayText; }
   .pw-meter[data-level] i { forced-color-adjust: none; }
 }

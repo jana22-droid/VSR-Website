@@ -410,15 +410,17 @@ async function prepare(r: ReturnType<typeof repo>, snap: Snapshot, caller: Calle
       const was = startedFrom(f, c.was);
       const value = cleanFieldValue(f, c.value);
       const now = currentValue(f, p.rec, c.field);
-      if (!same(now, was)) { conflicts.push({ profile: p.name, field: f.label }); continue; }
+      // already so (also a publish sent again after its answer was lost): nothing to do, and no clash
       if (same(now, value)) continue;
+      if (!same(now, was)) { conflicts.push({ profile: p.name, field: f.label }); continue; }
       update[c.field] = Array.isArray(value) ? value : value === '' ? null : value;
       labels.push(f.label);
     }
     if (group.photo) {
       const c = group.photo;
       const now = p.photo ? p.photo.sha : null;
-      if (now !== c.was) conflicts.push({ profile: p.name, field: 'Photo' });
+      if (now === (c.photo ? c.photo.sha : null)) { /* already so: nothing to do, and no clash */ }
+      else if (now !== c.was) conflicts.push({ profile: p.name, field: 'Photo' });
       else if (p.photoLine) throw new Refused(409, 'photo_line', `${p.name}'s file names its photo in a "Photo:" line, so the photo can only be changed on GitHub.`);
       else if (!c.photo && p.kind === 'pi') throw new Refused(400, 'bad_value', 'The PI page always needs a photo; choose a new one instead.');
       else if (c.photo?.sha !== now) {
@@ -469,7 +471,11 @@ export function publish(env: PublishEnv, deps: Deps = {}) {
   const ghMissing = missingGitHubSettings(ghSettings);
   const now = () => (deps.now ? deps.now() : Date.now());
 
-  const notSetUp = (rid: string) => errorAnswer(503, 'not_set_up', 'Publishing is not set up yet.', rid);
+  // the log names the settings that are missing or malformed (never a value), so the owner knows which to type again
+  const notSetUp = (rid: string) => {
+    c.log(`publish ${rid} not set up: ${ghMissing.join(', ')}`);
+    return errorAnswer(503, 'not_set_up', 'Publishing is not set up yet.', rid);
+  };
   const refused = (e: Refused, rid: string) => errorAnswer(e.status, e.code, e.message, rid, e.extra);
   const photoSig = async (user: string, sha: string) => toHex(await hmacSha256(env.CODE_PEPPER as string, `photo:${user}:${sha}`));
 

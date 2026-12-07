@@ -138,11 +138,19 @@ export function gitHub(s: GitHubSettings, fetchFn: typeof fetch, now: () => numb
   }
 
   async function call<T>(method: string, path: string, body?: unknown): Promise<{ status: number; data: T }> {
-    const res = await fetchFn(`${api}/repos/${s.repo}${path}`, {
+    const send = async () => fetchFn(`${api}/repos/${s.repo}${path}`, {
       method,
       headers: { ...headers(await token()), ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    let res = await send();
+    // a kept token that GitHub no longer takes (taken back early, or the App's key was changed): GitHub did nothing
+    // with the request, so it is sent once more with a new token
+    if (res.status === 401 && tokenCache) {
+      tokenCache = null;
+      await res.body?.cancel();
+      res = await send();
+    }
     const text = await res.text();
     let data: unknown = {};
     try { data = text ? JSON.parse(text) : {}; } catch { data = {}; }

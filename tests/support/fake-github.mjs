@@ -187,6 +187,8 @@ export function fakeGitHub({ repo = 'lab/site', branch = 'main', appId = '12345'
   const fetchFn = (input, init) => handle(input instanceof Request ? input : new Request(String(input), init));
   return {
     handle, fetch: fetchFn, edit, read, bytes, filesAt, calls, hooks,
+    /** Takes back every installation token handed out so far (as GitHub does when an App's key changes). */
+    revokeTokens: () => tokens.clear(),
     head: () => refs.get(branch),
     commit: (sha = refs.get(branch)) => commits.get(sha),
     commitCount: () => ancestors(refs.get(branch)).size,
@@ -207,6 +209,8 @@ export function serveFakeGitHub(fake, { port = 0, host = '0.0.0.0' } = {}) {
     res.end(Buffer.from(await answer.arrayBuffer()));
   });
   return new Promise((resolve) => server.listen(port, host, () => resolve({
-    port: server.address().port, close: () => new Promise((r) => server.close(r)),
+    port: server.address().port,
+    // at the end of the tests: also drop connections the server functions keep open, so closing never waits on them
+    close: () => new Promise((r) => { server.close(() => r()); server.closeAllConnections(); }),
   })));
 }

@@ -164,10 +164,13 @@ export const test = base.extend({
     }, theme);
     await use(context);
   },
-  page: async ({ page }, use) => {
+  // answers a test causes on purpose (a publish refused with 409 or 502): the browser notes them as errors too
+  expectedStatuses: [[], { option: true }],
+  page: async ({ page, expectedStatuses }, use) => {
     const errors = [];
     // the browser notes every 401 or 400 answer as "Failed to load resource": expected for signed-out and wrong answers
-    page.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource: the server responded with a status of (401|400)/.test(m.text())) errors.push(m.text()); });
+    const expected = new RegExp(`^Failed to load resource: the server responded with a status of (${[401, 400, ...expectedStatuses].join('|')}) `);
+    page.on('console', (m) => { if (m.type() === 'error' && !expected.test(m.text())) errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(String(e)));
     // every frame the page ever had, with its parent and the addresses it showed
     const parentOf = new Map();

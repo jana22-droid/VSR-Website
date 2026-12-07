@@ -146,6 +146,18 @@ test('the App key from GitHub (PKCS #1) signs tokens GitHub accepts, also when i
   assert.deepEqual(missingGitHubSettings({ appId: '1', installationId: '2', privateKey: rsa.privateKey, repo: 'a/b', branch: 'main', api: 'http://api.github.com' }), ['GITHUB_API']);
 });
 
+test('a kept App token that GitHub no longer takes is swapped for a new one, once', async () => {
+  const w = world();
+  const tokens = () => w.gh.calls.filter((c) => c === 'POST /app/installations/67890/access_tokens').length;
+  assert.equal((await call(w.publish, PHD, { action: 'read', target: { member: 'me' } })).status, 200);
+  assert.equal((await call(w.publish, PHD, { action: 'read', target: { member: 'me' } })).status, 200);
+  assert.equal(tokens(), 1, 'the token is kept between requests');
+  w.gh.revokeTokens(); // GitHub takes the token back (for example, the App's key was changed)
+  const r = await call(w.publish, PHD, { action: 'read', target: { member: 'me' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(tokens(), 2, 'one new token');
+});
+
 test('nothing happens until GitHub is set up: "Publishing is not set up yet."', async () => {
   const w = world();
   const handler = publish({ ...ENV, GITHUB_APP_PRIVATE_KEY: '' }, w.deps);
@@ -153,6 +165,9 @@ test('nothing happens until GitHub is set up: "Publishing is not set up yet."', 
   assert.equal(r.status, 503);
   assert.equal(r.body.message, 'Publishing is not set up yet.');
   assert.equal(w.gh.calls.length, 0);
+  // the log says which setting to type again, never a value
+  assert.ok(w.logs.some((l) => / not set up: GITHUB_APP_PRIVATE_KEY \(the \.pem file's text\)$/.test(l)), w.logs.join('\n'));
+  assert.ok(!w.logs.some((l) => l.includes('BEGIN') || l.includes(ENV.GITHUB_APP_ID as string)));
 });
 
 test('only the gatekeeper is let in, and only a login that passed the email check', async () => {
@@ -340,6 +355,29 @@ test('asking for what the file already says publishes nothing', async () => {
   assert.equal(w.gh.commitCount(), 1);
 });
 
+test('a publish sent again (its answer was lost on the way) is not a clash: what GitHub already says is left alone', async () => {
+  const w = world();
+  const ask = { action: 'publish', changes: [change({ member: 'me' }, 'about', 'Works on light.', 'Mine.'), change({ member: 'me' }, 'from', '', 'Kerala')] };
+  const first = await call(w.publish, PHD, ask);
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  const commits = w.gh.commitCount();
+  const again = await call(w.publish, PHD, ask);
+  assert.deepEqual(again.body, { status: 'unchanged' }, 'not "someone changed this on GitHub"');
+  assert.equal(w.gh.commitCount(), commits, 'no second commit');
+  assert.equal(w.db.jobs.length, 1);
+  // one part already there and one new: only the new part goes
+  const more = await call(w.publish, PHD, { action: 'publish', changes: [
+    change({ member: 'me' }, 'about', 'Works on light.', 'Mine.'),
+    change({ member: 'me' }, 'award', ['First prize'], ['First prize', 'Best poster']),
+  ] });
+  assert.equal(more.status, 200, JSON.stringify(more.body));
+  assert.match(w.gh.commit().message, /^Website: Anu Raj updated Anu Raj \(Awards\)\n/);
+  // a different text on GitHub is still a clash
+  w.gh.edit({ [ANU]: w.gh.read(ANU)!.replace('About: Mine.', 'About: Edited on GitHub.') });
+  const clash = await call(w.publish, PHD, { action: 'publish', changes: [change({ member: 'me' }, 'about', 'Mine.', 'Mine, again.')] });
+  assert.equal(clash.status, 409);
+});
+
 test('the Submaster changes another member and the Master the PI page; both appear in the commit title', async () => {
   const w = world();
   const r = await call(w.publish, SUB, { action: 'publish', changes: [
@@ -426,11 +464,16 @@ test('a new photo replaces the old one (whatever it was called) in the same comm
   assert.ok(!w.gh.bytes('members/2025/Ben Joy.jpg').includes(Buffer.from('secret place')));
   assert.deepEqual(w.db.jobs[0].paths, ['members/2025/Ben Joy.jpg', BEN, 'members/2025/benjoy-photo.png'].sort());
   assert.match(w.gh.commit().message, /\(Photo, Photo focus\)|\(Photo focus, Photo\)/);
+  // the same photo sent again (its answer was lost on the way): nothing to do, and not a clash
+  const resent = await call(w.publish, SUB, { action: 'publish', changes: [{ target: { member: 'me' }, was: read.body.photo, photo }] });
+  assert.deepEqual(resent.body, { status: 'unchanged' });
   // removing a photo; the website then shows the initials again
   const anu = await call(w.publish, PHD, { action: 'read', target: { member: 'me' } });
   const rm = await call(w.publish, PHD, { action: 'publish', changes: [{ target: { member: 'me' }, was: anu.body.photo, photo: null }] });
   assert.equal(rm.status, 200);
   assert.ok(!w.gh.filesAt().has('members/2026/Anu Raj.jpg'));
+  const rmAgain = await call(w.publish, PHD, { action: 'publish', changes: [{ target: { member: 'me' }, was: anu.body.photo, photo: null }] });
+  assert.deepEqual(rmAgain.body, { status: 'unchanged' });
 });
 
 test('photos: only signed ones, never someone else\'s signature, the "was" checked, the PI page keeps a photo, and a limit', async () => {
@@ -462,9 +505,15 @@ test('photos: only signed ones, never someone else\'s signature, the "was" check
 
 test('a file that names its photo in a "Photo:" line keeps it: such a photo is changed on GitHub', async () => {
   const w = world({ 'members/2024/Cy Doe.txt': 'Name: Cy Doe\nRole: PhD Scholar\nPhoto: ../shared/cy.jpg\n' });
-  const r = await call(w.publish, MASTER, { action: 'publish', changes: [{ target: { member: cardOf('Cy Doe', 'members/2024/Cy Doe.txt') }, was: null, photo: null }] });
+  const cy = cardOf('Cy Doe', 'members/2024/Cy Doe.txt');
+  const up = await call(w.publish, MASTER, { action: 'photo', data: (await photoWithHiddenData()).toString('base64') });
+  assert.equal(up.status, 200, JSON.stringify(up.body));
+  const r = await call(w.publish, MASTER, { action: 'publish', changes: [{ target: { member: cy }, was: null, photo: up.body.photo }] });
   assert.equal(r.status, 409);
   assert.equal(r.body.error, 'photo_line');
+  // taking away a photo the website does not show is nothing to do
+  const none = await call(w.publish, MASTER, { action: 'publish', changes: [{ target: { member: cy }, was: null, photo: null }] });
+  assert.deepEqual(none.body, { status: 'unchanged' });
 });
 
 // ---- status ------------------------------------------------------------------------------------------------------------
