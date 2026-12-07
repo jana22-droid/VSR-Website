@@ -50,7 +50,10 @@ reads the [PI's publication page on iisertvm.ac.in](https://www.iisertvm.ac.in/f
 Every night at **00:20 India time** the site is rebuilt and published once more, even if no file changed. That is how
 a member whose `Left:` month has just ended moves to **Alumni** on the 1st of the next month without anyone editing a
 file. How long each kind of member usually stays is written in [content/tenure.txt](content/tenure.txt). The "Last
-updated" date at the bottom of every page is the day of the latest build, in India time.
+updated" date at the bottom of every page is the day, in India time, that what visitors read last changed: the last
+merged change to `content/`, `members/`, `gallery/` or `assets/`, or the day a member last moved to Alumni by
+themselves, whichever is newer. A change to code, design or the docs does not move it, and neither does the nightly
+rebuild.
 
 It never deletes or rewrites anything, and stops without changing files if the IISER page looks unusual
 (for example after a redesign) — the Actions tab then shows a red ✗ with the reason. A cover whose file name

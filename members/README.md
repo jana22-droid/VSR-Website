@@ -45,6 +45,7 @@ Only **Name** and **Role** are really needed; leave out any line you don't want 
 | `Name:` | Full name shown on the card |
 | `Role:` | e.g. `PhD Scholar`, `Integrated PhD`, `MSc Project Student`, `BS-MS Major Project Student`, `Postdoctoral Fellow`, `Visiting Student`. The words decide the group (PhD / Project / Postdoc / Visiting). |
 | `ID:` | Roll number, e.g. `IMS22150` |
+| `Show ID:` | Whether your roll number is shown on the site. Leave the line out (or write `yes`) to show it; write `Show ID: no` to hide it from your card, your profile and what screen readers say. Anything other than yes or no also hides it, to be safe. |
 | `Joined:` | e.g. `August 2026` (used for "since …" and ordering) |
 | `Left:` | When someone finishes (or will finish), add e.g. `Left: June 2027`. They stay a current member until the end of June 2027 (India time) and move to **Alumni** on 1 July by themselves: the site is rebuilt every night just after midnight. A month that has already passed moves them at once. Write a month and a year (or just a year, which counts until December) |
 | `Now:` | Current position of an alumnus, e.g. `Postdoc @ University of Vienna, Austria` |
@@ -62,9 +63,10 @@ Only **Name** and **Role** are really needed; leave out any line you don't want 
 * No photo yet? That's fine — a coloured avatar with initials is shown until you add one.
 * **iPhone photos:** HEIC files can't be shown in browsers. Use *Settings → Camera → Formats → Most Compatible*, or upload a screenshot/JPG.
 * Lines starting with `#` are ignored. Files whose names start with `_` (like `_TEMPLATE.txt`) are ignored.
-* Project students who have left can also simply be listed in `content/past-members.txt` (one line each).
-* How long each kind of member usually stays (BS-MS major and MSc projects: until June of the year after joining;
-  PhD: no automatic end date) is written in [`content/tenure.txt`](../content/tenure.txt). When members are added
+* Project students who have left can also simply be listed in `content/past-members.txt` (one line each). A line
+  there is shown exactly as written, so to hide a roll number, leave out the `(IMS20047)` part of the line.
+* How long each kind of member usually stays (BS-MS major, MSc and IPhD projects: until June of the year after
+  joining; PhD: no automatic end date) is written in [`content/tenure.txt`](../content/tenure.txt). When members are added
   through the website, their `Left:` line is filled in from it.
 * To see who becomes an alumnus when, build the site as it will look on a given day on your own computer:
   `SITE_TODAY=2027-07-01 npm run build` (only for trying out; GitHub always builds for today).

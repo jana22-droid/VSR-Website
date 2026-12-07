@@ -170,12 +170,13 @@ export const MEMBER_KEYS = aliases({
   website: ['web', 'homepage', 'link', 'linkedin', 'scholar', 'google scholar', 'orcid', 'url'],
   alias: ['aliases', 'also known as', 'publishes as'],
   focus: ['crop', 'photo focus', 'face'],
+  showid: ['show roll', 'show roll no', 'show roll number', 'show registration', 'show registration number', 'show student id', 'id shown', 'id visible'],
 });
 /** How a new line for each member key is written. */
 export const MEMBER_LABELS = {
   name: 'Name', role: 'Role', id: 'ID', joined: 'Joined', left: 'Left', from: 'From', about: 'About', email: 'Email',
   website: 'Website', award: 'Award', thesis: 'Thesis', now: 'Now', photo: 'Photo', alias: 'Alias', focus: 'Focus',
-  group: 'Group', status: 'Status',
+  group: 'Group', status: 'Status', showid: 'Show ID',
 };
 // "Added-by" (BLD-6) records who uploaded a photo through the website; it is never shown on the site.
 export const GALLERY_KEYS = aliases({ title: [], date: ['when'], caption: ['description', 'text', 'people'], addedby: [] });
@@ -396,6 +397,47 @@ export function hasLeft(left, todayMonth) {
   if (k === null) return true;
   const lastMonth = k % 100 ? k : k + 12;
   return lastMonth < todayMonth;
+}
+
+/**
+ * Whether a member's roll number (the "ID:" line) is shown on the site: each person decides on their own profile
+ * (the owner's decision of 7 December 2026) with a "Show ID:" line. With no such line it is shown, as before.
+ * "no" (or hide, hidden, off, false, 0) hides it everywhere: the card, the profile and what screen readers say.
+ * A word that is neither yes nor no hides it too, and the build says so: a roll number is never shown by mistake.
+ */
+const ID_SHOWN = new Set(['yes', 'y', 'show', 'shown', 'visible', 'on', 'true', '1']);
+const ID_HIDDEN = new Set(['no', 'n', 'hide', 'hidden', 'off', 'false', '0', 'private']);
+export function idChoice(value) {
+  const v = String(value ?? '').trim().toLowerCase().replace(/[.!]+$/, '');
+  if (!v || ID_SHOWN.has(v)) return { show: true, understood: true };
+  return { show: false, understood: ID_HIDDEN.has(v) };
+}
+
+/**
+ * The day shown as "Last updated" at the bottom of every page: the latest change to what visitors read, not the day
+ * of the build (the owner's decision of 7 December 2026; the site is rebuilt every night, so the build day changed
+ * daily). It is the newer of:
+ *   - commitDate: the last commit that changed a content folder (content/, members/, gallery/, assets/);
+ *   - the day a member last moved to the alumni by themselves, which needs no commit: the 1st of the month after
+ *     their "Left:" month, at midnight in India (the same rule as hasLeft).
+ * It is never later than now, so a test build for an earlier day (SITE_TODAY) never shows a day in its future.
+ * Without the commit date (a copy cloned without its history) it is the day of the build, as before: the moves
+ * alone would give an old day while a newer change may exist.
+ */
+export function lastContentChange({ commitDate = null, lefts = [], now }) {
+  const nowMs = now.getTime();
+  if (!(commitDate instanceof Date) || !Number.isFinite(commitDate.getTime())) return new Date(nowMs);
+  let best = commitDate.getTime();
+  for (const left of lefts) {
+    if (isPresent(left)) continue;
+    const k = parseMonthYear(left);
+    if (k === null) continue;
+    const lastMonth = k % 100 ? k : k + 12; // a year alone counts until December
+    // Date.UTC takes months from 0, so month number m (1 to 12) gives the 1st of the next month; minus 5:30 for India
+    const moved = Date.UTC(Math.floor(lastMonth / 100), lastMonth % 100, 1) - 330 * 60000;
+    if (moved <= nowMs && moved > best) best = moved;
+  }
+  return new Date(Math.min(best, nowMs));
 }
 
 // ---- tenure (content/tenure.txt, BLD-3) ---------------------------------------------------------------------
