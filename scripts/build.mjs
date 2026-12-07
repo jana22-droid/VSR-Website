@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  parseRecords, get, all, aliases, parseMonthYear, isPresent, hasLeft, indiaMonth, tenureRules, lastContentChange, idChoice, MEMBER_KEYS, GALLERY_KEYS,
+  parseRecords, get, all, aliases, parseMonthYear, isPresent, hasLeft, indiaMonth, tenureRules, lastContentChange, idChoice, MEMBER_KEYS, GALLERY_KEYS, PI_KEYS, slugOf, pairMemberFiles,
 } from './lib/parse.mjs';
 import { initImages, processImage, IMAGE_EXT, makeIcons } from './lib/images.mjs';
 import { ACCOUNT_PAGES, ROUTES, accountPage, layout, pages, plain } from './lib/render.mjs';
@@ -71,10 +71,7 @@ const fingerprinted = (dir, file, content) => {
   const ext = path.extname(file);
   return `${dir}/${path.basename(file, ext)}.${hash(content).slice(0, 8)}${ext}`;
 };
-function slug(s) {
-  return String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'x';
-}
+const slug = slugOf; // shared with the publish function (supabase/functions/_shared/parse.mjs)
 const splitPipe = (s) => String(s || '').split('|').map((x) => x.trim());
 const isEmail = (s) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(String(s || '').trim());
 const isHttp = (s) => /^https?:\/\/\S+$/i.test(String(s || '').trim());
@@ -188,13 +185,7 @@ async function main() {
   };
 
   // ---- PI -------------------------------------------------------------------
-  const piRec = parseRecords(readText('content/pi.txt'), {
-    known: aliases({
-      name: [], short: [], title: ['designation'], department: ['dept'], email: [], phone: [], office: [], orcid: [],
-      bio: ['biography', 'about'], interest: ['interests', 'research interest'], position: ['experience', 'job'],
-      education: ['degree'], award: ['awards', 'achievement', 'achievements'], teaching: ['course', 'courses'], photo: ['image'], focus: ['crop'],
-    }),
-  })[0] || new Map();
+  const piRec = parseRecords(readText('content/pi.txt'), { known: PI_KEYS })[0] || new Map();
   const tri = (s) => { const [period, title, place] = splitPipe(s); return { period: period || '', title: title || '', place: place || '' }; };
   const piPhotoAbs = get(piRec, 'photo')
     ? resolveFile(get(piRec, 'photo'), 'pi.txt')
@@ -296,32 +287,11 @@ async function main() {
     byDir.get(d).push(f);
   }
   const people = [];
-  const keyOf = (f) => path.parse(f).name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const keyOf = (f) => path.parse(f).name.toLowerCase().replace(/[^a-z0-9]/g, ''); // also for the gallery below
   for (const [dir, files] of byDir) {
-    const txts = files.filter((f) => /\.(txt|md|text)$/i.test(f) && !/^readme/i.test(path.basename(f)));
-    const imgs = files.filter((f) => IMAGE_EXT.test(f));
-    const used = new Set();
-    const pairs = [];
-    for (const t of txts) {
-      const m = imgs.find((i) => !used.has(i) && keyOf(i) === keyOf(t));
-      if (m) used.add(m);
-      pairs.push([t, m || null]);
-    }
-    // fuzzy pairing: "janardhan.jpg" ↔ "Kota Janardhana Sai.txt" (also checks the Name: inside the file)
-    const nameKeyOf = (t) => {
-      const m = fs.readFileSync(t, 'utf8').match(/^\s*(?:full\s*)?name\s*[:=]\s*(.+)$/im);
-      return m ? m[1].toLowerCase().replace(/^(dr|prof)\.?\s+/, '').replace(/[^a-z0-9]/g, '') : '';
-    };
-    for (const im of imgs.filter((i) => !used.has(i))) {
-      const k = keyOf(im).replace(/(photo|pic|image|img|dsc|portrait)$/,'');
-      if (k.length < 4) continue;
-      const cands = pairs.filter(([t, i]) => t && !i && [keyOf(t), nameKeyOf(t)].some((x) => x && (x.includes(k) || k.includes(x))));
-      if (cands.length === 1) { cands[0][1] = im; used.add(im); }
-    }
-    const loneT = pairs.filter(([, i]) => !i);
-    const loneI = imgs.filter((i) => !used.has(i));
-    if (loneT.length === 1 && loneI.length === 1) { loneT[0][1] = loneI[0]; used.add(loneI[0]); }
-    for (const i of imgs) if (!used.has(i)) pairs.push([null, i]);
+    // the same rule as the website's publish function (supabase/functions/_shared/parse.mjs)
+    const pairs = pairMemberFiles(files.map((f) => path.basename(f)), (t) => fs.readFileSync(path.join(dir, t), 'utf8'))
+      .map(([t, i]) => [t && path.join(dir, t), i && path.join(dir, i)]);
     for (const [t, i] of pairs) people.push({ txt: t, img: i, dir });
   }
 

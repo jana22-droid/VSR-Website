@@ -54,6 +54,11 @@ than 2 kB), at most once a minute while the page stays open; every other page ma
 on top of photos and cards, so layout shift stays at or below 0.02 (tested in `tests/sign-in/status.spec.js`).
 The copy without signing in (GitHub Pages) shows no dots and makes no status request (docs/STATUS.md).
 
+**Stage 6 (editing from the website, 7 December 2026):** same method. Visitors now get **2,511 B** more JavaScript
+of the 3,072 B allowed (Stage 6 added 98 B over Stage 5's final copy: the small hook that loads the editor for
+signed-in people only). The editor itself (`account-edit.js`) and its styles load only after someone has signed in;
+visitors make no new request and nothing on the page moves (tested in `tests/sign-in/publish.spec.js`).
+
 ## 2. Lighthouse
 
 Lighthouse 13.7.0, 5 runs per row, medians. Phone = Lighthouse's default mobile test (slow 4G, slow processor,

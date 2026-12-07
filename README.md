@@ -103,7 +103,8 @@ Speed is measured with `node scripts/measure.mjs <site address>` (and compared w
 `node scripts/compare-speed.mjs`); the numbers to beat are in [`docs/BASELINE.md`](docs/BASELINE.md).
 Security rules and the owner's checklist are in [`docs/SECURITY.md`](docs/SECURITY.md); Cloudflare's set-up in
 [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md); the database in [`docs/DATABASE.md`](docs/DATABASE.md); signing in (and how to switch it on online) in
-[`docs/SIGN-IN.md`](docs/SIGN-IN.md); the status dots in [`docs/STATUS.md`](docs/STATUS.md).
+[`docs/SIGN-IN.md`](docs/SIGN-IN.md); the status dots in [`docs/STATUS.md`](docs/STATUS.md); editing and publishing
+from the website in [`docs/PUBLISHING.md`](docs/PUBLISHING.md).
 
 ## How it works
 
@@ -132,7 +133,7 @@ supabase/    the back-office database: migrations/ (tables and access rules), te
              (test logins, local only), config.toml (local settings, no secrets)
 docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to beat), CLOUDFLARE.md (set-up),
              DATABASE.md (tables, who may see what, how it is tested), SIGN-IN.md (signing in),
-             STATUS.md (status dots)
+             STATUS.md (status dots), PUBLISHING.md (editing from the website)
 .github/workflows/deploy.yml   builds and publishes on every push to main (GitHub Pages and the Cloudflare test
                                site), checks IISER 4× a day, rebuilds every night at 00:20 India time
 .github/workflows/ci.yml       tests every change before it reaches main (read-only)

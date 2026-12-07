@@ -417,6 +417,13 @@ verify_jwt = false
 [functions.account]
 verify_jwt = false
 
+# The website's publish functions (Stage 6): the same rule, they check the gateway secret and the user's token.
+[functions.publish]
+verify_jwt = false
+
+[functions.publish-status]
+verify_jwt = false
+
 [analytics]
 enabled = false
 port = 54327

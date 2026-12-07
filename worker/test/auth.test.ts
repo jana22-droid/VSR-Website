@@ -446,7 +446,12 @@ test('/api/me: who is signed in; a sign-in that ended in the database is cleared
   const ok = await w.ask('/api/me');
   assert.deepEqual(ok.body, { state: 'ok', who: { name: 'Dr. Siva', initials: 'VS', role: 'master', member: null },
     until: '2026-12-09T18:30:00+00:00', untilText: 'Wed night', stepUp: false,
-    presence: { status: 'out', since: '2026-12-06T13:30:00+00:00', show: true } });
+    presence: { status: 'out', since: '2026-12-06T13:30:00+00:00', show: true }, alerts: { publishFailed: false } });
+  // NOTE-4: a failed publish to look at
+  const failed = world({ me: { state: 'ok', role: 'phd', name: 'Anu Raj', initials: 'AR', member: 'members/2026/Anu Raj.txt',
+    until: '2026-12-09T18:30:00+00:00', alerts: { publish_failed: true } } });
+  await signIn(failed);
+  assert.deepEqual((await failed.ask('/api/me')).body.alerts, { publishFailed: true });
   const gone = world({ me: { state: 'gone' } });
   await signIn(gone);
   const g = await gone.ask('/api/me');

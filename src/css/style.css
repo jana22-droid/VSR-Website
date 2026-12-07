@@ -260,6 +260,16 @@ sub, sup { font-size: .72em; line-height: 0; }
 :root:not(.who) .who-btn, :root.who .login-btn { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s var(--ease), visibility 0s linear .3s; }
 :root:not(.who) .nav-profile, :root:not(.who) .sheet-profile { display: none; }
 :root:not(.js) .who-slot { visibility: hidden; }
+/* a publish that did not go through (NOTE-4): a small red dot on the avatar, the Profile link and the More tab, until
+   the Profile page has been opened (account-edit.js and app.js set .who-alert) */
+:root.who-alert .who-slot, :root.who-alert .sheet-link.sheet-profile { position: relative; }
+:root.who.who-alert :is(.who-slot, .nav-profile, .sheet-profile, .tab[data-tab="more"])::after {
+  content: ''; position: absolute; top: 1px; right: 1px; width: 10px; height: 10px; border-radius: 50%; pointer-events: none;
+  background: var(--out); box-shadow: 0 0 0 2px var(--surface-solid);
+}
+:root.who.who-alert .nav-profile::after { top: 3px; right: 4px; width: 8px; height: 8px; }
+:root.who.who-alert .tab[data-tab="more"]::after { top: 6px; right: calc(50% - 18px); }
+:root.who.who-alert .sheet-profile::after { top: 10px; right: calc(50% - 20px); }
 .login-btn .ic { display: none; }
 .who-btn { position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font-size: .88rem; font-weight: 700; letter-spacing: .02em; color: var(--text); transition: box-shadow .3s var(--ease), opacity .3s var(--ease); }
 .who-btn::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--who-p, none) center / cover no-repeat; }
@@ -892,7 +902,7 @@ picture[data-defer] img { color: transparent; }
 :root[data-theme="light"] .profile-close { color: var(--text); background: var(--surface-2); border-color: var(--border-2); }
 
 /* ---- toast ---- */
-.toast { position: fixed; left: 50%; bottom: calc(24px + var(--tabbar-h) + var(--tabbar-gap) + var(--safe-b)); z-index: 95; transform: translate(-50%, 140%); padding: 12px 20px; border-radius: 999px; font-size: 1rem; font-weight: 500; opacity: 0; visibility: hidden; transition: transform .6s var(--ease-out), opacity .35s var(--ease), visibility 0s linear .6s; pointer-events: none; max-width: calc(100vw - 32px); }
+.toast { position: fixed; left: 50%; bottom: calc(24px + var(--tabbar-h) + var(--tabbar-gap) + var(--safe-b)); z-index: 95; transform: translate(-50%, 140%); padding: 12px 20px; border-radius: 999px; font-size: 1rem; font-weight: 500; opacity: 0; visibility: hidden; transition: transform .6s var(--ease-out), opacity .35s var(--ease), visibility 0s linear .6s; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); text-align: center; }
 .toast.is-on { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .6s var(--ease-out), opacity .35s var(--ease), visibility 0s; }
 /* with the More sheet open, a message comes from the top, so it never covers the row that was tapped (the status switch) */
 .sheet:not([hidden]) ~ .toast { top: calc(16px + env(safe-area-inset-top, 0px)); bottom: auto; transform: translate(-50%, -140%); }

@@ -19,6 +19,9 @@ const DEV_VARS = path.join(ROOT, '.dev.vars');
 const FN_ENV = path.join(ROOT, 'supabase/functions/.env');
 
 const random = (n) => crypto.randomBytes(n).toString('base64url');
+/** A made-up GitHub App key for the pretend GitHub, on one line (the server functions read "\n" as a line break). */
+const testAppKey = () => crypto.generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs1', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } })
+  .privateKey.trim().replace(/\n/g, '\\n');
 
 function read(file) {
   const out = {};
@@ -67,6 +70,13 @@ const fnVars = {
   MAILPIT_URL: 'http://inbucket:8025',
   LAB_NAME: 'VSR Lab',
   LAB_PI_NAME: 'Dr. Siva',
+  // publishing (Stage 6) goes to a pretend GitHub on this computer (tests/support/fake-github.mjs, started by the
+  // browser tests on port 54399), never to the real one: a made-up App with its own test key, made here once
+  GITHUB_APP_ID: '12345',
+  GITHUB_APP_INSTALLATION_ID: '67890',
+  GITHUB_REPOSITORY: 'lab/site',
+  GITHUB_API: 'http://host.docker.internal:54399',
+  GITHUB_APP_PRIVATE_KEY: /BEGIN RSA PRIVATE KEY/.test(fn.GITHUB_APP_PRIVATE_KEY || '') ? fn.GITHUB_APP_PRIVATE_KEY : testAppKey(),
 };
 const changedFn = Object.entries(fnVars).some(([k, v]) => fn[k] !== v);
 if (changedFn) write(FN_ENV, fnVars, 'Settings of the local server functions (read when the local database starts).');

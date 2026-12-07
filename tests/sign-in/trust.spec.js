@@ -60,7 +60,7 @@ test('a session left open asks on day 4 for the code, not the password', async (
   await expect(page.locator('dialog.auth input[type=password]'), 'no password asked').toHaveCount(0);
   await enterCode(page, who);
   await expect(page.locator('[data-acct-title]')).toHaveText(/^Welcome back/);
-  await expect(page.locator('.acct-li')).toHaveCount(1);
+  await expect(page.locator('#account .acct-li')).toHaveCount(1); // the trusted browsers
 });
 
 test('the 6th sign-in of a day asks for a code, even on a trusted browser', async ({ page, net }, info) => {

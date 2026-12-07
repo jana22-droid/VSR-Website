@@ -3,6 +3,8 @@
 // It only answers addresses that start with /api/ (Cloudflare serves every other address straight from the finished
 // website files, without starting this code):
 //   * the sign-in endpoints and /api/me, /api/dashboard, /api/presence (auth.ts; build context C4, C5, D4, D12);
+//   * editing and publishing: /api/publish/read, /api/publish/photo, /api/publish, /api/publish/<id> and
+//     /api/changes (publish.ts, wired in auth.ts; D5);
 //   * /api/public/presence, the public status dots, kept for 30 seconds (presence.ts; PRES-5);
 //   * /api/csp-report, where browsers report anything the page policy blocked (logged without personal data);
 //   * every other /api/ address answers "not found".

@@ -1647,7 +1647,8 @@ function setWho(w) {
     if (/^\/[\w/.-]{1,200}\.webp$/.test(w.p || '')) root.style.setProperty('--who-p', `url("${w.p}")`); else root.style.removeProperty('--who-p');
     root.classList.add('who');
     whoRole = String(w.r || '');
-  } else { root.classList.remove('who'); setStatus(null); }
+    edit().then((u) => u.wake()).catch(() => {});
+  } else { root.classList.remove('who', 'who-alert'); setStatus(null); editUI?.then((u) => u.stop(), () => {}); editUI = null; }
   try { if (root.classList.contains('who')) localStorage.setItem('vsr-who', JSON.stringify(w)); else localStorage.removeItem('vsr-who'); } catch { /* private mode */ }
   requestAnimationFrame(placePill); // the Profile item came or went: the menu's pill measures again
 }
@@ -1655,9 +1656,16 @@ let accountUI = null;
 // what the sign-in window reuses from this file: the panels' Back-button rules and their grow-out and shrink-back motion
 const panelRules = { open: openOutside, close: requestClose };
 const panelMotion = { origin: (el) => (motionOK() ? originRect(el) : null), grow: growFrom, shrink: shrinkInto };
-const account = () => (accountUI ??= import('./account-ui.js').then((m) => m.init({ slot: whoSlot, base: BASE, trusted, toast, setWho, setStatus, modal: panelRules, motion: panelMotion })))
+const account = () => (accountUI ??= import('./account-ui.js').then((m) => m.init({ slot: whoSlot, base: BASE, trusted, toast, setWho, setStatus, edit: (t, o) => edit().then((u) => u.open(t, o)), modal: panelRules, motion: panelMotion })))
   .catch((err) => { accountUI = null; throw err; });
 const accountFailed = () => toast('Signing in could not start. Please check your connection and try again.');
+// editing and publishing (build context D5): the pencils, the editor, "Publish changes" and the red dot for a failed
+// publish (NOTE-4) live in account-edit.js, downloaded only for someone signed in
+let editUI = null;
+function edit() {
+  return (editUI ??= import('./account-edit.js').then((m) => m.init({ slot: whoSlot, toast, modal: panelRules })))
+    .catch((err) => { editUI = null; throw err; });
+}
 if (whoSlot) {
   const login = $('[data-login]', whoSlot);
   login.addEventListener('click', () => account().then((u) => u.signIn({ from: login })).catch(accountFailed));
@@ -1671,7 +1679,7 @@ if (whoSlot) {
         const res = await fetch('/api/me', { headers: { 'X-VSR': '1' }, credentials: 'same-origin', cache: 'no-store' });
         if (res.status === 401) { setWho(null); return; }
         const d = res.ok ? await res.json() : null;
-        if (d && d.state === 'ok') setStatus(d.presence);
+        if (d && d.state === 'ok') { setStatus(d.presence); edit().then((u) => u.wake(d)).catch(() => {}); }
         let w = null;
         try { w = JSON.parse(localStorage.getItem('vsr-who')); } catch { /* private mode */ }
         const initials = d && d.who ? String(d.who.initials || '').replace(/[^\p{L}]/gu, '').slice(0, 3).toUpperCase() : '';

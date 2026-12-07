@@ -102,6 +102,17 @@ the Data API.
 | `me()`, `dashboard()` | as above | also give the person's own status (`presence`: status, since, show) |
 | `private.presence_cut`, `private.presence_now` | the database itself | the last 19:00 India time, and a status as it reads now: "in" switched on before that time counts as "out" since 19:00 (PRES-4, H2-8) |
 
+### Publishing from the website (Stage 6, docs/PUBLISHING.md)
+
+| What | Who may use it | Does |
+|---|---|---|
+| `public.publish_jobs` (from Stage 3) | read only, after the email check: a PhD their own rows, the Master and the Submaster all; only the server functions write it | one row per "Publish changes": who, a one-line summary, the files, the state (`committing`, `building`, `live`, `failed`), the commit and, for a failure, a short reason word (`changed`, `refused`, `busy`, `github`, `failed`, `stopped`) |
+| `srv_publisher(p_user, p_session)` | the server functions only (secret key) | who is publishing: role, member file, name; refused before the email check or for an ended login |
+| `srv_publish_start`, `srv_publish_done`, `srv_publish_job`, `srv_publish_live` | same | start a job (at most 30 an hour per person; a job still "committing" after 10 minutes counts as failed), record its commit or failure (with an audit entry), read one job, mark it live |
+| `srv_photo_upload(p_user)` | same | counts photos sent (at most 40 an hour per person; `private.photo_uploads`, older rows removed) |
+| `recent_changes(p_before)` | the signed-in person, after the email check, through the gatekeeper (`GET /api/changes`) | Recent changes, 25 at a time, newest first: the Master and the Submaster see everyone's, a PhD only their own |
+| `me()`, `dashboard()` | as above | also say whether a publish failed and has not been seen yet (`alerts.publish_failed`, the red dot); `dashboard()` gives the first 25 Recent changes and marks the failure as seen |
+
 ## 4. The audit log (DB-4)
 
 * New entries go in only through `private.audit()`, which only the server functions may call. Someone signed in

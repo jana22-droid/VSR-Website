@@ -242,7 +242,8 @@ set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "a0000000-0000-4000-8000-000000000001", "role": "authenticated", "session_id": "c0000000-0000-4000-8000-000000000001"}';
 select is(private.session_ok(), true, 'the database now lets this session read (TFA-4)');
-select is(public.me() - 'until' - 'presence', '{"state": "ok", "role": "master", "name": "Test Master", "initials": "TM", "member": null}'::jsonb,
+select is(public.me() - 'until' - 'presence', '{"state": "ok", "role": "master", "name": "Test Master", "initials": "TM", "member": null,
+                                                "alerts": {"publish_failed": false}}'::jsonb,
   'me(): who is signed in');
 select is((public.me() -> 'presence') - 'since', '{"status": "out", "show": true}'::jsonb,
   'me(): and their own status (the Master''s is shown on the website by default, PRES-3)');

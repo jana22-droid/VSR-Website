@@ -20,7 +20,7 @@ const CHECK_WAIT = 'Please finish the robot check above, then try again.';
 const NS = 'http://www.w3.org/2000/svg';
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let ctx = null; // { slot, base, trusted, toast, setWho, modal, motion, siteKey, pi, css }
+let ctx = null; // { slot, base, trusted, toast, setWho, setStatus, edit, modal, motion, siteKey, pi, css }
 let cssReady = Promise.resolve();
 
 /** Called once by app.js with what this module may use. */
@@ -570,8 +570,103 @@ async function profilePage() {
     put(tile('Not available just now', p(dash.data.message || BUSY), h('div', { class: 'acct-actions' }, button('Try again', () => profilePage()))));
     return;
   }
-  put(h('div', { class: 'acct-grid' }, dash.data.presence ? statusTile(dash.data.presence, who.role) : null, accountTile((dash.data.account || {}).browsers || [])));
+  const alerted = !!(dash.data.alerts && dash.data.alerts.publishFailed);
+  put(h('div', { class: 'acct-grid' }, dash.data.presence ? statusTile(dash.data.presence, who.role) : null,
+    editTile(who), changesTile(dash.data.changes, alerted), accountTile((dash.data.account || {}).browsers || [])));
   ctx.setStatus?.(dash.data.presence); // fills in the big switch below as well as the one in the top bar
+  // opening this page has shown the failed publish: the red dot goes (NOTE-4; the same as in account-edit.js)
+  document.documentElement.classList.remove('who-alert');
+  $('.who-btn')?.setAttribute('aria-label', 'Your profile');
+}
+
+/** "My profile" or, for the Master, "PI page" (build context D5): where editing starts, besides the pencils. */
+function editTile(who) {
+  const pi = who.role === 'master';
+  const target = pi ? { pi: true } : { member: 'me' };
+  const go = (e) => {
+    const el = from(e);
+    if (!ctx.edit) return;
+    ctx.edit(target, { from: el }).catch(() => ctx.toast('Editing could not start. Please check your connection and try again.'));
+  };
+  const others = who.role === 'master' || who.role === 'submaster';
+  return tile(pi ? 'PI page' : 'My profile',
+    p(pi ? 'Change the PI page: the details, the biography, the lists and the photo.' : 'Change what your card and profile say, and your photo.'),
+    others ? p('Every member\'s card on the People page has a pencil too.', 'acct-small') : null,
+    p('Changes wait in a tray at the bottom of the screen until you press "Publish changes". The website shows them about 2 minutes later.', 'acct-small'),
+    h('div', { class: 'acct-actions' },
+      button(pi ? 'Edit the PI page' : 'Edit my profile', go, 'btn btn-primary btn-sm'),
+      h('a', { class: 'btn btn-ghost btn-sm', href: new URL(pi ? 'pi/' : 'people/', ctx.base).pathname }, pi ? 'Open the PI page' : 'Open the People page')));
+}
+
+/** "Recent changes" (PUB-2, NOTE-4): what was published from the website, newest first; the Master and the Submaster
+ *  see everyone's, a PhD their own. */
+const CHANGE_STATUS = { committing: 'Saving', building: 'Publishing', live: 'Live', failed: 'Not published' };
+const CHANGE_WHY = {
+  changed: 'Someone changed it on GitHub first.',
+  refused: 'GitHub did not accept it. The owner has to allow the website\'s GitHub App.',
+  busy: 'Others were publishing at the same time.',
+  github: 'GitHub could not be reached.',
+  stopped: 'It stopped before it finished.',
+  failed: 'Something went wrong.',
+};
+function changeTime(iso) {
+  const t = new Date(iso);
+  if (isNaN(t)) return '';
+  const IST = { timeZone: 'Asia/Kolkata' };
+  return t.toLocaleString('en-GB', { ...IST, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    + (new Date().getTimezoneOffset() === -330 ? '' : ' IST');
+}
+function changeItem(c, highlight) {
+  const status = Object.hasOwn(CHANGE_STATUS, c.status) ? c.status : 'failed';
+  const chip = h('span', { class: 'chg-status', 'data-status': status }, CHANGE_STATUS[status]);
+  const why = status === 'failed' ? CHANGE_WHY[c.error] || CHANGE_WHY.failed : '';
+  const li = h('li', { class: `acct-li${highlight ? ' chg-new' : ''}` },
+    h('div', { class: 'acct-li-main' }, h('div', {}, String(c.summary || 'A change')),
+      h('span', { class: 'acct-small' }, [changeTime(c.at), why].filter(Boolean).join(' \u00B7 '))),
+    chip);
+  return { li, chip, status, id: typeof c.id === 'string' ? c.id : '' };
+}
+function changesTile(changes, alerted) {
+  const items = changes && Array.isArray(changes.items) ? changes.items : [];
+  const list = h('ul', { class: 'acct-list' });
+  const msg = message();
+  let last = '';
+  let marked = !alerted;
+  const add = (batch) => {
+    const shown = [];
+    for (const c of batch) {
+      if (!c || typeof c !== 'object') continue;
+      const highlight = !marked && c.status === 'failed';
+      if (highlight) marked = true;
+      const it = changeItem(c, highlight);
+      list.append(it.li);
+      shown.push(it);
+      if (typeof c.at === 'string') last = c.at;
+    }
+    return shown;
+  };
+  const first = add(items);
+  const more = button('Show more', async (e) => {
+    const b = from(e);
+    b.disabled = true;
+    const r = await api(`changes?before=${encodeURIComponent(last)}`);
+    b.disabled = false;
+    if (r.status === 401) { ctx.setWho(null); profilePage(); return; }
+    if (r.status !== 200 || !Array.isArray(r.data.items)) { say(msg, r.data.message || BUSY); return; }
+    say(msg, '');
+    add(r.data.items);
+    if (!r.data.more) b.remove();
+  });
+  // a change still publishing: asked once whether the website shows it yet (the chip after publishing may be gone)
+  for (const it of first.filter((x) => x.status === 'building' && x.id).slice(0, 3)) {
+    api(`publish/${it.id}`).then((r) => {
+      if (r.status === 200 && r.data.job && r.data.job.status === 'live') { it.chip.dataset.status = 'live'; it.chip.textContent = CHANGE_STATUS.live; }
+    });
+  }
+  return tile('Recent changes',
+    items.length ? list : p('Nothing has been published from the website yet.', 'acct-muted'),
+    items.length && changes.more && last ? h('div', { class: 'acct-actions' }, more) : null,
+    msg);
 }
 
 /** "My status" (build context D4, PRES-1, PRES-4): the big switch (app.js handles every [data-status] button) and

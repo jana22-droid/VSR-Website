@@ -78,9 +78,10 @@ insert into auth.sessions (id, user_id, created_at, updated_at) values
   ('b0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003', now(), now()),
   ('b0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000004', now(), now())
   on conflict (id) do nothing;
--- Sharan B: "in", shown, switched on two hours ago; the Master: "out", hidden (from above)
+-- Sharan B: "in", shown, switched on earlier today (half-way between the last 19:00 IST and now, so the test passes
+-- at any hour); the Master: "out", hidden (from above)
 alter table public.presence disable trigger presence_before_update;
-update public.presence set status = 'in', show_public = true, updated_at = now() - interval '2 hours'
+update public.presence set status = 'in', show_public = true, updated_at = (select at + (now() - at) / 2 from cut)
   where user_id = 'a0000000-0000-4000-8000-000000000003';
 alter table public.presence enable trigger presence_before_update;
 create temporary table before_master as
@@ -91,11 +92,11 @@ set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "a0000000-0000-4000-8000-000000000003", "role": "authenticated", "session_id": "b0000000-0000-4000-8000-000000000003"}';
 select is(public.me() -> 'presence',
-          jsonb_build_object('status', 'in', 'since', now() - interval '2 hours', 'show', true),
+          jsonb_build_object('status', 'in', 'since', (select at + (now() - at) / 2 from cut), 'show', true),
           'me() gives the own status');
 select is(public.dashboard() -> 'presence', public.me() -> 'presence', 'and so does the Profile page''s dashboard()');
 select is(public.set_presence(p_show => false),
-          jsonb_build_object('status', 'in', 'since', now() - interval '2 hours', 'show', false),
+          jsonb_build_object('status', 'in', 'since', (select at + (now() - at) / 2 from cut), 'show', false),
           'hiding the status keeps "in" and its "since"');
 select is(public.set_presence('out'), jsonb_build_object('status', 'out', 'since', now(), 'show', false),
           'switching to "out" records the time');

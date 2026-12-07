@@ -185,7 +185,7 @@ test('a new member file: keys in the usual order, and it reads back as given', (
 });
 
 test('the module is plain JavaScript without imports, so Edge Functions and the Worker can use it as it is', () => {
-  const src = read('scripts/lib/parse.mjs');
+  const src = read('supabase/functions/_shared/parse.mjs');
   assert.doesNotMatch(src, /^\s*import\s/m);
   assert.doesNotMatch(src, /\brequire\(|\bprocess\.\w|\bBuffer\.\w|\bDeno\.\w|['"]node:/);
   // and only plain characters: invisible ones are written as \u escapes

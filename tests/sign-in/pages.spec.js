@@ -16,8 +16,8 @@ test('Profile: the trusted browser, a new password with its code, then signing o
   await expect(page).toHaveURL(/\/profile\/$/);
   await expect(page.locator('[data-acct-title]')).toHaveText(/^Welcome back/);
   await expect(page.locator('[data-acct-sub]')).toHaveText(/this browser is trusted until (Mon|Tue|Wed|Thu|Fri|Sat|Sun) night$/);
-  await expect(page.locator('.acct-li')).toHaveCount(1);
-  await expect(page.locator('.acct-li')).toContainText('This browser');
+  await expect(page.locator('#account .acct-li')).toHaveCount(1); // the trusted browsers (Recent changes has rows too)
+  await expect(page.locator('#account .acct-li')).toContainText('This browser');
   if (!isPhone(info)) await expect(page.locator('.nav-profile.is-active'), 'the menu marks Profile').toHaveCount(1);
   await axe(page, 'main');
 
