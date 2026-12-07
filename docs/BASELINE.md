@@ -47,6 +47,13 @@ by 309 B gzipped and the home page by 401 B gzipped. Layout shift for a visitor 
 next visit stays at or below 0.02 (tested in `tests/sign-in/`). The copy without signing in (GitHub Pages) carries
 the same `app.js` but never shows **Log in**.
 
+**Stage 5 (status dots, 6 December 2026):** same method. Visitors now get **2,413 B** more JavaScript of the
+3,072 B allowed (Stage 5 added 1,434 B: the status switch and the dots). The home page, PI, People and Contact
+make one small request after the page has loaded (`/api/public/presence`, 59 bytes for this lab today, never more
+than 2 kB), at most once a minute while the page stays open; every other page makes no new request. The dots sit
+on top of photos and cards, so layout shift stays at or below 0.02 (tested in `tests/sign-in/status.spec.js`).
+The copy without signing in (GitHub Pages) shows no dots and makes no status request (docs/STATUS.md).
+
 ## 2. Lighthouse
 
 Lighthouse 13.7.0, 5 runs per row, medians. Phone = Lighthouse's default mobile test (slow 4G, slow processor,

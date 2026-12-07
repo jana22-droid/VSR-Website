@@ -89,10 +89,10 @@ something failed — open **Details** to see what.
 | Browser tests | every page opens with zero errors on a computer and a phone, dark and light; menus, theme switch, profile dialog, works without JavaScript, works offline; short intros are not justified; the locked animations take the right path | `npm run build`, then `npm run test:e2e` |
 | npm audit | no known security problems in the libraries the site is built with | `npm audit --omit=dev` |
 | gitleaks | no password, key or token anywhere in the history | see `docs/SECURITY.md` |
-| Header check | on the Cloudflare copy, every page, file and `/api/` answer carries the security headers and the right caching, and the security policy allows exactly the inline code of each page (122 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | `npm run cloudflare`, then `npm run check-headers -- http://127.0.0.1:8787/` |
+| Header check | on the Cloudflare copy, every page, file and `/api/` answer carries the security headers and the right caching, and the security policy allows exactly the inline code of each page (137 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | `npm run cloudflare`, then `npm run check-headers -- http://127.0.0.1:8787/` |
 | Browser tests on the Cloudflare copy | all of the browser tests again, as Cloudflare serves the site, failing on anything the security policy would block | `npm run cloudflare`, then `E2E_BASE=http://127.0.0.1:8787/ npm run test:e2e` |
 | Database tests | for every role (visitor, PhD, Submaster, Master, ended login), every table and function of the back-office database allows exactly what it should; Supabase's Security and Performance Advisors give no warning; the Data API exposes nothing else | needs Docker: `npm run db:tools`, `npm run db:start`, then `npm run test:db` |
-| Sign-in tests | signing in works as the rules say, in a real browser on a computer and a phone, dark and light: the email code on a new browser, no code on days 2 and 3, a code again on day 4 and on the 6th sign-in of a day (with a simulated clock), wrong passwords and codes, the limits, forged requests, changing and resetting a password, keyboard-only use and accessibility (axe) | needs Docker: `npm run db:tools`, `npm run auth:start`, a build with `SIGN_IN=on` (docs/SIGN-IN.md, section 4), then `npm run test:sign-in` |
+| Sign-in tests | signing in works as the rules say, in a real browser on a computer and a phone, dark and light: the email code on a new browser, no code on days 2 and 3, a code again on day 4 and on the 6th sign-in of a day (with a simulated clock), wrong passwords and codes, the limits, forged requests, changing and resetting a password, keyboard-only use and accessibility (axe); the status switch and the dots visitors see (docs/STATUS.md) | needs Docker: `npm run db:tools`, `npm run auth:start`, a build with `SIGN_IN=on` (docs/SIGN-IN.md, section 4), then `npm run test:sign-in` |
 | Visitors' budget | people who never sign in get at most 3 kB more JavaScript than before signing in existed, and no public page loads a sign-in file | after a build: `npm run check-budget` |
 
 The browser tests need Playwright's Chromium once: `npx playwright install chromium`.
@@ -100,7 +100,7 @@ Speed is measured with `node scripts/measure.mjs <site address>` (and compared w
 `node scripts/compare-speed.mjs`); the numbers to beat are in [`docs/BASELINE.md`](docs/BASELINE.md).
 Security rules and the owner's checklist are in [`docs/SECURITY.md`](docs/SECURITY.md); Cloudflare's set-up in
 [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md); the database in [`docs/DATABASE.md`](docs/DATABASE.md); signing in (and how to switch it on online) in
-[`docs/SIGN-IN.md`](docs/SIGN-IN.md).
+[`docs/SIGN-IN.md`](docs/SIGN-IN.md); the status dots in [`docs/STATUS.md`](docs/STATUS.md).
 
 ## How it works
 
@@ -128,7 +128,8 @@ tools/       speed-test.html: GitHub Pages against Cloudflare, from your own com
 supabase/    the back-office database: migrations/ (tables and access rules), tests/ (every role), seed.sql
              (test logins, local only), config.toml (local settings, no secrets)
 docs/        SECURITY.md (rules and checklist), BASELINE.md (speed and size to beat), CLOUDFLARE.md (set-up),
-             DATABASE.md (tables, who may see what, how it is tested)
+             DATABASE.md (tables, who may see what, how it is tested), SIGN-IN.md (signing in),
+             STATUS.md (status dots)
 .github/workflows/deploy.yml   builds and publishes on every push to main (GitHub Pages and the Cloudflare test
                                site), checks IISER 4× a day, rebuilds every night at 00:20 India time
 .github/workflows/ci.yml       tests every change before it reaches main (read-only)

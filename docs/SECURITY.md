@@ -18,10 +18,11 @@ A *secret* is any password, key or token. The rules:
    repository.
 5. If a secret was ever pasted somewhere it should not be, treat it as leaked (section 6).
 
-## 2. What protects the site today (Stage 4)
+## 2. What protects the site today (Stage 5)
 
 The site is still a static site with no forms, and nobody can sign in online yet. Signing in is built and tested
-since Stage 4 (docs/SIGN-IN.md), and the database for the back office since Stage 3 (docs/DATABASE.md), but both
+since Stage 4 (docs/SIGN-IN.md), the status dots since Stage 5 (docs/STATUS.md), and the database for the back
+office since Stage 3 (docs/DATABASE.md), but all of them
 run only on test machines until the owner makes the online accounts (docs/SIGN-IN.md, section 6). GitHub Pages
 never gets signing in. GitHub Pages is still the real
 address; since Stage 1 the same build is also served by Cloudflare at the test site
@@ -50,7 +51,8 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Trusted Types: only the site's own code may turn text into page content, which stops DOM-based cross-site scripting (Chrome, Edge and browsers built on them; others ignore it) | the policy, and `src/js/app.js` | Cloudflare, since 4 December 2026 |
 | Pages are checked with the server on every visit; files whose names carry a fingerprint (`app.8db7c0bb.js`) are kept for a year; signed-in pages (`/profile/`, later stages) are never stored | same | Cloudflare, since Stage 1 |
 | The test site and pull-request previews are kept out of search engines (`X-Robots-Tag: noindex`); the real address will not be | same | Cloudflare, since Stage 1 |
-| The gatekeeper (Worker) runs only for `/api/` addresses; it answers only its fixed list of sign-in addresses and the policy-report address (everything else "not found"; nothing is passed through to the database), never lets an answer be stored, and sends the same security headers with a policy that allows nothing | `worker/src/index.ts`, `worker/src/auth.ts` | Cloudflare, since Stage 1; sign-in addresses from Stage 4 (docs/SIGN-IN.md) |
+| The gatekeeper (Worker) runs only for `/api/` addresses; it answers only its fixed list of sign-in addresses, the two status addresses and the policy-report address (everything else "not found"; nothing is passed through to the database), never lets a browser store an answer, and sends the same security headers with a policy that allows nothing | `worker/src/index.ts`, `worker/src/auth.ts`, `worker/src/presence.ts` | Cloudflare, since Stage 1; sign-in addresses from Stage 4 (docs/SIGN-IN.md); status addresses from Stage 5 (docs/STATUS.md) |
+| Status dots: only the signed-in member can switch their own status, and only after the email check; the database records the time of a switch; visitors get only "in/out since" with a 5-letter key per member (no name, email or id), under 2 kB, kept 30 seconds by the gatekeeper and Cloudflare's cache (so a flood of visitors cannot flood the database; the per-address limit counts only database reads); the address takes nothing added to it, so the cache cannot be bypassed; any problem shows no dots | database, `worker/src/presence.ts`, `worker/src/auth.ts` | ready since Stage 5; tested on every pull request (pgTAP, unit tests, Data API check, `tests/sign-in/status.spec.js`, header check) |
 | The offline helper never stores or answers `/api/` addresses from a copy | `src/sw.js` | on since Stage 1 |
 | Pages the offline helper builds while offline keep the security headers of the stored copy | `src/sw.js` | on since 4 December 2026 |
 | The connection: TLS 1.3 with post-quantum key exchange, a trusted certificate, forward secrecy, no known weakness, HSTS (SSL Labs, 4 December 2026) | Cloudflare | on. On workers.dev Cloudflare also still accepts TLS 1.0 and 1.1, which no account can change (SSL Labs grade B); on the lab's domain they are switched off at the launch (A+; docs/CLOUDFLARE.md, section 7), and the header check fails if they are not |
@@ -72,7 +74,7 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Changing the password needs the current one and a session that has passed the email code (the password alone is not enough), signs out every other browser, asks this one for a code and sends a "password was changed" email; step-up (the password again, also only after the email code) for 10 minutes before sensitive actions; "Sign out everywhere" | gatekeeper, `supabase/functions/account` | same |
 | Passwords: 12 characters or more, letters and digits, not a well-known one; set-password and reset links last 1 hour, work once, and carry their key after `#` (never in a server log) | Supabase Auth, the password pages | same |
 | The policy on the copy with signing in allows exactly one outside address, Cloudflare's bot check (`challenges.cloudflare.com`), and nothing else; the sign-in code loads only when someone presses "Log in" | `scripts/lib/headers.mjs`, `src/js/app.js` | same; the header check fails if the policy allows anything more |
-| Visitors who never sign in get at most 3 kB more JavaScript (today 979 B), no extra request and no layout shift | `scripts/check-visitor-budget.mjs`, `tests/sign-in/pages.spec.js` | checked on every pull request |
+| Visitors who never sign in get at most 3 kB more JavaScript (today 2,413 B), no layout shift, and no extra request except one small status request on the four pages that show status dots (docs/STATUS.md) | `scripts/check-visitor-budget.mjs`, `tests/sign-in/pages.spec.js` | checked on every pull request |
 
 ## 3. Automatic checks (what a red cross means)
 
@@ -82,9 +84,9 @@ send its own headers). The test site becomes the real site at the launch. What i
 | Browser tests (`npm run test:e2e`) | same | a page shows an error, breaks a layout rule, or a locked animation takes the wrong path |
 | `npm audit --omit=dev --audit-level=high` | same, and every Monday | a library used to build the site has a known high or critical problem |
 | gitleaks (whole history) | same, and every Monday | anything that looks like a password, key or token is found in any commit |
-| Header check (`scripts/check-headers.mjs`: 122 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
+| Header check (`scripts/check-headers.mjs`: 137 checks on a local copy; on Cloudflare itself also compression, HTTP/3 and the TLS versions of the connection) | every pull request and branch push (against `npx wrangler dev` on the test machine); after every publish to the test site; on every preview | a page, file or `/api/` answer lacks a security header, has the wrong caching, the policy misses an inline script's hash, the policy is enforced too early, or noindex is missing on workers.dev |
 | Browser tests on the Cloudflare copy | every pull request and branch push | anything above, or anything the security policy would block (Chrome only notes such things quietly, so the tests listen for them) |
-| Database tests (`npm run test:db`: 218 pgTAP checks for every role, the Security and Performance Advisors, 22 Data API checks; docs/DATABASE.md, section 7) | every pull request and branch push, on a database started on the test machine | any role can read or change more (or less) than docs/DATABASE.md says, a role rule or the audit log's lock is broken, the Advisors give a warning, or the Data API exposes a table, the `private` schema or GraphQL |
+| Database tests (`npm run test:db`: 332 pgTAP checks for every role, the Security and Performance Advisors, 23 Data API checks; docs/DATABASE.md, section 7) | every pull request and branch push, on a database started on the test machine | any role can read or change more (or less) than docs/DATABASE.md says, a role rule or the audit log's lock is broken, the Advisors give a warning, or the Data API exposes a table, the `private` schema or GraphQL |
 | Sign-in tests (`npm run test:sign-in`: a real browser on computer and phone, dark and light, against the local gatekeeper and database, with the real bot check in its test mode; docs/SIGN-IN.md, section 5) | every pull request and branch push | a code is not asked when it should be (new browser, day 4, the 6th sign-in) or is asked when it should not, a cookie, limit or forged-request rule is broken, a page has an accessibility error (axe), the keyboard gets lost, or anything moves when the avatar appears |
 | Visitors' budget (`npm run check-budget`) | same | the copy with signing in gives visitors more than 3 kB of extra JavaScript, or a public page loads a sign-in file |
 

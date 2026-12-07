@@ -282,6 +282,20 @@ try {
     const wrong = Object.entries(SECURITY).filter(([k, v]) => h(res, k) !== v).map(([k]) => k);
     check(!wrong.length && /default-src 'none'/.test(h(res, 'Content-Security-Policy') || ''), `${method} /${path}: security headers${wrong.length ? ` (missing or different: ${wrong.join(', ')})` : ''}`);
   }
+  // the status dots (Stage 5): asked as the site's own pages ask, JSON for anyone (or 503 before the database is set
+  // up), never stored by browsers, no cookie, not readable by other websites; asked from elsewhere, refused
+  {
+    const { res, text } = await get('api/public/presence', { headers: { 'X-VSR': '1', 'Sec-Fetch-Site': 'same-origin' } });
+    let body = null;
+    try { body = JSON.parse(text); } catch { /* not JSON */ }
+    const ok = res.status === 200 ? !!body && typeof body.people === 'object' && text.length <= 2048 : res.status === 503 && !!body?.error;
+    check(ok, `GET /api/public/presence: the status dots answer (status ${res.status}${res.status === 200 ? `, ${text.length} bytes` : ''})`);
+    const wrong = Object.entries(SECURITY).filter(([k, v]) => h(res, k) !== v).map(([k]) => k);
+    check(h(res, 'Cache-Control') === 'no-store' && !h(res, 'Set-Cookie') && !h(res, 'Access-Control-Allow-Origin') && !wrong.length,
+      `GET /api/public/presence: never stored, no cookie, security headers${wrong.length ? ` (missing or different: ${wrong.join(', ')})` : ''}`);
+    const other = await get('api/public/presence', { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    check(other.res.status === 403, `GET /api/public/presence from another website: refused (status ${other.res.status})`);
+  }
 } catch (e) {
   check(false, e.message);
 }

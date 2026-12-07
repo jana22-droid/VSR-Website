@@ -4,7 +4,11 @@
 -- database clock stands still within a transaction), so passing time is shown by moving stored times back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(90);
+select plan(91);
+
+-- start from the statuses every new login gets (out; only the Master shown), whatever earlier hand checks on this
+-- computer left behind (everything in this file is rolled back at the end)
+update public.presence p set status = 'out', show_public = (select role = 'master' from public.profiles where user_id = p.user_id);
 
 -- start from no sign-in history at all, even on a local database that has been used (undone with the rest at the end)
 delete from private.second_factor_codes;
@@ -238,8 +242,10 @@ set local role authenticated;
 set local request.jwt.claims to
   '{"sub": "a0000000-0000-4000-8000-000000000001", "role": "authenticated", "session_id": "c0000000-0000-4000-8000-000000000001"}';
 select is(private.session_ok(), true, 'the database now lets this session read (TFA-4)');
-select is(public.me() - 'until', '{"state": "ok", "role": "master", "name": "Test Master", "initials": "TM", "member": null}'::jsonb,
+select is(public.me() - 'until' - 'presence', '{"state": "ok", "role": "master", "name": "Test Master", "initials": "TM", "member": null}'::jsonb,
   'me(): who is signed in');
+select is((public.me() -> 'presence') - 'since', '{"status": "out", "show": true}'::jsonb,
+  'me(): and their own status (the Master''s is shown on the website by default, PRES-3)');
 reset role;
 set local role service_role;
 select is(public.srv_code_store('a0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001',

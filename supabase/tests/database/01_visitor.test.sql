@@ -3,6 +3,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(21);
 
+-- start from the statuses every new login gets (out; only the Master shown), whatever earlier hand checks on this
+-- computer left behind (everything in this file is rolled back at the end)
+update public.presence p set status = 'out', show_public = (select role = 'master' from public.profiles where user_id = p.user_id);
+
 -- Fixtures, made as the owner: an open and a closed form, one application, one appointment, one block, one job.
 insert into public.application_forms (kind, title, fields, open) values
   ('phd', 'PhD positions', '[{"id": "name", "label": "Name", "type": "short", "required": true}]', true),

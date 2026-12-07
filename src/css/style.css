@@ -265,6 +265,30 @@ sub, sup { font-size: .72em; line-height: 0; }
 .who-btn::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--who-p, none) center / cover no-repeat; }
 .who-i::before { content: var(--who-i, ""); }
 .who-btn:hover { box-shadow: var(--glass-hi), var(--neon); }
+/* status (build context D4; only in the copy built with signing in): the round switch left of the theme button for
+   signed-in users (PRES-1; phones and tablets: in the More sheet), and the public dots (PRES-2). Green and filled
+   means in; a red ring means not in, so the two differ in shape too, not only in colour; every dot has words. */
+:root { --in: #2fd36b; --out: #ff4d4f; }
+.status-btn, :root:not(.who) .sheet-status { display: none; }
+:root.who .status-btn { display: grid; width: 40px; height: 40px; }
+.status-dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted); opacity: .55; transition: background-color .25s var(--ease), box-shadow .25s var(--ease), opacity .25s; }
+[data-state="in"] .status-dot { opacity: 1; background: var(--in); box-shadow: 0 0 0 3px rgba(47, 211, 107, .2), 0 0 12px rgba(47, 211, 107, .55); }
+[data-state="out"] .status-dot { opacity: 1; box-shadow: inset 0 0 0 2.5px var(--out), 0 0 0 3px rgba(255, 77, 79, .12); }
+.dot-host { position: relative; }
+.dot-chip { position: absolute; z-index: 2; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 5px 11px 5px 9px; border-radius: 999px; font-size: .8rem; font-weight: 600; line-height: 1.25; color: var(--text); white-space: nowrap; background: color-mix(in srgb, var(--surface-solid) 88%, transparent); box-shadow: 0 0 0 1px var(--border-2), 0 8px 20px -10px var(--shade-60); pointer-events: none; animation: dot-in .4s var(--ease) both; }
+.dot-chip i { flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--out); }
+.dot-chip.is-in i { background: var(--in); box-shadow: 0 0 8px rgba(47, 211, 107, .7); }
+.dot-chip small:empty { display: none; }
+.dot-chip small { font: inherit; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.dot-chip small::before { content: '·'; content: '·' / ''; }
+@keyframes dot-in { from { opacity: 0; } }
+.pi-strip > .dot-chip { left: 14px; top: 100%; bottom: auto; transform: translateY(-50%); }
+/* the Contact office card is narrow on smaller laptops: the time goes on a second line, beside the card's icon */
+.contact-card > .dot-chip { left: auto; right: 14px; top: 16px; bottom: auto; display: inline-grid; grid-template-columns: auto auto; column-gap: 6px; border-radius: 14px; padding: 6px 12px 6px 10px; }
+.contact-card > .dot-chip small { grid-column: 2; font-size: .74rem; line-height: 1.2; }
+.contact-card > .dot-chip small::before { content: none; }
+.member-photo > .dot-chip { left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 4px 9px 4px 7px; font-size: .74rem; }
+.profile-photo > .dot-chip { left: 28px; bottom: 28px; }
 .ic-sun { display: none; }
 :root[data-theme="light"] .ic-sun { display: block; }
 :root[data-theme="light"] .ic-moon { display: none; }
@@ -870,6 +894,9 @@ picture[data-defer] img { color: transparent; }
 /* ---- toast ---- */
 .toast { position: fixed; left: 50%; bottom: calc(24px + var(--tabbar-h) + var(--tabbar-gap) + var(--safe-b)); z-index: 95; transform: translate(-50%, 140%); padding: 12px 20px; border-radius: 999px; font-size: 1rem; font-weight: 500; opacity: 0; visibility: hidden; transition: transform .6s var(--ease-out), opacity .35s var(--ease), visibility 0s linear .6s; pointer-events: none; max-width: calc(100vw - 32px); }
 .toast.is-on { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .6s var(--ease-out), opacity .35s var(--ease), visibility 0s; }
+/* with the More sheet open, a message comes from the top, so it never covers the row that was tapped (the status switch) */
+.sheet:not([hidden]) ~ .toast { top: calc(16px + env(safe-area-inset-top, 0px)); bottom: auto; transform: translate(-50%, -140%); }
+.sheet:not([hidden]) ~ .toast.is-on { transform: translate(-50%, 0); }
 /* (hidden, not just transparent, while it is away: its frosted glass would otherwise be redone in every scroll and
    transition frame, unseen) */
 
@@ -997,9 +1024,14 @@ picture[data-defer] img { color: transparent; }
 @media (max-width: 1180px) {
   :root.who .mainnav-link { padding-inline: 8px; }
 }
+/* signed in on a laptop narrower than 1440 px: the status switch takes the place of "Join us" (lab members are in
+   already; the Contact page and the home page still invite visitors), so the menu keeps its room and stays centred */
+@media (min-width: 1080px) and (max-width: 1439.98px) {
+  :root.who .join-btn { display: none; }
+}
 @media (max-width: 1079px) {
   :root { --topbar-h: 64px; --tabbar-h: 64px; --tabbar-gap: 22px; }
-  .mainnav, .join-btn { display: none; }
+  .mainnav, .join-btn, :root.who .status-btn { display: none; }
   .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; }
   .topbar .brand { padding: 4px 14px 4px 5px; }
   .logo-mark { width: 34px; height: 34px; }

@@ -447,7 +447,7 @@ async function main() {
   // dates in India time: the daily build runs at 00:20 there, when it is still the day before on GitHub's clock
   const d = {
     lab, pi, research, funding, pubs, pubStats, members: membersData, past, collaborators, news, gallery, campus,
-    groupAuthorNames, year: Math.floor(month / 100), commit,
+    groupAuthorNames, year: Math.floor(month / 100), commit, signIn: !!signIn,
     buildDate: now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }),
     descriptions: {
       home: lab.intro,
