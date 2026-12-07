@@ -13,7 +13,7 @@ Everything written on the website lives in these plain-text files. Edit a file o
 | `funding.txt` | Projects, computing facility, software |
 | `collaborators.txt` | Collaborators (joint papers are counted automatically) |
 | `past-members.txt` | Past project and visiting students (one line each) |
-| `tenure.txt` | How long each kind of member usually stays (e.g. BS-MS major project: until June of the year after joining). Members added through the website get their `Left:` date from it |
+| `tenure.txt` | How long each kind of member usually stays (e.g. BS-MS major, MSc and IPhD project: until June of the year after joining). Members added through the website get their `Left:` date from it |
 
 **Format:** `Key: value` lines. In files with several entries, entries are separated by a line
 with three dashes `---`. Lines starting with `#` are comments. Long text can continue on the

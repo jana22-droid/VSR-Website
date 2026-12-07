@@ -15,5 +15,6 @@
 # Role words                   | ends in month | years after joining
 BS-MS Major Project            | June          | 1
 MSc Project                    | June          | 1
+IPhD Project                   | June          | 1
 PhD                            | none          (set by the Master or Submaster when known)
 Visiting / Intern              | ask           (picked when adding)

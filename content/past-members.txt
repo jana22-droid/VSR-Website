@@ -4,6 +4,7 @@
 #
 #  Lines starting with "## " are section headings. Every other line is one
 #  person, shown exactly as written. Add new lines at the top of a section.
+#  The roll number in brackets is optional: leave it out to keep it hidden.
 # ============================================================================
 
 ## Project Students (MSc)

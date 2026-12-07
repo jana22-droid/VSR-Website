@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  parseRecords, get, all, aliases, parseMonthYear, isPresent, hasLeft, indiaMonth, tenureRules, MEMBER_KEYS, GALLERY_KEYS,
+  parseRecords, get, all, aliases, parseMonthYear, isPresent, hasLeft, indiaMonth, tenureRules, lastContentChange, idChoice, MEMBER_KEYS, GALLERY_KEYS,
 } from './lib/parse.mjs';
 import { initImages, processImage, IMAGE_EXT, makeIcons } from './lib/images.mjs';
 import { ACCOUNT_PAGES, ROUTES, accountPage, layout, pages, plain } from './lib/render.mjs';
@@ -116,6 +116,27 @@ function buildCommit() {
   try { sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { /* not a git checkout */ }
   if (!ok(sha)) sha = process.env.GITHUB_SHA || '';
   return ok(sha) ? sha : 'unknown';
+}
+// The folders that hold what visitors read (text, member and gallery files, photos and covers). A change anywhere
+// else (code, design, docs, workflows), or to the help files in those folders (README.md), does not change the
+// "Last updated" day.
+const CONTENT_PATHS = ['content', 'members', 'gallery', 'assets', ':(exclude,glob)**/README.md'];
+// When the last commit that changed one of those folders was made. --first-parent: on main, a merged pull request
+// counts on the day it was merged, not the day its commits were written. A copy cloned with only the newest commit
+// (a "shallow" clone) cannot see older changes, so the build warns and the footer shows the build day instead; the
+// workflows clone the whole history for this (without the file contents of old commits, so it stays small).
+function lastContentCommit() {
+  const git = (args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    // checked first: in a shallow copy the oldest commit it has looks as if it added every file, so git log would
+    // quietly name that commit
+    if (git(['rev-parse', '--is-shallow-repository']) === 'true') return { date: null, why: 'this copy was cloned without its history' };
+    const iso = git(['log', '-1', '--first-parent', '--format=%cI', '--', ...CONTENT_PATHS]);
+    if (iso) return { date: new Date(iso) };
+    return { date: null, why: 'no commit changed the content folders' };
+  } catch {
+    return { date: null, why: 'this is not a git checkout' };
+  }
 }
 // Signing in (build context C4, D1) is switched on only for the copy that has the gatekeeper (the Cloudflare copy):
 // SIGN_IN=on together with TURNSTILE_SITE_KEY, the public key of Cloudflare's bot check (nothing secret: every visitor's
@@ -301,6 +322,7 @@ async function main() {
   }
 
   const members = [];
+  const lefts = []; // every "Left:" line, for the day a member last moved to the alumni (the footer's "Last updated")
   const avatarSources = []; // { key: 'members/2022/Name.txt' (as the database names the login's member file), abs, name, focus }
   for (const p of people) {
     const where = rel(p.txt || p.img);
@@ -327,6 +349,7 @@ async function main() {
     // a "Left:" month that has not ended yet in India means a current member until it ends (BLD-2); the daily build
     // just after midnight moves them to the alumni (MEM-3)
     const leftAlready = hasLeft(left, month);
+    lefts.push(left);
     if (!isPresent(left) && parseMonthYear(left) === null) warn(`${where}: "Left: ${left}" is not a month and year (like June 2027), so this member is shown as an alumnus`);
     else if (left && !leftAlready) console.log(`  · ${name} stays a current member until the end of ${left}`);
     const alumni = leftAlready || /alum|former|past/.test(status) || relParts.some((x) => /^(alumni|past|former)/i.test(x));
@@ -343,9 +366,12 @@ async function main() {
     const website = all(rec, 'website').find(isHttp) || '';
     if (all(rec, 'email').length && !email) warn(`${where}: email address looks invalid — not shown`);
     const id = `${slug(name)}-${hash(where).slice(0, 5)}`;
+    // each person decides whether their roll number is shown ("Show ID: no" hides it); hidden, it never reaches a page
+    const idShown = idChoice(get(rec, 'showid'));
+    if (!idShown.understood) warn(`${where}: "Show ID: ${get(rec, 'showid')}" is not yes or no, so the roll number is hidden to be safe`);
     if (p.txt && photoAbs) avatarSources.push({ key: rel(p.txt), abs: photoAbs, name, focus: get(rec, 'focus') });
     members.push({
-      id, name, role, category, idno: get(rec, 'id'), joined: get(rec, 'joined'), left: alumni ? (left || '') : '',
+      id, name, role, category, idno: idShown.show ? get(rec, 'id') : '', joined: get(rec, 'joined'), left: alumni ? (left || '') : '',
       joinedKey: parseMonthYear(get(rec, 'joined')) || (batch ? Number(batch) * 100 : 999999),
       leftKey: parseMonthYear(left) || 0,
       from: get(rec, 'from'), about, email, thesis: get(rec, 'thesis'), now: get(rec, 'now'),
@@ -443,12 +469,18 @@ async function main() {
   const campusAbs = path.join(ROOT, 'assets/images/campus.jpg');
   const campus = fs.existsSync(campusAbs) ? await img(campusAbs, 'misc', 'figure', 'campus') : null;
 
+  // ---- the footer's "Last updated": the latest content change, not the build day ----------------------------------
+  const contentCommit = lastContentCommit();
+  if (!contentCommit.date) warn(`"Last updated" cannot see when the content last changed (${contentCommit.why}), so it shows the build day`);
+  const updated = lastContentChange({ commitDate: contentCommit.date, lefts, now });
+  console.log(`  last content change: ${updated.toISOString()}`);
+
   // ---- assemble -----------------------------------------------------------------------------------
   // dates in India time: the daily build runs at 00:20 there, when it is still the day before on GitHub's clock
   const d = {
     lab, pi, research, funding, pubs, pubStats, members: membersData, past, collaborators, news, gallery, campus,
     groupAuthorNames, year: Math.floor(month / 100), commit, signIn: !!signIn,
-    buildDate: now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }),
+    lastUpdated: updated.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' }),
     descriptions: {
       home: lab.intro,
       research: lab.researchIntro || 'We explore the early events taking place in photoexcited molecules using computational studies.',

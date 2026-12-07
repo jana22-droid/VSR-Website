@@ -293,7 +293,7 @@ function footer(d) {
   </div>
   <div class="container footer-bottom">
     <span>© ${d.year} ${esc(L.name)}, ${esc(L.institute)}</span>
-    <span>Last updated ${esc(d.buildDate)}</span>
+    <span>Last updated ${esc(d.lastUpdated)}</span>
   </div>
 </footer>`;
 }

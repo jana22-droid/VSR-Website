@@ -191,3 +191,13 @@ test('the module is plain JavaScript without imports, so Edge Functions and the 
   // and only plain characters: invisible ones are written as \u escapes
   assert.doesNotMatch(src, /[^\x00-\x7F]/);
 });
+
+test('the editor can add, change and remove the "Show ID:" line without touching the other lines', () => {
+  const text = 'Name: Anu Raj\nRole: MSc Project Student\nID: MSC26001\nJoined: August 2026\n';
+  const hidden = updateRecord(text, { showid: 'no' }, M);
+  assert.equal(hidden, 'Name: Anu Raj\nRole: MSc Project Student\nID: MSC26001\nJoined: August 2026\nShow ID: no\n');
+  assert.equal(get(parseRecords(hidden, M)[0], 'showid'), 'no');
+  const shown = updateRecord(hidden, { showid: 'yes' }, M);
+  assert.equal(get(parseRecords(shown, M)[0], 'showid'), 'yes');
+  assert.equal(updateRecord(hidden, { showid: '' }, M), text);
+});

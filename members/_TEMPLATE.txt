@@ -5,6 +5,8 @@
 Name: Anu Raj
 Role: MSc Project Student
 ID: MSC26001
+# To keep your roll number off the website, add this line:
+# Show ID: no
 Joined: August 2026
 From: Kerala
 About: One or two sentences about what you work on.

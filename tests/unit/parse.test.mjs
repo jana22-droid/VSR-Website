@@ -1,7 +1,9 @@
 // Unit tests for the "Key: value" content parser (scripts/lib/parse.mjs). Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRecords, normalizeKey, cleanText, get, all, aliases, parseMonthYear, isPresent } from '../../scripts/lib/parse.mjs';
+import {
+  parseRecords, normalizeKey, cleanText, get, all, aliases, parseMonthYear, isPresent, idChoice, MEMBER_KEYS, MEMBER_LABELS,
+} from '../../scripts/lib/parse.mjs';
 
 test('normalizeKey ignores case, spaces, dashes and underscores', () => {
   for (const k of ['Thesis title', 'thesis_title', 'THESISTITLE', 'thesis-title']) assert.equal(normalizeKey(k), 'thesistitle');
@@ -77,3 +79,27 @@ test('isPresent: empty and "present"-like words mean the person is still here', 
 
 // A4 "Future end dates", fixed in Stage 2: the alumni rule (hasLeft) and the tenure rules are tested in
 // tests/unit/tenure.test.mjs.
+
+// Roll numbers (the owner's decision of 7 December 2026): each person decides on their own profile whether theirs
+// is shown. No "Show ID:" line keeps it shown, as before; anything that is not clearly yes hides it.
+test('idChoice: yes or no line decides whether the roll number is shown, and an unclear word hides it', () => {
+  for (const v of [undefined, null, '', '   ', 'yes', 'Yes', 'YES.', 'y', 'show', 'shown', 'visible', 'on', 'true', '1']) {
+    assert.deepEqual(idChoice(v), { show: true, understood: true }, JSON.stringify(v));
+  }
+  for (const v of ['no', 'No', 'NO!', 'n', 'hide', 'hidden', 'off', 'false', '0', 'private']) {
+    assert.deepEqual(idChoice(v), { show: false, understood: true }, JSON.stringify(v));
+  }
+  for (const v of ['nope', 'maybe', 'yes please', 'no thanks', 'IMS22150']) {
+    assert.deepEqual(idChoice(v), { show: false, understood: false }, JSON.stringify(v));
+  }
+});
+
+test('a member file: "Show ID:" and its other spellings are read as the showid key, not as part of the text', () => {
+  for (const line of ['Show ID: no', 'show id: no', 'Show roll number: no', 'Show Roll No: no', 'ID shown: no']) {
+    const [rec] = parseRecords(`Name: A\nID: IMS22150\n${line}\nAbout: x`, { known: MEMBER_KEYS });
+    assert.equal(get(rec, 'showid'), 'no', line);
+    assert.equal(get(rec, 'id'), 'IMS22150', line);
+    assert.equal(get(rec, 'about'), 'x', line);
+  }
+  assert.equal(MEMBER_LABELS.showid, 'Show ID'); // how the website's editor will write the line
+});
