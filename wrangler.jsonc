@@ -8,6 +8,10 @@
   "compatibility_date": "2026-12-01",
   // the test site: https://vsr-lab.<your account's subdomain>.workers.dev (kept out of search engines by _headers)
   "workers_dev": true,
+  // The lab's domain and www are connected in Cloudflare's dashboard (docs/CLOUDFLARE.md, section 8), not here, on
+  // purpose: with no "routes" in this file, publishing leaves them exactly as they are, and the publishing key only
+  // needs to change the Worker's code. Listing even one custom domain here would make every publish replace the
+  // dashboard's list with this one. (tests/unit/domain.test.mjs keeps "routes" out.)
   // every pull request gets its own preview address (see .github/workflows/cloudflare-preview.yml)
   "preview_urls": true,
   "assets": {

@@ -1,6 +1,6 @@
 # Cloudflare: the test site, previews, and the one-time set-up
 
-Stage 1 of the build (build context, Part E). Last updated: 4 December 2026.
+Stage 1 of the build (build context, Part E); the lab's domain in section 8. Last updated: 7 December 2026.
 
 ## 1. What this is, in plain words
 
@@ -146,6 +146,7 @@ These steps follow Cloudflare's new design (late 2026). The page is called **Cre
 | **"You need to register a workers.dev subdomain"** | Step B was skipped | Do step B, then ask Claude Code to re-run the job |
 | **Header check** failed (red cross) | A page or file is missing a security or caching header | Nothing to do: tell Claude Code; it fixes the cause. The real site (GitHub Pages) is not affected |
 | **Header check** failed on `connection: TLS 1.0 refused` or `TLS 1.1 refused` (on the lab's domain) | The domain still accepts the two oldest lock types (SSL Labs would give B) | Section 7, steps 1 to 6 |
+| **Check the lab's domain** failed (red cross) | The domain is not connected, a move from www or http:// is missing or wrong, or a header is wrong there | Section 8, "If the domain check fails" |
 | The key was pasted somewhere it should not be | Treat it as leaked | docs/SECURITY.md, section 6, "The Cloudflare key leaked" |
 
 ## 6. For whoever looks after the site later
@@ -156,6 +157,9 @@ These steps follow Cloudflare's new design (late 2026). The page is called **Cre
 | The gatekeeper and its tests | `worker/src/index.ts`, `worker/test/` (run by `npm test`) |
 | Security and caching headers, Content Security Policy (with the hashes of the inline code) | `scripts/lib/headers.mjs`, written to `_site/_headers` by `npm run build` |
 | Header check (run against any copy: `npm run check-headers -- <address ending in />`) | `scripts/check-headers.mjs` |
+| Domain check (the moves from www and http://, then the header check on the domain: `node scripts/check-domain.mjs <domain>`) | `scripts/check-domain.mjs`, `scripts/lib/domain.mjs` (tested in `tests/unit/domain.test.mjs`) |
+| The lab's domain and www (custom domains of `vsr-lab`), the www rule, DNS, DNSSEC | Cloudflare's dashboard only (section 8), never `wrangler.jsonc` |
+| Launch switch: until `SITE_LIVE` = `on`, every Cloudflare address sends `X-Robots-Tag: noindex` | GitHub → Settings → Secrets and variables → Actions → Variables; read by `scripts/lib/headers.mjs` |
 | Which TLS versions an address accepts (used by the header check; tested in `tests/unit/tls.test.mjs`) | `scripts/lib/tls.mjs` |
 | Publishing the test site after each build of `main` (also the nightly rebuild at 00:20 India time) | `.github/workflows/deploy.yml`, job `cloudflare` |
 | Previews for pull requests (the first run creates the test site) | `.github/workflows/cloudflare-preview.yml` |
@@ -174,9 +178,10 @@ Page parts live at `parts/<page>/` because Cloudflare would first redirect `part
 `parts/<page>`, costing a round trip each.
 
 **Edge settings (E1):** HTTP/3 and automatic compression are on by default on workers.dev; the header check confirms
-both on the real Cloudflare addresses. For the lab's domain (Stage 4) they are switched on in its zone settings.
+both on the real Cloudflare addresses. On the lab's domain they are on by default as well, and the domain check
+(section 8) confirms both after every publish.
 
-## 7. The lab's domain: the connection settings for an A+ at SSL Labs (at the launch)
+## 7. The lab's domain: the connection settings for an A+ at SSL Labs (done, December 2026)
 
 SSL Labs (https://www.ssllabs.com/ssltest/) grades the connection itself: which versions of the lock (TLS) the
 server accepts, the certificate, and the "HTTPS only" header. On 4 December 2026 the preview got **B** on all four
@@ -189,7 +194,8 @@ domain it is one setting, and the grade becomes **A+** (the "+" comes from the H
 Switching the old versions off loses no real visitor: only browsers from about 2013 still need them (Android 4.3 and
 older, Internet Explorer 10 and older, Safari 6 on OS X 10.8), and those cannot run the site's scripts anyway.
 
-Once the lab's domain is on Cloudflare (Claude Code guides that step at the launch):
+The owner did these steps in December 2026. They stay here for the record, and for Dr. Siva's own account at the
+launch:
 
 1. Open https://dash.cloudflare.com and sign in.
 2. Click the lab's domain in the list.
@@ -210,3 +216,146 @@ there.
 Not part of the grade, nothing to do: "DNS CAA: No"; "OCSP stapling: No" (the certificate publishes revocations as a
 list only, see "Revocation information: CRL" in the report, so there is nothing to staple); and the four TLS 1.2
 suites marked "WEAK" (older CBC suites Cloudflare keeps for old devices; they still have forward secrecy).
+
+## 8. The lab's domain: connecting it to the website (from 7 December 2026)
+
+**What is decided (build context E1):** the website lives at the address **without www**
+(`https://<the lab's domain>/`). The address **with www** moves there by itself and keeps the rest of the address:
+`www.<domain>/people/` opens `<domain>/people/`. (One address for everything is what search engines and the "HTTPS
+only" header both work best with; www stays as a door that leads to it.)
+
+**Until the launch, the domain stays out of search engines.** Every Cloudflare address, the domain included, sends
+`X-Robots-Tag: noindex`, so Google keeps showing GitHub Pages, the real site, and never lists a copy that is still
+being built. This needs nothing from you: it is how every build is made until the repository variable `SITE_LIVE` is
+set to `on` at the launch (below). A wrongly written `SITE_LIVE` stops the build instead of guessing.
+
+**Already done by the owner (December 2026):**
+
+| What | Where you can see it in Cloudflare |
+|---|---|
+| The domain, bought at Cloudflare; auto-renew on; DNSSEC **Active** | **Domain Registration**; the domain → **DNS** → **Settings** |
+| www connected to the website (a row of type **Worker**, value `vsr-lab`) | the domain → **DNS** → **Records** |
+| Section 7's connection settings, plus Automatic HTTPS Rewrites and Certificate Transparency Monitoring | the domain → **SSL/TLS** → **Edge Certificates** |
+| The email records for `mail.<domain>` (Resend) and the two "no email from here" records | the domain → **DNS** → **Records** (docs/SECURITY.md, section 8) |
+| The bot check (Turnstile) knows the domain | **Turnstile** → the widget → **Hostname Management** |
+
+Four steps are left, about 10 minutes in all. Do them in this order. Cloudflare moves its menus from time to time:
+if a name below is not there, type it into the search box at the top of the Cloudflare page.
+
+### Step 1. Connect the address without www to the website
+
+1. Open https://dash.cloudflare.com and sign in.
+2. In the menu on the left, click **Workers & Pages** (it may be under **Compute**, or called **Workers**).
+3. In the list in the middle, click **vsr-lab**.
+4. At the top, click the **Settings** tab.
+5. Find the box **Domains & Routes**. Click **+ Add** (or **Add**) in that box.
+6. A panel opens on the right. Click **Custom domain**.
+7. In the box, type the domain alone: no `www.`, no `https://`, no `/` at the end.
+8. Click **Add domain** (or **Add Custom Domain**).
+9. The box **Domains & Routes** now lists two custom domains: the one you just added and the www one from before.
+   **Leave the www one there.** The certificate (the lock) for the new one is made by Cloudflare by itself, free, in
+   a few minutes. Do not buy anything if a page offers it.
+
+If Cloudflare refuses because the name "already has a record", do not delete anything: send Claude Code a
+screenshot of the message.
+
+### Step 2. Make www move to the address without www
+
+1. Click the **Cloudflare logo** at the top left, then click the lab's domain in the list.
+2. In the menu on the left, click **Rules**, then **Overview**.
+3. Look for **Templates** (a button or a tab) and click it. In the list, click **Redirect from WWW to Root**, then
+   **Use template** (or the template's name again). If there is no Templates button: click **Create rule** →
+   **Redirect Rule**, and on the form that opens, choose the template **Redirect from WWW to Root** if offered.
+4. The form is now filled in. Check that it says exactly this, and change nothing else:
+
+   | On the form | Must say |
+   |---|---|
+   | If incoming requests match… | **Wildcard pattern** |
+   | Request URL | `https://www.*` |
+   | Then… Target URL | `https://${1}` |
+   | Status code | **301** |
+   | Preserve query string | ticked |
+
+   (No template anywhere? Type the same values into the empty form yourself, with any rule name, for example
+   `www to the address without www`.)
+5. Click **Deploy** (or **Save**).
+
+The rule only catches `https://www…`. A visitor who types `http://www…` is first moved to `https://www…` by
+**Always Use HTTPS** (section 7), and then by this rule: two quick moves, both automatic.
+
+### Step 3. Tell GitHub the domain, so it checks it after every publish
+
+1. Open https://github.com/jana22-droid/VSR-Website and sign in.
+2. Click **Settings** (the tab with the gear, at the top right of the repository).
+3. In the menu on the left, click **Secrets and variables**, then **Actions**.
+4. Click the **Variables** tab (not Secrets: a website's address is not a secret).
+5. Click **New repository variable**.
+6. **Name:** `SITE_ADDRESS`. **Value:** the domain alone (no `www.`, no `https://`, no `/`).
+7. Click **Add variable**.
+
+From the next publish, the job **Cloudflare test site** has a step **Check the lab's domain**. It runs
+`scripts/check-domain.mjs`: the four ways in (`https://`, `http://`, `www`, `http://www`) must each end at the page
+itself on `https://<domain>/` with permanent moves (301), keeping the rest of the address, and then the full header
+check runs on the domain (security headers, TLS 1.2 and 1.3 offered and 1.0 and 1.1 refused, and "noindex" until the
+launch). Note: the repository is public, so the domain is printed in the public Actions log. It is public anyway
+(every certificate is listed in public logs), and it is the lab's address.
+
+### Step 4. See it work with your own eyes
+
+1. Open a **private window** in your browser (Chrome: **Ctrl+Shift+N**; Mac: **⌘+Shift+N**; Safari: **File → New
+   Private Window**). A private window forgets old visits, so it shows what a new visitor sees.
+2. In the address bar, type `www.` + the domain + `/people/` and press **Enter**.
+3. The People page opens, and the address bar now shows the domain **without** www, still ending in `/people/`.
+4. Type the domain alone and press **Enter**: the home page opens, with the lock next to the address.
+5. Close the private window.
+6. Optional: Actions tab → **Build & deploy website** → **Run workflow** → **Run workflow**. After about 3 minutes,
+   open the run, then the job **Cloudflare test site**: the step **Check the lab's domain** has a green tick.
+
+### Step 5 (a look, nothing to change). The free firewall rules
+
+Build context C9 asks for Cloudflare's free firewall rules. Cloudflare switches them on by itself for every domain.
+To see it: the domain → **Security** → **Settings** → in the filter, choose **Web application exploits** → the row
+**Cloudflare Free Managed Ruleset** (or **Cloudflare managed ruleset**) says **On** / **Enabled**. If it is off,
+send Claude Code a screenshot before switching anything.
+
+### If the domain check fails
+
+| The step "Check the lab's domain" says | What it means | What to do |
+|---|---|---|
+| `https://<domain>/ answers itself: … answered 5xx instead of the page (200)` (often 522 or 530) | The address without www is not connected to the website yet | Step 1; wait 5 minutes; run the workflow again |
+| `www moves …: ends at https://www.<domain>/… instead of https://<domain>/…` | The www rule is missing or switched off | Step 2 (Rules → Overview: the rule must be listed and **On**) |
+| `… a temporary move (it should be 301, permanent)` | The rule's status code is not 301 | Rules → click the rule → **Edit** → Status code **301** → **Save** |
+| `ends at https://<domain>/ instead of https://<domain>/people/?from=domain-check` | The rule throws away the rest of the address | The Target URL must be exactly `https://${1}`, and **Preserve query string** ticked |
+| `http://<domain> moves to https://…: ends at http://…` | **Always Use HTTPS** is off | Section 7, step 4 |
+| `moves to another address` | A rule sends visitors somewhere else | Send Claude Code a screenshot of Rules → Overview; change nothing |
+| `connection: TLS 1.0 refused` or `TLS 1.1 refused` | The oldest lock types are allowed again | Section 7, step 5 |
+| `kept out of search engines … (sent: no X-Robots-Tag)` | Before the launch, the domain is not telling search engines to stay away | Tell Claude Code; nothing to change in Cloudflare |
+| `SITE_ADDRESS should be the domain without www` (or `… the domain alone`) | The variable is written wrongly | Step 3: click the pencil next to `SITE_ADDRESS` and write the domain alone |
+
+The real site (GitHub Pages) is never affected by any of these.
+
+### Why the domain is not written in `wrangler.jsonc`
+
+Custom domains can also be listed in `wrangler.jsonc`, but then every publish replaces Cloudflare's list with the
+file's, and the publishing key would need more rights than "change the Worker's code". Kept in the dashboard, a
+publish leaves them exactly as they are (checked in wrangler 4.171.0: it only touches custom domains when the file
+lists some). `tests/unit/domain.test.mjs` fails if `routes` ever appears in the file.
+
+### At the launch (not now)
+
+These belong to the launch day (build context G2, step 9), with the rest of the launch list (docs/HANDOVER.md,
+written in Stage 11). If the domain
+moves to Dr. Siva's own Cloudflare account first (G2, step 2), steps 1 to 3 above are done again there.
+
+1. **Speed from India, on the domain** (build context E3; section 1, "The owner's decision"): `tools/speed-test.html`
+   with the domain, on the IISER network and on mobile data.
+2. **Open the doors to search engines:** GitHub variable `SITE_LIVE` = `on` (Settings → Secrets and variables →
+   Actions → Variables → New repository variable). From the next publish the domain has no "noindex"; the workers.dev
+   addresses keep it, and the header check checks both.
+3. **Tell search engines which address is the real one:** `content/lab.txt` → `SiteURL: https://<domain>/` (every
+   page's canonical address and its link previews follow it).
+4. **A week later**, once HTTPS has been stable: Claude Code adds `preload` to the HSTS header, then the domain is
+   submitted at https://hstspreload.org (build context C8). That list checks the header on the address without
+   www. Because the website itself answers there, it is the site's own header (with `preload` added) that it reads;
+   had www been the main address, Cloudflare's move would answer there instead, without that header.
+5. **The old address forwards to the new one** (build context E4).
